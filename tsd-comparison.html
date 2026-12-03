@@ -641,9 +641,7 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
    ["","","","","",...monthRows[9]],
    ["","","","","",...monthRows[10]],
    ["","","","","",...monthRows[11]],
-   ["","","","","","Total amount",mA.total,bdtInWord(mA.total),mB.total,bdtInWord(mB.total)],
-   [],
-   ["Monthly breakdown uses the same BDT/date logic as the on-screen Annual & monthly BDT order value comparison. Annual totals include numeric BDT values with usable dates plus excluded off-year/undated values."]
+   ["","","","","","Total amount",mA.total,bdtInWord(mA.total),mB.total,bdtInWord(mB.total)]
  ];
  const ws=XLSX.utils.aoa_to_sheet(rows);
  ws["!merges"]=[
@@ -657,7 +655,7 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
    {wch:24},{wch:17},{wch:17},{wch:17},{wch:3},
    {wch:14},{wch:19},{wch:18},{wch:19},{wch:18}
  ];
- ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:i===1?22:i===2?28:i===4?24:i===5?28:i===19?22:i===21?34:20}));
+ ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:i===1?22:i===2?28:i===4?24:i===5?28:20}));
  const titleStyle={font:{name:"Arial",sz:16,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}};
  const subStyle={font:{name:"Arial",sz:10,color:{rgb:"DCE8F5"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}};
  const bandStyle={font:{name:"Arial",sz:10,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"E8F0FA"}},alignment:{vertical:"center",horizontal:"center"}};
@@ -711,9 +709,9 @@ async function downloadComparisonExcel(A,B,selectedSections){
        {nameRef:"'"+sheetName.replace(/'/g,"''")+"'!$I$6",ref:"'"+sheetName.replace(/'/g,"''")+"'!$I$7:$I$18"}
      ],
      sheet:sheetName,
-     anchor:{col:0,row:21},
-     width:900,
-     height:420,
+     anchor:{col:0,row:9},
+     width:520,
+     height:300,
      legend:"b",
      numberFormat:"#,##0.00",
      gapWidth:90,
