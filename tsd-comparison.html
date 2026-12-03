@@ -608,7 +608,7 @@ function buildPrintPreviewSheet(wb,A,B,mA,mB,yA,yB){
  currencies.forEach((currency,i)=>{const r=57+i;put(r,6,currency==="(blank)"?"Not recorded":currency);put(r,7,currencyA.get(currency)||0);put(r,8,currencyB.get(currency)||0);put(r,9,(currencyA.get(currency)||0)-(currencyB.get(currency)||0));});
  const ws=XLSX.utils.aoa_to_sheet(rows);
  ws["!cols"]=[{wch:29},{wch:18},{wch:18},{wch:18},{wch:3},{wch:27},{wch:19},{wch:19},{wch:20}];
- ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:(i===1?20:(i===4||i===20||i===36||i===54?23:(i===5||i===21||i===37||i===55?26:19))}));
+ ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:(i===1?20:(i===4||i===20||i===36||i===54?23:(i===5||i===21||i===37||i===55?26:19)))}));
  ws["!merges"]=[
   "A1:I1","A2:I2","A3:I3",
   "A5:D5","F5:I5","A21:D21","F21:I21",
