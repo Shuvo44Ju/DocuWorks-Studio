@@ -235,6 +235,7 @@ th,td{padding:10px 12px}
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script type="module">import { addChart } from "https://cdn.jsdelivr.net/npm/chartsheet@0.3.2/src/index.min.js"; window.addExcelChart=addChart;</script>
 <script>
 (function(){
 "use strict";
@@ -679,24 +680,52 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
  ws["G18"].z='#,##0.00';ws["I18"].z='#,##0.00';
  ws["!pageSetup"]={orientation:"landscape",paperSize:9,scale:85};
  ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
- XLSX.utils.book_append_sheet(wb,ws,safeSheetName("Annual & monthly BDT order value comparison",usedNames));
+ const sheetName=safeSheetName("Annual & monthly BDT order value comparison",usedNames);
+ XLSX.utils.book_append_sheet(wb,ws,sheetName);
+ return sheetName;
 }
-function downloadComparisonExcel(A,B,selectedSections){
+async function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
+ if(!window.addExcelChart)throw new Error("The Excel chart library did not load. Refresh the page and try again.");
  if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
- const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older");
+ const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSheets=[];
  selectedSections.forEach(section=>{
    const title=(section.querySelector(".section-title")?.textContent||"").trim();
-   if(title==="Annual & monthly BDT order value comparison") addAnnualMonthlyValueSheet(wb,A,B,usedNames);
-   else addSelectedReportSheet(wb,section,A,B,usedNames);
+   if(title==="Annual & monthly BDT order value comparison"){
+     const sheetName=addAnnualMonthlyValueSheet(wb,A,B,usedNames);
+     chartSheets.push(sheetName);
+   }else addSelectedReportSheet(wb,section,A,B,usedNames);
  });
  wb.Props={Title:"Selected TSD Procurement Report",Subject:"Selected procurement report sections",Author:"TSD Comparison Builder",CreatedDate:new Date()};
+ let buffer=XLSX.write(wb,{type:"array",bookType:"xlsx",compression:true});
+ for(const sheetName of chartSheets){
+   buffer=await window.addExcelChart(buffer,{
+     type:"line",
+     title:"Monthly BDT Order Value Comparison",
+     xTitle:"Month",
+     yTitle:"Order Value (BDT)",
+     categories:"'"+sheetName.replace(/'/g,"''")+"'!$F$7:$F$18",
+     series:[
+       {nameRef:"'"+sheetName.replace(/'/g,"''")+"'!$G$6",ref:"'"+sheetName.replace(/'/g,"''")+"'!$G$7:$G$18"},
+       {nameRef:"'"+sheetName.replace(/'/g,"''")+"'!$I$6",ref:"'"+sheetName.replace(/'/g,"''")+"'!$I$7:$I$18"}
+     ],
+     sheet:sheetName,
+     anchor:{col:0,row:21},
+     width:900,
+     height:420,
+     legend:"b",
+     numberFormat:"#,##0.00",
+     gridlines:true
+   });
+ }
  const today=new Date().toISOString().slice(0,10);
  const namePart=selectedSections.length===1?safeFilePart(selectedSections[0].querySelector(".section-title")?.textContent||"Report"):"Selected_Reports";
  const filename="TSD_"+namePart+"_"+safeFilePart(yA)+"_vs_"+safeFilePart(yB)+"_"+today+".xlsx";
- XLSX.writeFile(wb,filename,{compression:true});
+ const blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-
 function setStatus(msg,cls){el.status.textContent=msg;el.status.className="status"+(cls?" "+cls:"")}
 function showFile(slot,file){const name=slot==="A"?el.nameA:el.nameB,meta=slot==="A"?el.metaA:el.metaB,drop=slot==="A"?el.dropA:el.dropB,prompt=slot==="A"?el.promptA:el.promptB,sub=slot==="A"?el.subA:el.subB;if(!file){name.classList.add("hidden");meta.classList.add("hidden");drop.classList.remove("filled");return}name.classList.remove("hidden");meta.classList.remove("hidden");drop.classList.add("filled");prompt.textContent=file.name;prompt.classList.add("file-name");sub.textContent="Selected workbook";name.textContent="";meta.textContent=(file.size/1024).toFixed(0)+" KB"}
 function refreshButtons(){const ready=!!(picked.A&&picked.B);el.build.disabled=!ready;el.swap.disabled=!ready;el.print.disabled=!STATE;el.downloadExcel.disabled=!STATE;if(ready&&!STATE)setStatus("Both workbooks loaded — ready to build.","ok")}
@@ -731,16 +760,19 @@ el.printSelected.addEventListener("click",()=>{
  window.print();
 });
 el.print.addEventListener("click",()=>{if(!STATE)return;setPrintHeadline([...el.results.querySelectorAll(".section")]);window.print()});
-el.downloadExcel.addEventListener("click",()=>{
+el.downloadExcel.addEventListener("click",async()=>{
  if(!STATE)return;
  const checked=[...el.sectionChecks.querySelectorAll('input[type="checkbox"]:checked')];
  if(!checked.length){setStatus("Select at least one report section to download.","err");return;}
  const sectionEls=[...el.results.querySelectorAll(".section")];
  const selected=checked.map(check=>sectionEls[Number(check.dataset.index)]).filter(Boolean);
  try{
-  downloadComparisonExcel(STATE.A,STATE.B,selected);
+  el.downloadExcel.disabled=true;
+  setStatus("Preparing Excel workbook and chart…","ok");
+  await downloadComparisonExcel(STATE.A,STATE.B,selected);
   setStatus(selected.length===1?"Downloaded "+(selected[0].querySelector(".section-title")?.textContent||"selected report")+".":"Downloaded "+selected.length+" selected report sections.","ok");
  }catch(err){console.error(err);setStatus(err&&err.message?err.message:"Could not create the Excel workbook.","err");}
+ finally{el.downloadExcel.disabled=false;}
 });
 })();
 </script>
