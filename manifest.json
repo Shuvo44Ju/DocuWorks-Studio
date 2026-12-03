@@ -1,7 +1,7 @@
 {
   "name": "DocuWorks Studio — Document Tools",
   "short_name": "DocuWorks",
-  "description": "Scan documents, create Control Specifications, manage projects, and optimize PDFs.",
+  "description": "Scan documents, build Control Specifications, compare procurement workbooks, manage projects, and optimize PDFs.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
