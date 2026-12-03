@@ -797,7 +797,8 @@ function setPrintHeadline(sections){
  if(!title||!STATE)return;
  const yA=String(STATE.A.year||"Newer"),yB=String(STATE.B.year||"Older"),yearText=yA+" vs "+yB;
  const names=(sections||[]).map(section=>section&&section.querySelector(".section-title")?section.querySelector(".section-title").textContent.trim():"").filter(Boolean);
- title.textContent=names.length===1?names[0]+" ("+yearText+")":(names.length>1?"Selected procurement reports ("+yearText+")":"Procurement comparison report ("+yearText+")");
+ const totalSections=el.results.querySelectorAll(".section").length;
+ title.textContent=names.length===1?names[0]+" ("+yearText+")":(names.length>0&&names.length<totalSections?"Selected procurement reports ("+yearText+")":"Procurement comparison report ("+yearText+")");
 }
 el.printSelected.addEventListener("click",()=>{
  if(!STATE)return;
