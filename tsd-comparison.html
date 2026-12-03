@@ -225,11 +225,11 @@ th,td{padding:10px 12px}
 <div class="upload-card"><div class="upload-head"><span class="year-chip">A</span><div><div class="upload-title">Newer workbook</div><div class="upload-sub">Usually the latest year or updated tracker</div></div></div><label class="drop" id="dropA" for="fileA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><strong id="promptA">Choose or drop an Excel workbook</strong><small id="subA">.xlsx or .xlsm · Select the newer workbook</small><span class="file-name hidden" id="nameA"></span><span class="file-meta hidden" id="metaA"></span><input id="fileA" type="file" accept=".xlsx,.xlsm"></label></div>
 <div class="upload-card old"><div class="upload-head"><span class="year-chip">B</span><div><div class="upload-title">Older workbook</div><div class="upload-sub">The previous year or comparison baseline</div></div></div><label class="drop" id="dropB" for="fileB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><strong id="promptB">Choose or drop an Excel workbook</strong><small id="subB">.xlsx or .xlsm · Select the older workbook</small><span class="file-name hidden" id="nameB"></span><span class="file-meta hidden" id="metaB"></span><input id="fileB" type="file" accept=".xlsx,.xlsm"></label></div>
 </div>
-<div class="actions"><button class="btn primary" id="buildBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-7"/></svg>Build comparison</button><button class="btn" id="swapBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 3-3 3 3M10 4v16m7-3-3 3-3-3M14 20V4"/></svg>Swap workbooks</button><button class="btn" id="printBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>Print / Save PDF</button><button class="btn primary" id="downloadExcelBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>Download Excel</button></div>
+<div class="actions"><button class="btn primary" id="buildBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-7"/></svg>Build comparison</button><button class="btn" id="swapBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 3-3 3 3M10 4v16m7-3-3 3-3-3M14 20V4"/></svg>Swap workbooks</button><button class="btn" id="printBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>Print / Save PDF</button></div>
 <div class="status" id="status" role="status" aria-live="polite">Choose two Excel workbooks to begin.</div>
 <div class="print-picker" id="printPicker" hidden>
-<div class="print-picker-head"><div><strong>Customise your report</strong><small>Choose which sections stay visible on screen. Print visible sections or print the full report.</small></div>
-<div class="print-picker-actions"><label class="orientation-control" for="printOrientation"><span>Print layout</span><select id="printOrientation" aria-label="Print orientation"><option value="portrait">A4 Portrait</option><option value="landscape">A4 Landscape</option></select></label><button type="button" class="btn" id="selectAllSections">Show all</button><button type="button" class="btn" id="clearSections">Hide all</button><button type="button" class="btn primary" id="printSelectedBtn">Print visible</button></div></div>
+<div class="print-picker-head"><div><strong>Customise your report</strong><small>Select the report sections to print or download. Excel includes only checked sections, one worksheet per selected report.</small></div>
+<div class="print-picker-actions"><label class="orientation-control" for="printOrientation"><span>Print layout</span><select id="printOrientation" aria-label="Print orientation"><option value="portrait">A4 Portrait</option><option value="landscape">A4 Landscape</option></select></label><button type="button" class="btn" id="selectAllSections">Show all</button><button type="button" class="btn" id="clearSections">Hide all</button><button type="button" class="btn primary" id="printSelectedBtn">Print visible</button><button type="button" class="btn primary" id="downloadExcelBtn" disabled>Download selected Excel</button></div></div>
 <div class="section-checks" id="sectionChecks"></div></div>
 <div class="results" id="results"></div>
 </main>
@@ -653,7 +653,17 @@ el.printSelected.addEventListener("click",()=>{
  window.print();
 });
 el.print.addEventListener("click",()=>{if(!STATE)return;setPrintHeadline([...el.results.querySelectorAll(".section")]);window.print()});
-el.downloadExcel.addEventListener("click",()=>{if(!STATE)return;try{downloadComparisonExcel(STATE.A,STATE.B);setStatus("Excel comparison workbook downloaded successfully.","ok")}catch(err){console.error(err);setStatus(err&&err.message?err.message:"Could not create the Excel workbook.","err")}});
+el.downloadExcel.addEventListener("click",()=>{
+ if(!STATE)return;
+ const checked=[...el.sectionChecks.querySelectorAll('input[type="checkbox"]:checked')];
+ if(!checked.length){setStatus("Select at least one report section to download.","err");return;}
+ const sectionEls=[...el.results.querySelectorAll(".section")];
+ const selected=checked.map(check=>sectionEls[Number(check.dataset.index)]).filter(Boolean);
+ try{
+  downloadComparisonExcel(STATE.A,STATE.B,selected);
+  setStatus(selected.length===1?"Downloaded "+(selected[0].querySelector(".section-title")?.textContent||"selected report")+".":"Downloaded "+selected.length+" selected report sections.","ok");
+ }catch(err){console.error(err);setStatus(err&&err.message?err.message:"Could not create the Excel workbook.","err");}
+});
 })();
 </script>
 </body>
