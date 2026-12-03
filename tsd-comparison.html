@@ -7,7 +7,7 @@
 <meta name="description" content="Compare two procurement workbooks with a detailed TSD comparison report.">
 <title>TSD Comparison Builder | DocuWorks Studio</title>
 <style>
-:root{color-scheme:light;--ink:#172b4d;--muted:#687a94;--line:#e3e9f2;--blue:#2458d3;--blue-dark:#1744ad;--blue-soft:#edf3ff;--canvas:#f5f7fb;--white:#fff;--teal:#0f766e;--amber:#b45309;--green:#16845d;--red:#bd4351;--shadow:0 8px 28px rgba(25,49,91,.055}
+:root{color-scheme:light;--ink:#172b4d;--muted:#687a94;--line:#e3e9f2;--blue:#2458d3;--blue-dark:#1744ad;--blue-soft:#edf3ff;--canvas:#f5f7fb;--white:#fff;--teal:#0f766e;--amber:#b45309;--green:#16845d;--red:#bd4351;--shadow:0 8px 28px rgba(25,49,91,.055)
 *{box-sizing:border-box}html{min-height:100%;background:var(--canvas);scroll-behavior:smooth}body{margin:0;color:var(--ink);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}button,input{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
 .topbar{height:68px;display:flex;align-items:center;gap:14px;padding:0 clamp(16px,4vw,48px);background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
 .back{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);border-radius:9px;color:#62748e;background:#fff}.back:hover{border-color:#b9cae9;color:var(--blue)}
@@ -31,14 +31,119 @@ main{max-width:1320px;margin:0 auto;padding:34px clamp(16px,3.8vw,48px) 55px}.pa
 @media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){main{padding-top:23px}.page-head{display:block}.privacy{display:inline-flex;margin-top:13px}.upload-grid,.grid-2,.split{grid-template-columns:1fr}.grid-3{grid-template-columns:1fr}.takeaways{grid-template-columns:1fr}.section-body{padding:13px}.report-head{padding:18px}.pipeline{grid-template-columns:repeat(2,1fr)}.actions .btn{flex:1}.bar-row{grid-template-columns:minmax(76px,32%) minmax(30px,1fr) auto}.brand-sub{font-size:8px}.top-right{font-size:0}.top-right .secure-dot{margin-left:0}}
 @media print{html,body{background:#fff!important;color:#15243a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.topbar,.page-head,.upload-grid,.actions,.status,.privacy{display:none!important}main{max-width:none;padding:0;margin:0}.results{margin:0}.section,.kpi,.report-head,.card{box-shadow:none;break-inside:avoid}.section{margin:9px 0}.section-body{padding:12px}.report-head{padding:15px}.kpi-grid{grid-template-columns:repeat(4,1fr)}.grid-2{grid-template-columns:repeat(2,1fr)}.grid-3{grid-template-columns:repeat(3,1fr)}.takeaways{grid-template-columns:repeat(2,1fr)}.tbl-wrap{overflow:visible}table{min-width:0;font-size:9px}th,td{padding:6px 7px}.foot{font-size:9px}a{color:inherit}}
+
+/* DocuWorks workspace shell and tuned dashboard spacing */
+.app-frame{min-height:100vh;display:grid;grid-template-columns:236px minmax(0,1fr);grid-template-rows:72px minmax(0,1fr)}
+.topbar{grid-column:1/-1;grid-row:1;height:72px;padding:0 32px}
+.sidebar{grid-column:1;grid-row:2;min-width:0;min-height:calc(100vh - 72px);background:#fff;border-right:1px solid var(--line);padding:25px 15px 18px;display:flex;flex-direction:column;gap:7px}
+.nav-label{font-size:10px;text-transform:uppercase;letter-spacing:.16em;font-weight:800;color:#a0aabd;padding:0 13px;margin:0 0 8px}
+.nav-tools-label{margin-top:12px}
+.nav-link{width:100%;display:flex;align-items:center;gap:12px;padding:10px 13px;border:0;border-radius:9px;background:transparent;text-align:left;color:#667790;font-weight:650;font-size:12px;white-space:nowrap}
+.nav-link.active{background:#edf3ff;color:var(--blue);box-shadow:inset 3px 0 0 var(--blue)}
+.nav-link:hover{background:#f4f7fc;color:var(--blue)}
+.nav-link svg{width:17px;height:17px;flex:none}
+.sidebar-note{margin-top:auto;padding:15px 13px 4px;border-top:1px solid #edf0f5;color:#9aa6b8;font-size:11px;line-height:1.7}
+.sidebar-note strong{display:block;color:#64758e;font-size:11px;margin-bottom:2px}
+main{grid-column:2;grid-row:2;min-width:0;width:100%;max-width:1600px;margin:0 auto;padding:31px clamp(22px,3.1vw,48px) 42px}
+.page-head{align-items:center;margin-bottom:25px}
+.page-head h1{font-size:clamp(27px,2.5vw,34px);letter-spacing:-.04em}
+.page-head p{font-size:13.5px;line-height:1.6}
+.privacy{flex:none;align-self:center}
+.upload-grid{gap:17px}
+.upload-card{padding:20px;border-radius:12px}
+.upload-title{font-size:14px}
+.upload-sub{font-size:11.5px}
+.drop{min-height:132px;border-radius:9px}
+.drop strong{font-size:13px}
+.drop small{font-size:11px}
+.actions{gap:10px;margin:18px 0 13px}
+.btn{height:41px;padding:0 16px;font-size:12.5px}
+.status{font-size:12px}
+.results{margin-top:26px}
+.report-head{padding:25px 27px;border-radius:13px}
+.report-head h2{font-size:24px}
+.report-head p{font-size:13px}
+.meta-pill{font-size:10.5px}
+.kpi-grid{gap:13px}
+.kpi{padding:17px 18px;border-radius:11px}
+.kpi-label{font-size:10.5px}
+.kpi-value{font-size:23px}
+.kpi-note{font-size:11px}
+.section{margin:15px 0;border-radius:11px}
+.section-head{padding:17px 20px 15px;gap:13px}
+.section-no{width:29px;height:29px;font-size:11px}
+.section-title{font-size:15px}
+.section-desc{font-size:12px}
+.section-body{padding:18px 20px 20px}
+.card{padding:16px;border-radius:9px}
+.card h3{font-size:13px}
+.hint{font-size:11.5px;line-height:1.5}
+.bar-row{font-size:11.5px;gap:10px;margin:11px 0}
+.bar-value{font-size:11px}
+table{font-size:11px}
+th{font-size:9.5px}
+th,td{padding:10px 12px}
+.li{font-size:11.5px}
+.pipeline{gap:9px}
+.pstep{padding:12px 9px}
+.pstep .n{font-size:19px}
+.pstep .l,.pstep .p{font-size:10px}
+.tk{padding:15px}
+.tk h4{font-size:12px}
+.tk p{font-size:11.5px}
+.foot{font-size:10.5px}
+@media(max-width:1100px){
+ .app-frame{grid-template-columns:205px minmax(0,1fr)}
+ .sidebar{padding-left:11px;padding-right:11px}
+ main{padding-left:22px;padding-right:22px}
+ .page-head{align-items:flex-start}
+}
+@media(max-width:760px){
+ .app-frame{grid-template-columns:minmax(0,1fr);grid-template-rows:62px auto minmax(0,1fr)}
+ .topbar{grid-column:1;grid-row:1;height:62px;padding:0 16px}
+ .sidebar{grid-column:1;grid-row:2;min-height:0;height:auto;padding:9px 12px;flex-direction:row;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line);white-space:nowrap}
+ .nav-label,.sidebar-note{display:none}
+ .nav-link{width:auto;flex:none;padding:9px 11px;font-size:11px}
+ .nav-link.active{box-shadow:inset 0 -2px 0 var(--blue)}
+ main{grid-column:1;grid-row:3;padding:22px 16px 35px}
+ .page-head{display:block}
+ .privacy{display:inline-flex;margin-top:13px}
+}
+@media(max-width:650px){
+ .upload-grid,.grid-2,.split{grid-template-columns:1fr}
+ .grid-3{grid-template-columns:1fr}
+ .takeaways{grid-template-columns:1fr}
+ .section-body{padding:14px}
+ .report-head{padding:18px}
+ .pipeline{grid-template-columns:repeat(2,1fr)}
+ .actions .btn{flex:1}
+ .bar-row{grid-template-columns:minmax(82px,32%) minmax(30px,1fr) auto}
+ .top-right{font-size:0}
+ .top-right .secure-dot{margin-left:0}
+}
+
 </style>
 </head>
 <body>
+<div class="app-frame">
 <header class="topbar">
 <a class="back" href="./index.html" aria-label="Back to DocuWorks Studio" title="Back to DocuWorks Studio"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7 7-7-7 7-7"/></svg></a>
 <a class="brand" href="./index.html"><span class="brand-mark"><svg viewBox="0 0 32 32" fill="none"><path d="M9 3.8h10l6 6V26a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5.8a2 2 0 0 1 2-2Z" fill="currentColor" opacity=".2"/><path d="M9 3.8h10l6 6V26a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5.8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7"/><path d="M19 4v5a1 1 0 0 0 1 1h5M11 15h10M11 19h10M11 23h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="brand-copy"><span class="brand-name">DocuWorks Studio</span><span class="brand-sub">Built by Shuvo</span></span></a>
 <div class="top-right"><span class="secure-dot"></span>Local file processing</div>
 </header>
+<aside class="sidebar" aria-label="DocuWorks navigation">
+  <div class="nav-label">Workspace</div>
+  <a class="nav-link" href="./index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1Z"/></svg>Home</a>
+  <div class="nav-label nav-tools-label">Tools</div>
+  <a class="nav-link" href="./scan.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M6 18v3h12v-3M7 11h.01M10 11h7"/></svg>Document Scanner</a>
+  <a class="nav-link" href="./cs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6zM14 2v5h5M9 12h6M9 16h6"/></svg>URS → CS Maker</a>
+  <a class="nav-link" href="./ink-saver.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l4 4v16H6zM15 2v5h4M9 12h7M9 16h5"/></svg>PDF Optimizer</a>
+  <a class="nav-link" href="./project360.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>Project 360</a>
+  <a class="nav-link" href="./price-reduction.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 3h16v18H4zM7 7h10M7 11h5M7 16h2M15 14l3 3m0-3-3 3"/></svg>Price Reduction</a>
+  <a class="nav-link" href="./projectflow.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="19" height="18" rx="2"/><path d="M2.5 8h19M8 3v18M11 12h7M11 16h5"/></svg>ProjectFlow Gantt</a>
+  <a class="nav-link active" href="./tsd-comparison.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V4m0 16h18M7 15l4-4 3 3 5-7"/></svg>TSD Comparison</a>
+  <div class="sidebar-note"><strong>DocuWorks Studio</strong>Built by Shuvo</div>
+</aside>
 <main>
 <div class="page-head"><div><p class="eyebrow">Procurement analytics</p><h1>TSD Comparison Builder</h1><p>Compare two procurement workbooks side by side. Review volume, order value, monthly activity, departments, responsibility, fulfilment and data quality.</p></div><div class="privacy"><span class="secure-dot"></span>Files stay in your browser</div></div>
 <div class="upload-grid">
@@ -49,6 +154,7 @@ main{max-width:1320px;margin:0 auto;padding:34px clamp(16px,3.8vw,48px) 55px}.pa
 <div class="status" id="status" role="status" aria-live="polite">Choose two Excel workbooks to begin.</div>
 <div class="results" id="results"></div>
 </main>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 (function(){
