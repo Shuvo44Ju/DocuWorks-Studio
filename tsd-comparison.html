@@ -218,7 +218,7 @@ th,td{padding:10px 12px}
 <div class="upload-card"><div class="upload-head"><span class="year-chip">A</span><div><div class="upload-title">Newer workbook</div><div class="upload-sub">Usually the latest year or updated tracker</div></div></div><label class="drop" id="dropA" for="fileA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><strong id="promptA">Choose or drop an Excel workbook</strong><small id="subA">.xlsx or .xlsm · Select the newer workbook</small><span class="file-name hidden" id="nameA"></span><span class="file-meta hidden" id="metaA"></span><input id="fileA" type="file" accept=".xlsx,.xlsm"></label></div>
 <div class="upload-card old"><div class="upload-head"><span class="year-chip">B</span><div><div class="upload-title">Older workbook</div><div class="upload-sub">The previous year or comparison baseline</div></div></div><label class="drop" id="dropB" for="fileB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><strong id="promptB">Choose or drop an Excel workbook</strong><small id="subB">.xlsx or .xlsm · Select the older workbook</small><span class="file-name hidden" id="nameB"></span><span class="file-meta hidden" id="metaB"></span><input id="fileB" type="file" accept=".xlsx,.xlsm"></label></div>
 </div>
-<div class="actions"><button class="btn primary" id="buildBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-7"/></svg>Build comparison</button><button class="btn" id="swapBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 3-3 3 3M10 4v16m7-3-3 3-3-3M14 20V4"/></svg>Swap workbooks</button><button class="btn" id="printBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>Print / Save PDF</button></div>
+<div class="actions"><button class="btn primary" id="buildBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-7"/></svg>Build comparison</button><button class="btn" id="swapBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 3-3 3 3M10 4v16m7-3-3 3-3-3M14 20V4"/></svg>Swap workbooks</button><button class="btn" id="printBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>Print / Save PDF</button><button class="btn primary" id="downloadExcelBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>Download Excel</button></div>
 <div class="status" id="status" role="status" aria-live="polite">Choose two Excel workbooks to begin.</div>
 <div class="print-picker" id="printPicker" hidden>
 <div class="print-picker-head"><div><strong>Customise your report</strong><small>Choose which sections stay visible on screen. Print visible sections or print the full report.</small></div>
@@ -232,7 +232,7 @@ th,td{padding:10px 12px}
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-const el={fileA:$("fileA"),fileB:$("fileB"),dropA:$("dropA"),dropB:$("dropB"),nameA:$("nameA"),nameB:$("nameB"),metaA:$("metaA"),metaB:$("metaB"),promptA:$("promptA"),promptB:$("promptB"),subA:$("subA"),subB:$("subB"),build:$("buildBtn"),swap:$("swapBtn"),print:$("printBtn"),status:$("status"),results:$("results"),printPicker:$("printPicker"),sectionChecks:$("sectionChecks"),selectAll:$("selectAllSections"),clearSections:$("clearSections"),printSelected:$("printSelectedBtn"),printOrientation:$("printOrientation")};
+const el={fileA:$("fileA"),fileB:$("fileB"),dropA:$("dropA"),dropB:$("dropB"),nameA:$("nameA"),nameB:$("nameB"),metaA:$("metaA"),metaB:$("metaB"),promptA:$("promptA"),promptB:$("promptB"),subA:$("subA"),subB:$("subB"),build:$("buildBtn"),swap:$("swapBtn"),print:$("printBtn"),status:$("status"),results:$("results"),printPicker:$("printPicker"),sectionChecks:$("sectionChecks"),selectAll:$("selectAllSections"),clearSections:$("clearSections"),printSelected:$("printSelectedBtn"),printOrientation:$("printOrientation"),downloadExcel:$("downloadExcelBtn")};
 const picked={A:null,B:null};let STATE=null;const printPageStyle=document.createElement("style");document.head.appendChild(printPageStyle);function updatePrintOrientation(){const orientation=el.printOrientation.value==="landscape"?"landscape":"portrait";printPageStyle.textContent="@page{size:A4 "+orientation+";margin:"+(orientation==="landscape"?"9mm":"12mm")+"}";document.body.classList.toggle("print-landscape",orientation==="landscape")}el.printOrientation.addEventListener("change",updatePrintOrientation);updatePrintOrientation();
 const MONTH_LABELS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const FIELDS={
@@ -300,13 +300,14 @@ function mapColumns(headers){
 function readSheet(wb,sheetName){
  const ws=wb.Sheets[sheetName],rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:"",blankrows:false});
  const header=headerMap(rows);if(!header)return null;
+ const rawRows=rows.slice(header.index+1).filter(row=>row&&row.some(v=>S(v)!==""));
  const columns=mapColumns(header.headers),records=[];
  for(let r=header.index+1;r<rows.length;r++){
   const row=rows[r]||[],obj={};
   for(const key of Object.keys(FIELDS))obj[key]=columns[key]==null?"":row[columns[key]];
   if(Object.values(obj).some(v=>S(v)!==""))records.push(obj);
  }
- return {sheetName,headers:header.headers,columns,records,headerRow:header.index+1};
+ return {sheetName,headers:header.headers,columns,records,rawRows,headerRow:header.index+1};
 }
 function pickSheet(wb){
  let best=null;
@@ -325,7 +326,7 @@ async function parseWorkbook(file){
  if(!ex.records.length)throw new Error("The sheet “"+ex.sheetName+"” in “"+file.name+"” has no data rows.");
  const fileYear=(file.name.match(/\b(20\d{2})\b/)||[])[1];
  const sheetYear=(ex.sheetName.match(/\b(20\d{2})\b/)||[])[1];
- return {fileName:file.name,fileSize:file.size,sheetName:ex.sheetName,headers:ex.headers,columns:ex.columns,records:ex.records,headerRow:ex.headerRow,year:Number(fileYear||sheetYear)||majorityYear(ex.records)};
+ return {fileName:file.name,fileSize:file.size,sheetName:ex.sheetName,headers:ex.headers,columns:ex.columns,records:ex.records,rawRows:ex.rawRows,headerRow:ex.headerRow,year:Number(fileYear||sheetYear)||majorityYear(ex.records)};
 }
 function dateChoice(records){
  const choices=["cerDate","prDate","poDate"].map(key=>({key,count:records.filter(r=>parseDate(r[key])).length}));
@@ -482,13 +483,123 @@ function build(A,B){
  out.push('<div class="foot"><p><b>Source:</b> “'+esc(A.fileName)+'” (sheet “'+esc(A.sheetName)+'”, '+fmtNum(mA.n)+' data rows) and “'+esc(B.fileName)+'” (sheet “'+esc(B.sheetName)+'”, '+fmtNum(mB.n)+' data rows). Figures are calculated locally in this browser. BDT totals include only rows where a numeric BDT value was identified; incomplete value coverage means the total may understate committed spend.</p><p>Generated '+new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})+' · TSD Comparison Builder</p></div>');
  return out.join("");
 }
+
+function addExcelSheet(wb,name,rows,widths,withFilter=true){
+ const ws=XLSX.utils.aoa_to_sheet(rows,{cellDates:true});
+ if(widths)ws["!cols"]=widths.map(w=>({wch:w}));
+ if(withFilter&&ws["!ref"])ws["!autofilter"]={ref:ws["!ref"]};
+ XLSX.utils.book_append_sheet(wb,ws,name);
+ return ws;
+}
+function setExcelFormat(ws,col,startRow,endRow,format){
+ for(let r=startRow;r<=endRow;r++){
+  const cell=ws[XLSX.utils.encode_cell({r,c:col})];
+  if(cell&&typeof cell.v==="number")cell.z=format;
+ }
+}
+function safeFilePart(value){
+ return String(value==null?"":value).replace(/[<>:"/\\|?*\u0000-\u001f]/g,"-").replace(/\s+/g,"_").replace(/[^\w.-]/g,"").slice(0,24)||"Year";
+}
+function addSourceSheet(wb,name,book){
+ const headers=(book.headers||[]).map((h,i)=>S(h)||("Column "+(i+1)));
+ const raw=(book.rawRows||[]).map(row=>headers.map((_,i)=>row[i]==null?"":row[i]));
+ addExcelSheet(wb,name,[headers.length?headers:["No source headers found"],...raw],headers.map(h=>Math.max(12,Math.min(34,String(h).length+3))));
+}
+function downloadComparisonExcel(A,B){
+ if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
+ const mA=metrics(A),mB=metrics(B),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),wb=XLSX.utils.book_new();
+ const sumA=mA.monthlyValue.reduce((x,y)=>x+y,0),sumB=mB.monthlyValue.reduce((x,y)=>x+y,0);
+ const summaryRows=[
+  ["TSD COMPARISON REPORT"],
+  ["Newer workbook",A.fileName,"Worksheet",A.sheetName],
+  ["Older workbook",B.fileName,"Worksheet",B.sheetName],
+  ["Metric",yA,yB,"Difference","% Change"],
+  ["Total records",mA.n,mB.n,mA.n-mB.n,pctChange(mA.n,mB.n)/100],
+  ["Rows with numeric BDT value",mA.valued,mB.valued,mA.valued-mB.valued,pctChange(mA.valued,mB.valued)/100],
+  ["BDT value coverage",mA.n?mA.valued/mA.n:0,mB.n?mB.valued/mB.n:0,(mA.n?mA.valued/mA.n:0)-(mB.n?mB.valued/mB.n:0),null],
+  ["Annual BDT order value",mA.total,mB.total,mA.total-mB.total,pctChange(mA.total,mB.total)/100],
+  ["Average BDT value per valued row",mA.avg,mB.avg,mA.avg-mB.avg,pctChange(mA.avg,mB.avg)/100],
+  ["Monthly BDT value total",sumA,sumB,sumA-sumB,pctChange(sumA,sumB)/100],
+  ["Monthly record count",mA.monthly.reduce((x,y)=>x+y,0),mB.monthly.reduce((x,y)=>x+y,0),mA.monthly.reduce((x,y)=>x+y,0)-mB.monthly.reduce((x,y)=>x+y,0),null],
+  ["Date field for record trend",mA.dateField||"Not available",mB.dateField||"Not available",""],
+  ["Date field for monthly BDT value",mA.valueDateField||"Not available",mB.valueDateField||"Not available",""],
+  [],
+  ["Calculation note","Annual BDT totals include every row with a numeric BDT value. Monthly BDT values use the PO Date column when present; otherwise the selected date field."]
+ ];
+ const summary=addExcelSheet(wb,"Summary",summaryRows,[34,27,27,20,16],false);
+ setExcelFormat(summary,1,4,5,"#,##0");setExcelFormat(summary,2,4,5,"#,##0");setExcelFormat(summary,3,4,5,"#,##0");
+ setExcelFormat(summary,4,4,5,"0.0%;[Red]-0.0%");
+ for(let c=1;c<=3;c++)setExcelFormat(summary,c,6,6,"0.0%;[Red]-0.0%");
+ for(const row of [7,8,9])for(let c=1;c<=3;c++)setExcelFormat(summary,c,row,row,"#,##0.00;[Red]-#,##0.00");
+
+ const monthlyRows=[["Month",yA+" BDT order value",yB+" BDT order value","Difference ("+yA+" - "+yB+")"]];
+ for(let i=0;i<12;i++)monthlyRows.push([MONTH_LABELS[i],mA.monthlyValue[i],mB.monthlyValue[i],mA.monthlyValue[i]-mB.monthlyValue[i]]);
+ monthlyRows.push(["Monthly total",sumA,sumB,sumA-sumB]);
+ const monthlySheet=addExcelSheet(wb,"Monthly BDT",monthlyRows,[18,24,24,26]);
+ for(let c=1;c<=3;c++)setExcelFormat(monthlySheet,c,1,13,"#,##0.00;[Red]-#,##0.00");
+
+ const recordRows=[["Month",yA+" records",yB+" records","Difference"]];
+ for(let i=0;i<12;i++)recordRows.push([MONTH_LABELS[i],mA.monthly[i],mB.monthly[i],mA.monthly[i]-mB.monthly[i]]);
+ recordRows.push(["Total",mA.monthly.reduce((x,y)=>x+y,0),mB.monthly.reduce((x,y)=>x+y,0),mA.monthly.reduce((x,y)=>x+y,0)-mB.monthly.reduce((x,y)=>x+y,0)]);
+ addExcelSheet(wb,"Monthly Records",recordRows,[18,20,20,18]);
+
+ const deptA=new Map(mA.deptVal),deptB=new Map(mB.deptVal);
+ const departments=[...new Set([...deptA.keys(),...deptB.keys()])].sort((x,y)=>Math.max(Math.abs(deptB.get(y)||0),Math.abs(deptA.get(y)||0))-Math.max(Math.abs(deptB.get(x)||0),Math.abs(deptA.get(x)||0)));
+ const deptRows=[["Department",yA+" BDT",yB+" BDT","Difference"]];
+ for(const d of departments){const va=deptA.get(d)||0,vb=deptB.get(d)||0;deptRows.push([d==="(blank)"?"Not recorded":d,va,vb,va-vb])}
+ const deptSheet=addExcelSheet(wb,"Department BDT",deptRows,[34,22,22,22]);
+ for(let c=1;c<=3;c++)setExcelFormat(deptSheet,c,1,deptRows.length-1,"#,##0.00;[Red]-#,##0.00");
+
+ const ownerA=new Map(mA.resp||[]),ownerB=new Map(mB.resp||[]);
+ const owners=[...new Set([...ownerA.keys(),...ownerB.keys()])].sort((x,y)=>Math.max(ownerB.get(y)||0,ownerA.get(y)||0)-Math.max(ownerB.get(x)||0,ownerA.get(x)||0));
+ const ownerRows=[["Responsible person",yA+" records",yB+" records","Difference"]];
+ for(const name of owners)ownerRows.push([name==="(blank)"?"Not assigned":name,ownerA.get(name)||0,ownerB.get(name)||0,(ownerA.get(name)||0)-(ownerB.get(name)||0)]);
+ addExcelSheet(wb,"Owner Workload",ownerRows,[34,20,20,18]);
+
+ const curA=new Map(mA.cur||[]),curB=new Map(mB.cur||[]);
+ const currencies=[...new Set([...curA.keys(),...curB.keys()])].sort((x,y)=>Math.max(curB.get(y)||0,curA.get(y)||0)-Math.max(curB.get(x)||0,curA.get(x)||0));
+ const currencyRows=[["Currency",yA+" records",yB+" records","Difference"]];
+ for(const currency of currencies)currencyRows.push([currency==="(blank)"?"Not recorded":currency,curA.get(currency)||0,curB.get(currency)||0,(curA.get(currency)||0)-(curB.get(currency)||0)]);
+ addExcelSheet(wb,"Currency Mix",currencyRows,[24,20,20,18]);
+
+ const qualityFields=[["Item name","item"],["CER number","cer"],["Order value (local)","valueLocal"],["Order value (BDT)","valueBDT"],["Tracking number","tracking"],["Currency","currency"],["Responsibility","resp"]];
+ const qualityRows=[["Field",yA+" fill rate",yB+" fill rate","Difference (percentage points)"]];
+ for(const [label,key] of qualityFields){const fa=(mA.fill[key]||0)/100,fb=(mB.fill[key]||0)/100;qualityRows.push([label,fa,fb,fa-fb])}
+ const qualitySheet=addExcelSheet(wb,"Data Quality",qualityRows,[30,20,20,30]);
+ for(let c=1;c<=3;c++)setExcelFormat(qualitySheet,c,1,qualityRows.length-1,"0.0%;[Red]-0.0%");
+
+ const processRows=[["Process area","Status",yA+" records",yB+" records","Difference"]];
+ const statusGroups=[
+  ["CER status",mA.st,mB.st,mA.hasStatus,mB.hasStatus,[["Ordered","ordered"],["Not ordered","notOrdered"],["Blank","blank"],["Cancelled","cancelled"],["Other / unclear","other"]]],
+  ["Machine receipt",mA.mc,mB.mc,mA.hasMachine,mB.hasMachine,[["Received","received"],["Partially received","partial"],["Not received","notReceived"],["Blank","blank"],["Other / unclear","other"]]],
+  ["Installation",mA.ins,mB.ins,mA.hasInstall,mB.hasInstall,[["Done","done"],["Ongoing","ongoing"],["Not done","notDone"],["Blank","blank"],["Other / unclear","other"]]]
+ ];
+ for(const [area,ma,mb,hasA,hasB,items] of statusGroups)for(const [label,key] of items){const va=hasA?(ma[key]||0):0,vb=hasB?(mb[key]||0):0;processRows.push([area,label,va,vb,va-vb])}
+ addExcelSheet(wb,"Process Status",processRows,[22,22,18,18,16]);
+
+ const topRows=[["Year","Rank","Item name","CER","PO number","PR number","Supplier","Manufacturer","Quantity","Department","Site / Plant","Local agent","PO date","PR date","Currency","Order value (local)","Order value (BDT)","CER status","Vendor remarks"]];
+ for(const [book,year] of [[A,yA],[B,yB]]){
+  book.records.map(record=>({record,value:toNum(record.valueBDT)})).filter(x=>x.value!==0).sort((x,y)=>y.value-x.value).slice(0,6).forEach((x,index)=>{
+   const r=x.record;topRows.push([year,index+1,S(r.item),S(r.cer),S(r.po),S(r.pr),S(r.supplier),S(r.manufacturer),S(r.qty),S(r.dept),S(r.site),S(r.localAgent),r.poDate||"",r.prDate||"",S(r.currency),toNum(r.valueLocal),x.value,S(r.status),S(r.remarks)]);
+  });
+ }
+ const topSheet=addExcelSheet(wb,"Largest Purchases",topRows,[14,9,40,22,18,18,28,25,14,22,20,24,16,16,13,20,22,18,34]);
+ for(let c of [15,16])setExcelFormat(topSheet,c,1,topRows.length-1,"#,##0.00;[Red]-#,##0.00");
+
+ addSourceSheet(wb,"Newer Source",A);addSourceSheet(wb,"Older Source",B);
+ wb.Props={Title:"TSD Procurement Comparison",Subject:"Comparison of two procurement tracking workbooks",Author:"TSD Comparison Builder",CreatedDate:new Date()};
+ const today=new Date().toISOString().slice(0,10);
+ const filename="TSD_Comparison_"+safeFilePart(yA)+"_vs_"+safeFilePart(yB)+"_"+today+".xlsx";
+ XLSX.writeFile(wb,filename,{compression:true});
+}
+
 function setStatus(msg,cls){el.status.textContent=msg;el.status.className="status"+(cls?" "+cls:"")}
 function showFile(slot,file){const name=slot==="A"?el.nameA:el.nameB,meta=slot==="A"?el.metaA:el.metaB,drop=slot==="A"?el.dropA:el.dropB,prompt=slot==="A"?el.promptA:el.promptB,sub=slot==="A"?el.subA:el.subB;if(!file){name.classList.add("hidden");meta.classList.add("hidden");drop.classList.remove("filled");return}name.classList.remove("hidden");meta.classList.remove("hidden");drop.classList.add("filled");prompt.textContent=file.name;prompt.classList.add("file-name");sub.textContent="Selected workbook";name.textContent="";meta.textContent=(file.size/1024).toFixed(0)+" KB"}
-function refreshButtons(){const ready=!!(picked.A&&picked.B);el.build.disabled=!ready;el.swap.disabled=!ready;el.print.disabled=!STATE;if(ready&&!STATE)setStatus("Both workbooks loaded — ready to build.","ok")}
+function refreshButtons(){const ready=!!(picked.A&&picked.B);el.build.disabled=!ready;el.swap.disabled=!ready;el.print.disabled=!STATE;el.downloadExcel.disabled=!STATE;if(ready&&!STATE)setStatus("Both workbooks loaded — ready to build.","ok")}
 function handleFile(slot,file){if(!file)return;if(!/\.(xlsx|xlsm)$/i.test(file.name)){setStatus("Please choose an .xlsx or .xlsm workbook. The older .xls format is not supported.","err");return}picked[slot]=file;showFile(slot,file);STATE=null;el.results.innerHTML="";refreshButtons()}
 ["A","B"].forEach(slot=>{const input=slot==="A"?el.fileA:el.fileB,drop=slot==="A"?el.dropA:el.dropB;input.addEventListener("change",e=>handleFile(slot,e.target.files[0]));["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));drop.addEventListener("drop",e=>{const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)handleFile(slot,f)})});
 el.swap.addEventListener("click",()=>{const a=picked.A,b=picked.B;picked.A=b;picked.B=a;showFile("A",b);showFile("B",a);STATE=null;el.results.innerHTML="";refreshButtons();setStatus("Workbooks swapped — rebuild to refresh the comparison.","ok")});
-el.build.addEventListener("click",async()=>{if(!picked.A||!picked.B)return;el.build.disabled=true;el.swap.disabled=true;setStatus("Reading Excel workbooks…");try{if(!window.XLSX)throw new Error("The Excel reader library did not load. Check your internet connection and refresh the page.");const A=await parseWorkbook(picked.A),B=await parseWorkbook(picked.B);if(!A.year)A.year="Newer";if(!B.year)B.year="Older";setStatus("Calculating comparison report…");el.results.innerHTML=build(A,B);setupSectionPicker();STATE={A,B};el.print.disabled=false;setStatus("Comparison built from "+fmtNum(A.records.length)+" and "+fmtNum(B.records.length)+" rows.","ok");el.results.scrollIntoView({behavior:"smooth",block:"start"})}catch(err){console.error(err);setStatus(err&&err.message?err.message:"Could not read the workbooks.","err");el.results.innerHTML='<div class="empty">'+esc(err&&err.message?err.message:"Could not read the workbooks.")+'</div>'}finally{el.build.disabled=!(picked.A&&picked.B);el.swap.disabled=!(picked.A&&picked.B);el.print.disabled=!STATE}});
+el.build.addEventListener("click",async()=>{if(!picked.A||!picked.B)return;el.build.disabled=true;el.swap.disabled=true;setStatus("Reading Excel workbooks…");try{if(!window.XLSX)throw new Error("The Excel reader library did not load. Check your internet connection and refresh the page.");const A=await parseWorkbook(picked.A),B=await parseWorkbook(picked.B);if(!A.year)A.year="Newer";if(!B.year)B.year="Older";setStatus("Calculating comparison report…");el.results.innerHTML=build(A,B);setupSectionPicker();STATE={A,B};el.print.disabled=false;el.downloadExcel.disabled=false;setStatus("Comparison built from "+fmtNum(A.records.length)+" and "+fmtNum(B.records.length)+" rows.","ok");el.results.scrollIntoView({behavior:"smooth",block:"start"})}catch(err){console.error(err);setStatus(err&&err.message?err.message:"Could not read the workbooks.","err");el.results.innerHTML='<div class="empty">'+esc(err&&err.message?err.message:"Could not read the workbooks.")+'</div>'}finally{el.build.disabled=!(picked.A&&picked.B);el.swap.disabled=!(picked.A&&picked.B);el.print.disabled=!STATE;el.downloadExcel.disabled=!STATE}});
 function setupSectionPicker(){
 const sections=[...el.results.querySelectorAll(".section")];el.sectionChecks.innerHTML="";
 sections.forEach((section,index)=>{const title=section.querySelector(".section-title")?.textContent?.trim()||("Section "+(index+1));const label=document.createElement("label");label.className="section-choice";const check=document.createElement("input");check.type="checkbox";check.checked=true;check.dataset.index=String(index);check.addEventListener("change",()=>{section.classList.toggle("print-include",check.checked);section.classList.toggle("section-hidden",!check.checked)});const caption=document.createElement("span");caption.textContent=title;label.append(check,caption);el.sectionChecks.append(label);section.classList.add("print-include");});
@@ -499,6 +610,7 @@ el.selectAll.addEventListener("click",()=>setSectionChecks(true));
 el.clearSections.addEventListener("click",()=>setSectionChecks(false));
 el.printSelected.addEventListener("click",()=>{if(!STATE)return;const chosen=el.sectionChecks.querySelectorAll('input[type="checkbox"]:checked');if(!chosen.length){setStatus("Select at least one report section to print.","err");return;}document.body.classList.add("print-selected");window.addEventListener("afterprint",()=>document.body.classList.remove("print-selected"),{once:true});window.print();});
 el.print.addEventListener("click",()=>{if(STATE)window.print()});
+el.downloadExcel.addEventListener("click",()=>{if(!STATE)return;try{downloadComparisonExcel(STATE.A,STATE.B);setStatus("Excel comparison workbook downloaded successfully.","ok")}catch(err){console.error(err);setStatus(err&&err.message?err.message:"Could not create the Excel workbook.","err")}});
 })();
 </script>
 </body>
