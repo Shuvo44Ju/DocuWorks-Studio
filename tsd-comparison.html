@@ -235,7 +235,7 @@ th,td{padding:10px 12px}
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-<script type="module">import { addChart } from "https://cdn.jsdelivr.net/npm/chartsheet@0.3.2/src/index.min.js"; window.addExcelChart=addChart;</script>
+<script>window.addExcelChartReady=import("https://cdn.jsdelivr.net/npm/chartsheet@0.3.2/+esm").then(mod=>{if(typeof mod.addChart!=="function")throw new Error("addChart export missing");window.addExcelChart=mod.addChart;return mod.addChart;}).catch(err=>{console.error("Chartsheet load failed:",err);return null;});</script>
 <script>
 (function(){
 "use strict";
@@ -686,7 +686,8 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
 }
 async function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
- if(!window.addExcelChart)throw new Error("The Excel chart library did not load. Refresh the page and try again.");
+ const addExcelChart=await (window.addExcelChartReady||Promise.resolve(window.addExcelChart||null));
+ if(typeof addExcelChart!=="function")throw new Error("The Excel chart library could not load. Check your internet connection, refresh the page, and try again.");
  if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
  const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSheets=[];
  selectedSections.forEach(section=>{
@@ -699,7 +700,7 @@ async function downloadComparisonExcel(A,B,selectedSections){
  wb.Props={Title:"Selected TSD Procurement Report",Subject:"Selected procurement report sections",Author:"TSD Comparison Builder",CreatedDate:new Date()};
  let buffer=XLSX.write(wb,{type:"array",bookType:"xlsx",compression:true});
  for(const sheetName of chartSheets){
-   buffer=await window.addExcelChart(buffer,{
+   buffer=await addExcelChart(buffer,{
      type:"line",
      title:"Monthly BDT Order Value Comparison",
      xTitle:"Month",
