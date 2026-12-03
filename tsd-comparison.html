@@ -190,6 +190,13 @@ th,td{padding:10px 12px}
  .top-right .secure-dot{margin-left:0}
 }
 
+
+.print-report-title{display:none}
+@media print{
+ .report-head{margin:0 0 7mm!important;padding:10px 12px!important;border:0!important;border-bottom:2px solid #244f7c!important;background:#fff!important;break-after:avoid!important}
+ .report-head .report-kicker,.report-head h2,.report-head p,.report-head .report-meta{display:none!important}
+ .report-head .print-report-title{display:block!important;color:#17365d!important;font-size:20px!important;line-height:1.2!important;font-weight:850!important;letter-spacing:-.02em!important}
+}
 </style>
 </head>
 <body>
@@ -381,7 +388,7 @@ function build(A,B){
  const mA=metrics(A),mB=metrics(B),yA=String(A.year||"Newer"),yB=String(B.year||"Older");
  const dRows=pctChange(mA.n,mB.n),dTotal=pctChange(mA.total,mB.total),covA=mA.n?mA.valued/mA.n*100:0,covB=mB.n?mB.valued/mB.n*100:0;
  const out=[];
- out.push('<div class="report-head"><div class="report-kicker">Procurement comparison report</div><h2>'+esc(yA)+' vs '+esc(yB)+'</h2><p>Workbook-level comparison generated from the uploaded Excel data.</p><div class="report-meta"><span class="meta-pill">'+esc(A.fileName)+'</span><span class="meta-pill">'+esc(A.sheetName)+' · '+fmtNum(mA.n)+' rows</span><span class="meta-pill">'+esc(B.fileName)+'</span><span class="meta-pill">'+esc(B.sheetName)+' · '+fmtNum(mB.n)+' rows</span></div></div>');
+ out.push('<div class="report-head"><div class="report-kicker">Procurement comparison report</div><h2>'+esc(yA)+' vs '+esc(yB)+'</h2><p>Workbook-level comparison generated from the uploaded Excel data.</p><div class="report-meta"><span class="meta-pill">'+esc(A.fileName)+'</span><span class="meta-pill">'+esc(A.sheetName)+' · '+fmtNum(mA.n)+' rows</span><span class="meta-pill">'+esc(B.fileName)+'</span><span class="meta-pill">'+esc(B.sheetName)+' · '+fmtNum(mB.n)+' rows</span></div><div class="print-report-title"></div></div>');
  out.push('<div class="kpi-grid"><div class="kpi"><div class="kpi-label">'+esc(yA)+' records</div><div class="kpi-value">'+fmtNum(mA.n)+'</div><div class="kpi-note">vs '+fmtNum(mB.n)+' in '+esc(yB)+'</div></div><div class="kpi"><div class="kpi-label">'+esc(yA)+' BDT order value</div><div class="kpi-value">'+fmtMoney(mA.total)+'</div><div class="kpi-note">vs '+fmtMoney(mB.total)+' in '+esc(yB)+'</div></div><div class="kpi"><div class="kpi-label">Value coverage</div><div class="kpi-value">'+fmtPct(covA)+'</div><div class="kpi-note">'+fmtNum(mA.valued)+' rows with a BDT value</div></div></div>');
  out.push(section("01","Headline comparison","Top-level movement between the two workbooks, using the available records and BDT order values.",'<div class="grid-2"><div class="card"><h3>Record volume</h3><p class="hint">'+fmtNum(mA.n)+' in '+esc(yA)+' vs '+fmtNum(mB.n)+' in '+esc(yB)+'</p><div class="trend-note">Change: <b class="'+(dRows>=0?"pos":"neg")+'">'+(dRows>0?"+":"")+dRows.toFixed(1)+'%</b></div></div><div class="card"><h3>Total BDT order value</h3><p class="hint">'+fmtMoney(mA.total)+' vs '+fmtMoney(mB.total)+'</p><div class="trend-note">Change: <b class="'+(dTotal>=0?"pos":"neg")+'">'+(dTotal>0?"+":"")+dTotal.toFixed(1)+'%</b></div></div></div>'));
  const colsA=A.headers,colsB=B.headers,onlyA=colsA.filter(h=>!colsB.some(x=>norm(x)===norm(h))),onlyB=colsB.filter(h=>!colsA.some(x=>norm(x)===norm(h)));
@@ -785,8 +792,24 @@ el.printPicker.hidden=sections.length===0;
 function setSectionChecks(value){const checks=[...el.sectionChecks.querySelectorAll('input[type="checkbox"]')];checks.forEach(check=>{check.checked=value;const section=el.results.querySelectorAll(".section")[Number(check.dataset.index)];if(section){section.classList.toggle("print-include",value);section.classList.toggle("section-hidden",!value);}});}
 el.selectAll.addEventListener("click",()=>setSectionChecks(true));
 el.clearSections.addEventListener("click",()=>setSectionChecks(false));
-el.printSelected.addEventListener("click",()=>{if(!STATE)return;const chosen=el.sectionChecks.querySelectorAll('input[type="checkbox"]:checked');if(!chosen.length){setStatus("Select at least one report section to print.","err");return;}document.body.classList.add("print-selected");window.addEventListener("afterprint",()=>document.body.classList.remove("print-selected"),{once:true});window.print();});
-el.print.addEventListener("click",()=>{if(STATE)window.print()});
+function setPrintHeadline(sections){
+ const title=el.results.querySelector(".print-report-title");
+ if(!title||!STATE)return;
+ const yA=String(STATE.A.year||"Newer"),yB=String(STATE.B.year||"Older"),yearText=yA+" vs "+yB;
+ const names=(sections||[]).map(section=>section&&section.querySelector(".section-title")?section.querySelector(".section-title").textContent.trim():"").filter(Boolean);
+ title.textContent=names.length===1?names[0]+" ("+yearText+")":(names.length>1?"Selected procurement reports ("+yearText+")":"Procurement comparison report ("+yearText+")");
+}
+el.printSelected.addEventListener("click",()=>{
+ if(!STATE)return;
+ const chosen=[...el.sectionChecks.querySelectorAll('input[type="checkbox"]:checked')];
+ if(!chosen.length){setStatus("Select at least one report section to print.","err");return;}
+ const sectionEls=[...el.results.querySelectorAll(".section")];
+ setPrintHeadline(chosen.map(check=>sectionEls[Number(check.dataset.index)]));
+ document.body.classList.add("print-selected");
+ window.addEventListener("afterprint",()=>document.body.classList.remove("print-selected"),{once:true});
+ window.print();
+});
+el.print.addEventListener("click",()=>{if(!STATE)return;setPrintHeadline([...el.results.querySelectorAll(".section")]);window.print()});
 el.downloadExcel.addEventListener("click",()=>{if(!STATE)return;try{downloadComparisonExcel(STATE.A,STATE.B);setStatus("Excel comparison workbook downloaded successfully.","ok")}catch(err){console.error(err);setStatus(err&&err.message?err.message:"Could not create the Excel workbook.","err")}});
 })();
 </script>
