@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7fb">
+<meta name="description" content="Compare two procurement workbooks with a detailed TSD comparison report.">
+<title>TSD Comparison Builder | DocuWorks Studio</title>
+<style>
+:root{color-scheme:light;--ink:#172b4d;--muted:#687a94;--line:#e3e9f2;--blue:#2458d3;--blue-dark:#1744ad;--blue-soft:#edf3ff;--canvas:#f5f7fb;--white:#fff;--teal:#0f766e;--amber:#b45309;--green:#16845d;--red:#bd4351;--shadow:0 8px 28px rgba(25,49,91,.055}
+*{box-sizing:border-box}html{min-height:100%;background:var(--canvas);scroll-behavior:smooth}body{margin:0;color:var(--ink);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}button,input{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
+.topbar{height:68px;display:flex;align-items:center;gap:14px;padding:0 clamp(16px,4vw,48px);background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.back{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);border-radius:9px;color:#62748e;background:#fff}.back:hover{border-color:#b9cae9;color:var(--blue)}
+.brand{display:flex;align-items:center;gap:10px}.brand-mark{width:35px;height:35px;border-radius:10px;background:linear-gradient(145deg,#3975f1,#1744ad);display:grid;place-items:center;color:#fff}.brand-mark svg{width:20px;height:20px}.brand-copy{line-height:1.15}.brand-name{font-size:15px;font-weight:800;letter-spacing:-.035em}.brand-sub{display:block;color:#8794a8;font-size:9px;text-transform:uppercase;letter-spacing:.16em;font-weight:750;margin-top:4px}.top-right{margin-left:auto;color:#718099;font-size:11px;font-weight:650;display:flex;align-items:center;gap:7px}.secure-dot{width:7px;height:7px;background:#2eaa78;border-radius:50%;box-shadow:0 0 0 3px #e8f7f0}
+main{max-width:1320px;margin:0 auto;padding:34px clamp(16px,3.8vw,48px) 55px}.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:23px}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.16em;font-weight:800;color:var(--blue);margin:0 0 7px}.page-head h1{font-size:clamp(25px,3.2vw,34px);line-height:1.15;letter-spacing:-.045em;margin:0;color:#172b4d}.page-head p{margin:8px 0 0;color:var(--muted);font-size:13px;max-width:700px}.privacy{display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid #dce9e3;background:#f5fbf8;color:#39755c;border-radius:8px;font-size:11px;font-weight:700;white-space:nowrap}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.upload-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:0 2px 7px rgba(28,53,95,.025);min-width:0}.upload-head{display:flex;align-items:center;gap:10px;margin-bottom:13px}.year-chip{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;background:#e9f5f4;color:var(--teal)}.upload-card.old .year-chip{background:#fff2e5;color:var(--amber)}.upload-title{font-size:13px;font-weight:800}.upload-sub{font-size:11px;color:#8794a8;margin-top:2px}.drop{min-height:122px;border:1.5px dashed #ccd8e8;border-radius:10px;background:#fafcff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px;transition:.16s;cursor:pointer}.drop:hover,.drop.over{border-color:#7fa1ec;background:#f3f7ff}.drop.filled{border-style:solid;border-color:#b9d8ca;background:#f7fcf9}.drop svg{width:24px;height:24px;color:#8da2bd;margin-bottom:7px}.drop strong{font-size:12px;color:#304765}.drop small{font-size:10.5px;color:#8998ad;margin-top:4px}.file-name{font-size:12px;font-weight:750;color:#2458d3;max-width:100%;overflow-wrap:anywhere}.file-meta{font-size:10.5px;color:#75859d;margin-top:4px}.drop input{display:none}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:16px 0 12px}.btn{height:39px;padding:0 15px;border-radius:8px;border:1px solid #dce4ef;background:#fff;color:#425875;font-size:12px;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:7px}.btn:hover:not(:disabled){border-color:#aebfe0;background:#f9fbff}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 3px 8px #2458d326}.btn.primary:hover:not(:disabled){background:var(--blue-dark)}.btn:disabled{opacity:.42;cursor:not-allowed}.btn svg{width:15px;height:15px}.status{min-height:18px;font-size:11px;color:#718099;margin:2px 0 0}.status.ok{color:#18815d}.status.err{color:#bd3548}.results{margin-top:28px}.empty{padding:30px;border:1px dashed #ccd7e6;background:#fff;border-radius:12px;text-align:center;color:#8090a5;font-size:13px}
+.report-head{padding:23px 25px;background:linear-gradient(120deg,#fff 0%,#f5f8ff 100%);border:1px solid var(--line);border-radius:14px;margin-bottom:16px;box-shadow:var(--shadow)}.report-kicker{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);font-weight:800}.report-head h2{font-size:22px;letter-spacing:-.035em;margin:5px 0 3px}.report-head p{margin:0;color:var(--muted);font-size:12px}.report-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.meta-pill{padding:5px 9px;border:1px solid #e1e8f3;background:#fff;border-radius:6px;font-size:10px;color:#61738e;font-weight:650}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:17px}.kpi{background:#fff;border:1px solid var(--line);border-radius:11px;padding:15px 16px;min-width:0}.kpi-label{font-size:10px;color:#8794a8;font-weight:800;text-transform:uppercase;letter-spacing:.08em}.kpi-value{font-size:21px;line-height:1.25;font-weight:850;letter-spacing:-.04em;margin-top:6px;color:#1a3153;overflow-wrap:anywhere}.kpi-note{font-size:10.5px;color:#8794a8;margin-top:4px}
+.section{background:#fff;border:1px solid var(--line);border-radius:12px;margin:14px 0;overflow:hidden;box-shadow:0 2px 8px rgba(25,49,91,.025)}.section-head{padding:16px 19px 13px;border-bottom:1px solid #edf1f6;display:flex;gap:12px;align-items:flex-start}.section-no{width:27px;height:27px;border-radius:7px;background:#edf3ff;color:var(--blue);display:grid;place-items:center;font-size:10px;font-weight:850;flex:none}.section-title{font-size:14px;font-weight:850;margin:1px 0 3px;letter-spacing:-.015em}.section-desc{font-size:11px;color:#8794a8;line-height:1.45}.section-body{padding:16px 18px 19px}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.card{border:1px solid #e8edf4;border-radius:9px;padding:14px;min-width:0}.card h3{font-size:12px;font-weight:850;margin:0 0 3px}.hint{font-size:10.5px;color:#8a98aa;margin:0 0 13px}.legend,.trend-legend{display:flex;gap:14px;align-items:center;font-size:10px;color:#77879c;margin:8px 0 12px}.legend span,.trend-legend span{display:inline-flex;align-items:center;gap:6px}.legend i,.trend-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.bar-row{display:grid;grid-template-columns:minmax(90px,35%) minmax(30px,1fr) auto;gap:9px;align-items:center;margin:9px 0;font-size:10.5px}.bar-label{color:#5c6f89;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar-track{height:8px;background:#f0f3f8;border-radius:10px;overflow:hidden}.bar-fill{height:100%;border-radius:10px;min-width:0}.bar-fill.t{background:var(--teal)}.bar-fill.a{background:var(--amber)}.bar-value{font-size:10px;font-weight:750;color:#3b506d;text-align:right;white-space:nowrap}
+.total-bars{display:flex;align-items:flex-end;justify-content:space-evenly;gap:24px;height:185px;padding:9px 8px 0}.total-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}.total-amount{font-size:12px;font-weight:850;margin-bottom:7px;text-align:center;overflow-wrap:anywhere}.total-bar{width:min(100%,115px);border-radius:6px 6px 0 0}.total-year{font-size:11px;font-weight:750;color:#718099;margin-top:7px}
+.tbl-wrap{width:100%;overflow-x:auto;border:1px solid #e8edf4;border-radius:8px}table{width:100%;border-collapse:collapse;font-size:10.5px;min-width:460px}th{background:#f7f9fc;color:#70819a;text-align:left;font-size:9px;letter-spacing:.06em;text-transform:uppercase;font-weight:800;white-space:nowrap}th,td{padding:9px 11px;border-bottom:1px solid #edf1f5}td{color:#4b5f7a}tbody tr:last-child td{border-bottom:0}td.metric{font-weight:750;color:#263e60}td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}tfoot td{font-weight:850;background:#f8faff;color:#243a5a}.tag{display:inline-block;border-radius:5px;padding:3px 6px;font-size:9px;font-weight:800;white-space:nowrap}.tag.same{background:#eef2f7;color:#718096}.tag.new{background:#e8f6ef;color:#168158}.tag.gone{background:#fff0ed;color:#b94943}.tag.chg{background:#fff5e8;color:#a86617}.pos{color:#168158;font-weight:800}.neg{color:#bd4351;font-weight:800}.zero{color:#8492a5}
+.trend-wrap{border:1px solid #e8edf4;border-radius:9px;padding:13px}.trend-legend{justify-content:flex-end;margin:0 0 6px}.trend{width:100%;height:auto;display:block;max-height:300px}.trend-note{font-size:10.5px;color:#78889e;line-height:1.65;margin-top:10px;padding-top:10px;border-top:1px solid #edf1f5}.trend-note b{color:#405875}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px}.split h4{font-size:11px;margin:0 0 9px;color:#304866}.yr{font-size:9px;color:var(--teal);background:#eaf6f4;border-radius:4px;padding:3px 5px;margin-left:5px}.yr.old{color:var(--amber);background:#fff2e5}.li{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:7px 0;border-bottom:1px solid #eff2f6;font-size:10.5px}.li:last-child{border:0}.li .k{color:#657790;min-width:0;overflow-wrap:anywhere}.li .n{font-weight:800;color:#304765;text-align:right;white-space:nowrap}
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.pstep{padding:10px 8px;border:1px solid #edf0f5;border-radius:7px;text-align:center}.pstep .n{font-size:17px;font-weight:850;line-height:1.2}.pstep .l{font-size:9px;color:#718199;margin-top:5px}.pstep .p{font-size:9px;color:#9aa6b8;margin-top:2px}
+.takeaways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tk{padding:13px;border:1px solid #e7edf5;border-left:3px solid #a6b5c8;border-radius:8px;background:#fbfcfe}.tk.good{border-left-color:#23956b}.tk.warn{border-left-color:#d59a35}.tk.risk{border-left-color:#c65a56}.tk h4{font-size:11px;margin:0 0 5px;color:#304765}.tk p{font-size:10.5px;line-height:1.55;color:#718199;margin:0}
+.foot{padding:13px 3px;color:#8795a8;font-size:10px;line-height:1.65}.foot b{color:#536780}
+.hidden{display:none!important}
+@media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){main{padding-top:23px}.page-head{display:block}.privacy{display:inline-flex;margin-top:13px}.upload-grid,.grid-2,.split{grid-template-columns:1fr}.grid-3{grid-template-columns:1fr}.takeaways{grid-template-columns:1fr}.section-body{padding:13px}.report-head{padding:18px}.pipeline{grid-template-columns:repeat(2,1fr)}.actions .btn{flex:1}.bar-row{grid-template-columns:minmax(76px,32%) minmax(30px,1fr) auto}.brand-sub{font-size:8px}.top-right{font-size:0}.top-right .secure-dot{margin-left:0}}
+@media print{html,body{background:#fff!important;color:#15243a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.topbar,.page-head,.upload-grid,.actions,.status,.privacy{display:none!important}main{max-width:none;padding:0;margin:0}.results{margin:0}.section,.kpi,.report-head,.card{box-shadow:none;break-inside:avoid}.section{margin:9px 0}.section-body{padding:12px}.report-head{padding:15px}.kpi-grid{grid-template-columns:repeat(4,1fr)}.grid-2{grid-template-columns:repeat(2,1fr)}.grid-3{grid-template-columns:repeat(3,1fr)}.takeaways{grid-template-columns:repeat(2,1fr)}.tbl-wrap{overflow:visible}table{min-width:0;font-size:9px}th,td{padding:6px 7px}.foot{font-size:9px}a{color:inherit}}
+</style>
+</head>
+<body>
+<header class="topbar">
+<a class="back" href="./index.html" aria-label="Back to DocuWorks Studio" title="Back to DocuWorks Studio"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7 7-7-7 7-7"/></svg></a>
+<a class="brand" href="./index.html"><span class="brand-mark"><svg viewBox="0 0 32 32" fill="none"><path d="M9 3.8h10l6 6V26a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5.8a2 2 0 0 1 2-2Z" fill="currentColor" opacity=".2"/><path d="M9 3.8h10l6 6V26a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5.8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7"/><path d="M19 4v5a1 1 0 0 0 1 1h5M11 15h10M11 19h10M11 23h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="brand-copy"><span class="brand-name">DocuWorks Studio</span><span class="brand-sub">Built by Shuvo</span></span></a>
+<div class="top-right"><span class="secure-dot"></span>Local file processing</div>
+</header>
+<main>
+<div class="page-head"><div><p class="eyebrow">Procurement analytics</p><h1>TSD Comparison Builder</h1><p>Compare two procurement workbooks side by side. Review volume, order value, monthly activity, departments, responsibility, fulfilment and data quality.</p></div><div class="privacy"><span class="secure-dot"></span>Files stay in your browser</div></div>
+<div class="upload-grid">
+<div class="upload-card"><div class="upload-head"><span class="year-chip">A</span><div><div class="upload-title">Newer workbook</div><div class="upload-sub">Usually the latest year or updated tracker</div></div></div><label class="drop" id="dropA" for="fileA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><strong id="promptA">Choose or drop an Excel workbook</strong><small id="subA">.xlsx or .xlsm · Select the newer workbook</small><span class="file-name hidden" id="nameA"></span><span class="file-meta hidden" id="metaA"></span><input id="fileA" type="file" accept=".xlsx,.xlsm"></label></div>
+<div class="upload-card old"><div class="upload-head"><span class="year-chip">B</span><div><div class="upload-title">Older workbook</div><div class="upload-sub">The previous year or comparison baseline</div></div></div><label class="drop" id="dropB" for="fileB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><strong id="promptB">Choose or drop an Excel workbook</strong><small id="subB">.xlsx or .xlsm · Select the older workbook</small><span class="file-name hidden" id="nameB"></span><span class="file-meta hidden" id="metaB"></span><input id="fileB" type="file" accept=".xlsx,.xlsm"></label></div>
+</div>
+<div class="actions"><button class="btn primary" id="buildBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-7"/></svg>Build comparison</button><button class="btn" id="swapBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 3-3 3 3M10 4v16m7-3-3 3-3-3M14 20V4"/></svg>Swap workbooks</button><button class="btn" id="printBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>Print / Save PDF</button></div>
+<div class="status" id="status" role="status" aria-live="polite">Choose two Excel workbooks to begin.</div>
+<div class="results" id="results"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const el={fileA:$("fileA"),fileB:$("fileB"),dropA:$("dropA"),dropB:$("dropB"),nameA:$("nameA"),nameB:$("nameB"),metaA:$("metaA"),metaB:$("metaB"),promptA:$("promptA"),promptB:$("promptB"),subA:$("subA"),subB:$("subB"),build:$("buildBtn"),swap:$("swapBtn"),print:$("printBtn"),status:$("status"),results:$("results")};
+const picked={A:null,B:null};let STATE=null;
+const MONTH_LABELS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const FIELDS={
+ item:["Item Name","Item","Equipment Name","Machine Name","Description","Equipment / Item Name","Item Description"],
+ cer:["CER","CER No","CER Number","CER No.","CER Number / Ref","CER Reference"],
+ cerDate:["CER Date","CER Received Date","Received Date","Date of CER","CER Submission Date"],
+ dept:["Department","Dept","Department Name"],
+ site:["Site","Plant","Site/Plant","Plant/Site","Location"],
+ currency:["Currency","Curr","Order Currency"],
+ valueBDT:["Order Value (BDT)","Order Value BDT","BDT Order Value","Order Value (Local BDT)","BDT Value","Local Value (BDT)","Order Value"],
+ valueLocal:["Order Value (Local)","Local Order Value","Initial Quoted Price","Quoted Price","Unit Price","Amount"],
+ tracking:["Tracking","Tracking No","Tracking Number","AWB No","HAWB No","Shipment Tracking"],
+ resp:["Responsibility","Responsible Person","Responsible","Assigned To","Project Manager","Owner"],
+ status:["CER Status","Status","Order Status","Procurement Status"],
+ machine:["Machine Received","Machine Receipt","Received Status","Equipment Received","Receipt Status"],
+ install:["Installation","Installation Status","Install Status"],
+ prDate:["PR Date","Purchase Requisition Date","Requisition Date","Date of PR"],
+ poDate:["PO Date","Purchase Order Date","Date of PO","Order Date"],
+ po:["PO No","PO Number","Purchase Order No","Purchase Order Number"],
+ pr:["PR No","PR Number","Purchase Requisition No","Purchase Requisition Number"],
+ qty:["Qty","Quantity","Order Quantity"],
+ manufacturer:["Manufacturer","Manufacturer Name","OEM","Brand"],
+ localAgent:["Local Agent","Agent","Local Representative","Supplier Agent"],
+ remarks:["Remarks","Comments","Vendor Remarks","Notes"]
+};
+const norm=v=>String(v==null?"":v).toLowerCase().replace(/[\u00a0]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+const S=v=>String(v==null?"":v).trim();
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtNum=v=>Number(v||0).toLocaleString("en-US",{maximumFractionDigits:0});
+const fmtMoney=v=>"৳ "+Number(v||0).toLocaleString("en-BD",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtPct=v=>(Number.isFinite(Number(v))?Number(v):0).toFixed(1)+"%";
+const toNum=v=>{if(typeof v==="number")return Number.isFinite(v)?v:0;const s=S(v).replace(/[৳$€£,\s]/g,"").replace(/[()]/g,"");if(!s)return 0;const n=Number(s);return Number.isFinite(n)?n:0};
+function parseDate(v){
+ if(v instanceof Date&&!isNaN(v))return v;
+ if(typeof v==="number"&&v>15000&&v<90000)return new Date(Date.UTC(1899,11,30)+v*86400000);
+ const s=S(v);if(!s)return null;
+ let m=s.match(/^(\d{1,2})[-\/\s]([A-Za-z]{3,})[-\/\s](\d{2,4})$/);
+ if(m){let mon=MONTH_LABELS.findIndex(x=>x.toLowerCase()===m[2].slice(0,3).toLowerCase());if(mon>=0){let y=Number(m[3]);if(y<100)y+=y<50?2000:1900;return new Date(y,mon,Number(m[1]))}}
+ m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+ if(m){let a=Number(m[1]),b=Number(m[2]),y=Number(m[3]);return a>12?new Date(y,b-1,a):new Date(y,a-1,b)}
+ const d=new Date(s);return isNaN(d)?null:d;
+}
+function headerMap(rows){
+ let best={index:-1,score:0,headers:[]};
+ for(let i=0;i<Math.min(rows.length,35);i++){
+  const row=(rows[i]||[]).map(S),ns=row.map(norm);
+  const hasCer=ns.some(x=>x==="cer"||x.includes("cer number")||x.includes("cer no"));
+  const hasItem=ns.some(x=>x==="item"||x.includes("item name")||x.includes("equipment name")||x.includes("item description"));
+  const score=(hasCer?4:0)+(hasItem?4:0)+ns.filter(Boolean).length/100;
+  if(hasCer&&hasItem&&score>best.score)best={index:i,score,headers:row};
+ }
+ return best.index<0?null:best;
+}
+function mapColumns(headers){
+ const result={};
+ const normalized=headers.map(norm);
+ for(const [key,aliases] of Object.entries(FIELDS)){
+  const tests=aliases.map(norm);let idx=normalized.findIndex(h=>tests.includes(h));
+  if(idx<0){idx=normalized.findIndex(h=>h&&tests.some(t=>h===t||h.includes(t)||t.includes(h)&&h.length>4))}
+  if(idx>=0)result[key]=idx;
+ }
+ return result;
+}
+function readSheet(wb,sheetName){
+ const ws=wb.Sheets[sheetName],rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:"",blankrows:false});
+ const header=headerMap(rows);if(!header)return null;
+ const columns=mapColumns(header.headers),records=[];
+ for(let r=header.index+1;r<rows.length;r++){
+  const row=rows[r]||[],obj={};
+  for(const key of Object.keys(FIELDS))obj[key]=columns[key]==null?"":row[columns[key]];
+  if(Object.values(obj).some(v=>S(v)!==""))records.push(obj);
+ }
+ return {sheetName,headers:header.headers,columns,records,headerRow:header.index+1};
+}
+function pickSheet(wb){
+ let best=null;
+ for(const name of wb.SheetNames){const ex=readSheet(wb,name);if(ex&&(!best||ex.records.length>best.records.length))best=ex}
+ return best;
+}
+function majorityYear(records){
+ const counts=new Map();
+ for(const r of records)for(const k of ["cerDate","prDate","poDate"]){const d=parseDate(r[k]);if(d)counts.set(d.getFullYear(),(counts.get(d.getFullYear())||0)+1)}
+ return [...counts.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+}
+async function parseWorkbook(file){
+ const buf=await file.arrayBuffer();
+ const wb=XLSX.read(buf,{type:"array",cellDates:true,cellNF:false,cellText:false});
+ const ex=pickSheet(wb);if(!ex)throw new Error("Could not find a data sheet in “"+file.name+"”. Expected a header row containing CER and Item Name.");
+ if(!ex.records.length)throw new Error("The sheet “"+ex.sheetName+"” in “"+file.name+"” has no data rows.");
+ const fileYear=(file.name.match(/\b(20\d{2})\b/)||[])[1];
+ const sheetYear=(ex.sheetName.match(/\b(20\d{2})\b/)||[])[1];
+ return {fileName:file.name,fileSize:file.size,sheetName:ex.sheetName,headers:ex.headers,columns:ex.columns,records:ex.records,headerRow:ex.headerRow,year:Number(fileYear||sheetYear)||majorityYear(ex.records)};
+}
+function dateChoice(records){
+ const choices=["cerDate","prDate","poDate"].map(key=>({key,count:records.filter(r=>parseDate(r[key])).length}));
+ choices.sort((a,b)=>b.count-a.count);return choices[0].count?choices[0].key:null;
+}
+function statusType(v){
+ const s=norm(v);if(!s)return "blank";
+ if(/cancel|reject|withdraw|drop/.test(s))return "cancelled";
+ if(/not ordered|notorder|pending order|not yet ordered|awaiting order/.test(s))return "notOrdered";
+ if(/order|po issued|placed|completed|procured/.test(s))return "ordered";
+ return "other";
+}
+function machineType(v){
+ const s=norm(v);if(!s)return "blank";
+ if(/partial|partially|some received/.test(s))return "partial";
+ if(/not received|not yet received|pending|no|await/.test(s))return "notReceived";
+ if(/received|yes|complete|delivered/.test(s))return "received";
+ return "other";
+}
+function installType(v){
+ const s=norm(v);if(!s)return "blank";
+ if(/ongoing|in progress|underway|started/.test(s))return "ongoing";
+ if(/not done|not started|pending|no/.test(s))return "notDone";
+ if(/done|complete|completed|finished/.test(s))return "done";
+ return "other";
+}
+function countBy(records,key,kind){
+ const map=new Map();for(const r of records){const raw=S(r[key]),v=raw?raw:"(blank)",k=kind?kind(v):v;map.set(k,(map.get(k)||0)+1)}
+ return [...map.entries()].sort((a,b)=>b[1]-a[1]);
+}
+function metrics(book){
+ const rec=book.records,n=rec.length,dateField=dateChoice(rec),year=book.year;
+ const values=rec.map(r=>toNum(r.valueBDT)),valued=values.filter(v=>v!==0);
+ const total=values.reduce((a,b)=>a+b,0),avg=valued.length?total/valued.length:0;
+ const monthly=Array(12).fill(0);let dated=0,offYear=0,undated=0;
+ for(const r of rec){const d=dateField?parseDate(r[dateField]):null;if(!d){undated++;continue}dated++;if(year&&d.getFullYear()!==year){offYear++;continue}monthly[d.getMonth()]++}
+ const fill={};for(const key of ["item","cer","valueLocal","valueBDT","tracking","currency","resp"])fill[key]=n?rec.filter(r=>S(r[key])!=="").length/n*100:0;
+ const dept=countBy(rec,"dept"),resp=countBy(rec,"resp"),cur=countBy(rec,"currency",v=>S(v).toUpperCase()||"(blank)");
+ const deptVal=new Map();for(let i=0;i<rec.length;i++){const d=S(rec[i].dept)||"(blank)";deptVal.set(d,(deptVal.get(d)||0)+values[i])}
+ const top=rec.map((r,i)=>({name:S(r.item)||S(r.cer)||"Unnamed item",value:values[i],cer:S(r.cer)})).filter(x=>x.value!==0).sort((a,b)=>b.value-a.value).slice(0,6);
+ const hasStatus=rec.some(r=>S(r.status)),hasMachine=rec.some(r=>S(r.machine)),hasInstall=rec.some(r=>S(r.install));
+ const st={ordered:0,notOrdered:0,blank:0,cancelled:0,other:0},mc={received:0,notReceived:0,partial:0,blank:0,other:0},ins={done:0,ongoing:0,notDone:0,blank:0,other:0};
+ for(const r of rec){st[statusType(r.status)]++;mc[machineType(r.machine)]++;ins[installType(r.install)]++}
+ return {n,valued:valued.length,total,avg,monthly,dated,offYear,undated,dateField,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:rec.some(r=>parseDate(r.poDate)),hasPRdate:rec.some(r=>parseDate(r.prDate))};
+}
+function pctChange(a,b){return b?((a-b)/Math.abs(b))*100:(a?100:0)}
+function niceTop(v){if(v<=1)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
+function barRow(label,value,max,cls,display){const width=max>0?Math.max(0,value/max*100):0;return '<div class="bar-row"><span class="bar-label" title="'+esc(label)+'">'+esc(label||" ")+'</span><div class="bar-track"><div class="bar-fill '+cls+'" style="width:'+width.toFixed(2)+'%"></div></div><span class="bar-value">'+esc(display==null?fmtNum(value):display)+'</span></div>'}
+function section(no,title,desc,body){return '<section class="section"><div class="section-head"><span class="section-no">'+no+'</span><div><h3 class="section-title">'+title+'</h3><div class="section-desc">'+desc+'</div></div></div><div class="section-body">'+body+'</div></section>'}
+function badgeFor(change){if(change==null)return '<span class="tag same">New</span>';if(change>5)return '<span class="tag new">+'+change.toFixed(0)+'%</span>';if(change<-5)return '<span class="tag gone">'+change.toFixed(0)+'%</span>';return '<span class="tag same">Stable</span>'}
+function build(A,B){
+ const mA=metrics(A),mB=metrics(B),yA=String(A.year||"Newer"),yB=String(B.year||"Older");
+ const dRows=pctChange(mA.n,mB.n),dTotal=pctChange(mA.total,mB.total),dAvg=pctChange(mA.avg,mB.avg),covA=mA.n?mA.valued/mA.n*100:0,covB=mB.n?mB.valued/mB.n*100:0;
+ const out=[];
+ out.push('<div class="report-head"><div class="report-kicker">Procurement comparison report</div><h2>'+esc(yA)+' vs '+esc(yB)+'</h2><p>Workbook-level comparison generated from the uploaded Excel data.</p><div class="report-meta"><span class="meta-pill">'+esc(A.fileName)+'</span><span class="meta-pill">'+esc(A.sheetName)+' · '+fmtNum(mA.n)+' rows</span><span class="meta-pill">'+esc(B.fileName)+'</span><span class="meta-pill">'+esc(B.sheetName)+' · '+fmtNum(mB.n)+' rows</span></div></div>');
+ out.push('<div class="kpi-grid"><div class="kpi"><div class="kpi-label">'+esc(yA)+' records</div><div class="kpi-value">'+fmtNum(mA.n)+'</div><div class="kpi-note">vs '+fmtNum(mB.n)+' in '+esc(yB)+'</div></div><div class="kpi"><div class="kpi-label">'+esc(yA)+' BDT order value</div><div class="kpi-value">'+fmtMoney(mA.total)+'</div><div class="kpi-note">vs '+fmtMoney(mB.total)+' in '+esc(yB)+'</div></div><div class="kpi"><div class="kpi-label">Value coverage</div><div class="kpi-value">'+fmtPct(covA)+'</div><div class="kpi-note">'+fmtNum(mA.valued)+' rows with a BDT value</div></div><div class="kpi"><div class="kpi-label">Average valued item</div><div class="kpi-value">'+fmtMoney(mA.avg)+'</div><div class="kpi-note">vs '+fmtMoney(mB.avg)+' in '+esc(yB)+'</div></div></div>');
+ const colsA=A.headers,colsB=B.headers,onlyA=colsA.filter(h=>!colsB.some(x=>norm(x)===norm(h))),onlyB=colsB.filter(h=>!colsA.some(x=>norm(x)===norm(h)));
+ out.push(section("01","Workbook structure","The selected worksheet and the columns available in each workbook.",'<div class="grid-2"><div class="card"><h3>'+esc(yA)+' structure</h3><p class="hint">'+fmtNum(colsA.length)+' columns · header row '+A.headerRow+'</p><div class="li"><span class="k">Worksheet</span><span class="n">'+esc(A.sheetName)+'</span></div><div class="li"><span class="k">Data rows</span><span class="n">'+fmtNum(mA.n)+'</span></div><div class="li"><span class="k">Columns not in '+esc(yB)+'</span><span class="n">'+fmtNum(onlyA.length)+'</span></div><p class="hint" style="margin-top:9px">'+(onlyA.length?onlyA.map(esc).join(" · "):"No additional columns")+'</p></div><div class="card"><h3>'+esc(yB)+' structure</h3><p class="hint">'+fmtNum(colsB.length)+' columns · header row '+B.headerRow+'</p><div class="li"><span class="k">Worksheet</span><span class="n">'+esc(B.sheetName)+'</span></div><div class="li"><span class="k">Data rows</span><span class="n">'+fmtNum(mB.n)+'</span></div><div class="li"><span class="k">Columns not in '+esc(yA)+'</span><span class="n">'+fmtNum(onlyB.length)+'</span></div><p class="hint" style="margin-top:9px">'+(onlyB.length?onlyB.map(esc).join(" · "):"No additional columns")+'</p></div></div>'));
+ const maxN=Math.max(mA.n,mB.n,1),maxV=Math.max(mA.valued,mB.valued,1),maxAvg=Math.max(mA.avg,mB.avg,1),maxTotal=Math.max(mA.total,mB.total,1);
+ const volCard='<div class="card"><h3>Records &amp; valued records</h3><p class="hint">Line items vs items carrying a BDT order value</p><div class="legend"><span><i style="background:var(--teal)"></i>'+esc(yA)+'</span><span><i style="background:var(--amber)"></i>'+esc(yB)+'</span></div>'+barRow("All records",mA.n,maxN,"t",fmtNum(mA.n))+barRow("All records",mB.n,maxN,"a",fmtNum(mB.n))+barRow("With BDT value",mA.valued,maxV,"t",fmtNum(mA.valued))+barRow("With BDT value",mB.valued,maxV,"a",fmtNum(mB.valued))+barRow("Average value",mA.avg,maxAvg,"t",fmtMoney(mA.avg))+barRow("Average value",mB.avg,maxAvg,"a",fmtMoney(mB.avg))+'</div>';
+ const hA=Math.max(12,mA.total/maxTotal*140),hB=Math.max(12,mB.total/maxTotal*140);
+ const totalCard='<div class="card"><h3>Total order value (BDT)</h3><p class="hint">Sum of the BDT order-value column</p><div class="total-bars"><div class="total-col"><div class="total-amount">'+fmtMoney(mA.total)+'</div><div class="total-bar" style="height:'+hA.toFixed(0)+'px;background:var(--teal)"></div><div class="total-year">'+esc(yA)+'</div></div><div class="total-col"><div class="total-amount">'+fmtMoney(mB.total)+'</div><div class="total-bar" style="height:'+hB.toFixed(0)+'px;background:var(--amber)"></div><div class="total-year">'+esc(yB)+'</div></div></div><div class="trend-note">Difference: <b>'+fmtMoney(mA.total-mB.total)+' ('+(dTotal>0?"+":"")+dTotal.toFixed(1)+'%)</b></div></div>';
+ out.push(section("02","Volume &amp; value","More items, similar money — or not. Each bar is scaled to the larger value in its pair.",'<div class="grid-2">'+volCard+totalCard+'</div>'));
+ const hasTrend=mA.dated>0||mB.dated>0;let trendBody="";
+ if(!hasTrend)trendBody='<div class="card"><p class="hint">No usable date was found in either workbook. Add a CER received date, PR date or PO date and rebuild to see a monthly trend.</p></div>';
+ else{
+  const a=mA.monthly,b=mB.monthly,max=Math.max(1,...a,...b),top=niceTop(max),W=1000,H=300,pL=45,pR=12,pT=13,pB=31,pw=W-pL-pR,ph=H-pT-pB,gw=pw/12,bw=Math.min(23,gw*.29),yOf=v=>pT+ph-v/top*ph;
+  let svg='<svg class="trend" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Monthly line item trend for '+esc(yA)+' and '+esc(yB)+'">';
+  for(let i=0;i<=4;i++){const v=top*i/4,yy=yOf(v);svg+='<line x1="'+pL+'" y1="'+yy.toFixed(1)+'" x2="'+(W-pR)+'" y2="'+yy.toFixed(1)+'" stroke="#e5ebf2"/><text x="'+(pL-7)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#718199">'+Math.round(v)+'</text>'}
+  for(let i=0;i<12;i++){const cx=pL+gw*(i+.5),ha=a[i]/top*ph,hb=b[i]/top*ph;svg+='<rect x="'+(cx-bw-1).toFixed(1)+'" y="'+(pT+ph-ha).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(0,ha).toFixed(1)+'" fill="#0f766e" rx="2"/><rect x="'+(cx+1).toFixed(1)+'" y="'+(pT+ph-hb).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(0,hb).toFixed(1)+'" fill="#b45309" rx="2"/><text x="'+cx.toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle" font-size="11" fill="#718199">'+MONTH_LABELS[i]+'</text>'}
+  svg+='</svg>';
+  let rows="";for(let i=0;i<12;i++){const d=a[i]-b[i],cls=d>0?"pos":d<0?"neg":"zero";rows+='<tr><td>'+MONTH_LABELS[i]+'</td><td class="num">'+fmtNum(a[i])+'</td><td class="num">'+fmtNum(b[i])+'</td><td class="'+cls+'">'+(d>0?"+":"")+(d===0?"0":fmtNum(d))+'</td></tr>'}
+  const sumA=a.reduce((x,y)=>x+y,0),sumB=b.reduce((x,y)=>x+y,0),diff=sumA-sumB;
+  rows+='<tfoot><tr><td>Total</td><td class="num">'+fmtNum(sumA)+'</td><td class="num">'+fmtNum(sumB)+'</td><td class="'+(diff>0?"pos":diff<0?"neg":"zero")+'">'+(diff>0?"+":"")+(diff===0?"0":fmtNum(diff))+'</td></tr></tfoot>';
+  const peakA=a.indexOf(Math.max(...a)),peakB=b.indexOf(Math.max(...b)),lowA=a.indexOf(Math.min(...a)),lowB=b.indexOf(Math.min(...b));
+  const label={cerDate:"CER received date",prDate:"PR date",poDate:"PO date"};
+  trendBody='<div class="trend-wrap"><div class="trend-legend"><span><i style="background:#0f766e"></i>'+esc(yA)+'</span><span><i style="background:#b45309"></i>'+esc(yB)+'</span></div>'+svg+'<div class="tbl-wrap"><table><thead><tr><th>Month</th><th>'+esc(yA)+'</th><th>'+esc(yB)+'</th><th>Δ</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="trend-note"><b>Peak month:</b> '+esc(yA)+' — '+MONTH_LABELS[peakA]+' ('+fmtNum(a[peakA])+'); '+esc(yB)+' — '+MONTH_LABELS[peakB]+' ('+fmtNum(b[peakB])+'). <b>Quietest:</b> '+esc(yA)+' — '+MONTH_LABELS[lowA]+'; '+esc(yB)+' — '+MONTH_LABELS[lowB]+'.</div><div class="trend-note"><b>Date column used:</b> '+esc(yA)+' — '+(mA.dateField?label[mA.dateField]:"none")+'; '+esc(yB)+' — '+(mB.dateField?label[mB.dateField]:"none")+'. Off-year dates excluded: '+fmtNum(mA.offYear)+' in '+esc(yA)+', '+fmtNum(mB.offYear)+' in '+esc(yB)+'. Unreadable or missing dates: '+fmtNum(mA.undated)+' and '+fmtNum(mB.undated)+'.</div></div>';
+ }
+ out.push(section("03","Month-by-month trend","Monthly records using the date column with the best coverage in each workbook.",trendBody));
+ function listCard(m,year,cls,key,title,sub,maxItems){const arr=m[key];let html='<div class="card"><h3>'+esc(year)+' — '+title+'</h3><p class="hint">'+sub+'</p>';if(!arr.length)html+='<p class="hint">No usable values found.</p>';const max=arr.length?arr[0][1]:1;for(const [k,v] of arr.slice(0,maxItems||8))html+=barRow(k==="(blank)"?"Not recorded":k,v,max,cls,fmtNum(v));html+='</div>';return html}
+ const nonBlankA=mA.cur.filter(x=>x[0]!=="(blank)"),nonBlankB=mB.cur.filter(x=>x[0]!=="(blank)"),blankA=mA.cur.find(x=>x[0]==="(blank)"),blankB=mB.cur.find(x=>x[0]==="(blank)");
+ out.push(section("04","Currency exposure","Which currencies purchases are denominated in, and how much of each workbook has no currency recorded.",'<div class="grid-2">'+listCard(mA,yA,"t","cur","currency mix","Record count",7)+listCard(mB,yB,"a","cur","currency mix","Record count",7)+'</div><div class="trend-note">Leading recorded currency: <b>'+esc(nonBlankA[0]?.[0]||"—")+'</b> in '+esc(yA)+' and <b>'+esc(nonBlankB[0]?.[0]||"—")+'</b> in '+esc(yB)+'. Missing currency: <b>'+fmtPct(blankA?blankA[1]/mA.n*100:0)+'</b> vs <b>'+fmtPct(blankB?blankB[1]/mB.n*100:0)+'</b>.</div>'));
+ const deptMapA=new Map(mA.deptVal),deptMapB=new Map(mB.deptVal),allDepts=[...new Set([...deptMapA.keys(),...deptMapB.keys()])].filter(k=>k!=="(blank)").sort((a,b)=>Math.max(deptMapB.get(b)||0,deptMapA.get(b)||0)-Math.max(deptMapB.get(a)||0,deptMapA.get(a)||0)).slice(0,8);
+ let deptRows="";for(const d of allDepts){const va=deptMapA.get(d)||0,vb=deptMapB.get(d)||0;deptRows+='<tr><td class="metric">'+esc(d)+'</td><td class="num">'+fmtMoney(va)+'</td><td class="num">'+fmtMoney(vb)+'</td><td>'+badgeFor(vb?pctChange(va,vb):null)+'</td></tr>'}
+ out.push(section("05","Demand by department","Where requests come from, and where BDT order value is concentrated.",'<div class="grid-2">'+listCard(mA,yA,"t","dept","top departments","By record count",8)+listCard(mB,yB,"a","dept","top departments","By record count",8)+'</div><div class="card" style="margin-top:13px"><h3>Value concentration by department (BDT)</h3><p class="hint">Sum of BDT order value per department</p><div class="tbl-wrap"><table><thead><tr><th>Department</th><th>'+esc(yA)+' value</th><th>'+esc(yB)+' value</th><th>Shift</th></tr></thead><tbody>'+(deptRows||'<tr><td colspan="4">No department values available.</td></tr>')+'</tbody></table></div></div>'));
+ function respList(m,year,cls){let html='<div><h4>'+esc(year)+' <span class="yr'+(cls==="a"?" old":"")+'">Responsibility</span></h4>';if(!m.resp.length)html+='<p class="hint">No responsibility column found.</p>';for(const [k,v] of m.resp.slice(0,9))html+='<div class="li"><span class="k">'+(k==="(blank)"?"Unassigned":esc(k))+'</span><span class="n">'+fmtNum(v)+'</span></div>';return html+'</div>'}
+ const top3=mA.resp.filter(x=>x[0]!=="(blank)").slice(0,3),top3Sum=top3.reduce((a,x)=>a+x[1],0),top3Pct=mA.n?top3Sum/mA.n*100:0,ownersA=mA.resp.filter(x=>x[0]!=="(blank)").length,ownersB=mB.resp.filter(x=>x[0]!=="(blank)").length;
+ out.push(section("06","Ownership &amp; workload","Who carries the procurement workload in each year, and how concentrated the assignment is.",'<div class="split">'+respList(mA,yA,"t")+respList(mB,yB,"a")+'</div><div class="trend-note">Named owners: <b>'+ownersA+'</b> in '+esc(yA)+' vs <b>'+ownersB+'</b> in '+esc(yB)+'. Top three owners in '+esc(yA)+' ('+top3.map(x=>esc(x[0])).join(", ")+') carry <b>'+fmtNum(top3Sum)+'</b> of '+fmtNum(mA.n)+' records ('+fmtPct(top3Pct)+').</div>'));
+ function statusPanel(m,year){if(!m.hasStatus)return '<div><h3>'+esc(year)+' — CER status</h3><p class="hint">No CER status column found.</p></div>';const s=m.st,n=Math.max(1,m.n);return '<div><h3 style="font-size:12px;margin:0 0 9px">'+esc(year)+' — CER status</h3><div class="pipeline"><div class="pstep"><div class="n" style="color:var(--green)">'+fmtNum(s.ordered)+'</div><div class="l">Ordered</div><div class="p">'+fmtPct(s.ordered/n*100)+'</div></div><div class="pstep"><div class="n" style="color:var(--amber)">'+fmtNum(s.notOrdered)+'</div><div class="l">Not ordered</div><div class="p">'+fmtPct(s.notOrdered/n*100)+'</div></div><div class="pstep"><div class="n" style="color:var(--muted)">'+fmtNum(s.blank)+'</div><div class="l">Blank</div><div class="p">'+fmtPct(s.blank/n*100)+'</div></div><div class="pstep"><div class="n" style="color:var(--red)">'+fmtNum(s.cancelled+s.other)+'</div><div class="l">Cancelled / other</div><div class="p">'+fmtPct((s.cancelled+s.other)/n*100)+'</div></div></div></div>'}
+ function fulfil(m,year,cls){let html='<div class="card"><h3>'+esc(year)+' — fulfilment tracking</h3><p class="hint">Machine received and installation status</p>';if(!m.hasMachine&&!m.hasInstall)return html+'<p class="hint">No machine-received or installation column found.</p></div>';if(m.hasMachine){const max=Math.max(m.mc.received,m.mc.partial,m.mc.notReceived,m.mc.blank,1);html+=barRow("Received",m.mc.received,max,cls,fmtNum(m.mc.received))+barRow("Partially received",m.mc.partial,max,cls,fmtNum(m.mc.partial))+barRow("Not received",m.mc.notReceived,max,cls,fmtNum(m.mc.notReceived))+barRow("Not recorded",m.mc.blank,max,cls,fmtNum(m.mc.blank))}html+='<div class="trend-note">Installation: <b>'+fmtNum(m.ins.done)+' done</b>, '+fmtNum(m.ins.ongoing)+' ongoing, '+fmtNum(m.ins.notDone)+' not done, <b>'+fmtNum(m.ins.blank)+' blank</b>.</div></div>';return html}
+ out.push(section("07","Process status &amp; fulfilment","CER pipeline visibility and how completely receipt and installation are recorded.",'<div class="grid-2">'+statusPanel(mA,yA)+statusPanel(mB,yB)+'</div><div class="grid-2" style="margin-top:13px">'+fulfil(mA,yA,"t")+fulfil(mB,yB,"a")+'</div>'));
+ const qFields=[["Item name","item"],["CER number","cer"],["Order value (local)","valueLocal"],["Order value (BDT)","valueBDT"],["Tracking number","tracking"],["Currency","currency"],["Responsibility","resp"]];
+ let qRows="";for(const [label,key] of qFields){const a=mA.fill[key],b=mB.fill[key],diff=a-b,tag=diff>5?'<span class="tag new">Improved</span>':diff<-5?'<span class="tag gone">Regression</span>':diff<-1?'<span class="tag chg">Slight drop</span>':'<span class="tag same">Stable</span>';qRows+='<tr><td class="metric">'+label+'</td><td class="num">'+fmtPct(a)+'</td><td class="num">'+fmtPct(b)+'</td><td>'+tag+'</td></tr>'}
+ function distinct(recs,key){return new Set(recs.map(r=>norm(r[key])).filter(Boolean)).size}
+ out.push(section("08","Data quality","Field completeness and consistency of free-text values.",'<div class="tbl-wrap"><table><thead><tr><th>Field</th><th>'+esc(yA)+' fill rate</th><th>'+esc(yB)+' fill rate</th><th>Verdict</th></tr></thead><tbody>'+qRows+'</tbody></table></div><div class="grid-3" style="margin-top:13px"><div class="card"><h3>Machine status wording</h3><p class="hint">'+distinct(A.records,"machine")+' distinct values in '+esc(yA)+' vs '+distinct(B.records,"machine")+' in '+esc(yB)+'. Mixed abbreviations can make aggregation difficult.</p></div><div class="card"><h3>Site naming</h3><p class="hint">'+distinct(A.records,"site")+' distinct site values in '+esc(yA)+' vs '+distinct(B.records,"site")+' in '+esc(yB)+'. Similar spellings may split the same plant into multiple groups.</p></div><div class="card"><h3>Value capture</h3><p class="hint">'+fmtNum(mA.valued)+' of '+fmtNum(mA.n)+' rows in '+esc(yA)+' carry a BDT value ('+fmtPct(covA)+'), vs '+fmtNum(mB.valued)+' of '+fmtNum(mB.n)+' ('+fmtPct(covB)+').</p></div></div>'));
+ function topList(m,year,cls){let html='<div><h4>'+esc(year)+' <span class="yr'+(cls==="a"?" old":"")+'">Top 6 by BDT value</span></h4>';if(!m.top.length)html+='<p class="hint">No valued rows found.</p>';for(const t of m.top)html+='<div class="li"><span class="k" title="'+esc(t.name)+'">'+esc(t.name.length>46?t.name.slice(0,43)+"…":t.name)+'</span><span class="n">'+fmtMoney(t.value)+'</span></div>';return html+'</div>'}
+ const biggestA=mA.top[0],biggestB=mB.top[0];
+ out.push(section("09","Largest purchases","The six largest line items by BDT value in each workbook.",'<div class="split">'+topList(mA,yA,"t")+topList(mB,yB,"a")+'</div>'+(biggestA&&biggestB?'<div class="trend-note">Largest item in '+esc(yA)+': <b>'+esc(biggestA.name)+'</b> at '+fmtMoney(biggestA.value)+'. In '+esc(yB)+': <b>'+esc(biggestB.name)+'</b> at '+fmtMoney(biggestB.value)+'.</div>':"")));
+ const tks=[];
+ if(Number.isFinite(dRows))tks.push({cls:dRows>10?"good":"",title:"Volume "+(dRows>0?"up":"down")+" "+Math.abs(dRows).toFixed(0)+"%",body:fmtNum(mA.n)+" line items in "+yA+" vs "+fmtNum(mB.n)+" in "+yB+". "+(Math.abs(dTotal)<5?"Total value is broadly unchanged ("+fmtMoney(mA.total)+" vs "+fmtMoney(mB.total)+").":"Total value moved "+(dTotal>0?"up ":"down ")+Math.abs(dTotal).toFixed(1)+"% to "+fmtMoney(mA.total)+".")});
+ if(covA<covB-10)tks.push({cls:"warn",title:"Value capture fell",body:"BDT value coverage dropped from "+fmtPct(covB)+" to "+fmtPct(covA)+". "+fmtNum(mA.n-mA.valued)+" rows in "+yA+" have no BDT value, so the reported total may understate committed spend."});
+ else if(covA>covB+10)tks.push({cls:"good",title:"Value capture improved",body:"BDT value coverage rose from "+fmtPct(covB)+" to "+fmtPct(covA)+", making the "+yA+" total more complete."});
+ if(mA.hasStatus&&!mB.hasStatus)tks.push({cls:"",title:"Better process visibility",body:yA+" adds a CER status field: "+fmtNum(mA.st.ordered)+" ordered and "+fmtNum(mA.st.notOrdered)+" not ordered."});
+ if(mA.hasMachine&&mA.n&&mA.mc.blank/mA.n*100>50)tks.push({cls:"risk",title:"Fulfilment is a blind spot",body:fmtNum(mA.mc.blank)+" of "+fmtNum(mA.n)+" rows ("+fmtPct(mA.mc.blank/mA.n*100)+") have no machine-received status, and "+fmtNum(mA.ins.blank)+" have no installation status."});
+ if(mB.hasPOdate&&!mA.hasPOdate)tks.push({cls:"warn",title:"PO date detail is missing",body:yA+" has no readable PO date, while "+yB+" contains PO dates. This limits date-based cycle-time analysis from the newer workbook."});
+ if(top3Pct>40)tks.push({cls:"",title:"Workload stays concentrated",body:"The top three owners in "+yA+" carry "+fmtPct(top3Pct)+" of the records ("+fmtNum(top3Sum)+" of "+fmtNum(mA.n)+" items), across "+ownersA+" named owners."});
+ if(mA.fill.tracking<mB.fill.tracking-10)tks.push({cls:"warn",title:"Tracking numbers under-recorded",body:"Tracking-number coverage fell from "+fmtPct(mB.fill.tracking)+" to "+fmtPct(mA.fill.tracking)+", weakening the link between a CER and its shipment."});
+ if(!tks.length)tks.push({cls:"",title:"Books are broadly comparable",body:"No major structural or quality divergence was detected from the available workbook fields."});
+ out.push(section("10","Key takeaways","Generated from the uploaded workbook data.",'<div class="takeaways">'+tks.map(t=>'<div class="tk '+t.cls+'"><h4>'+esc(t.title)+'</h4><p>'+esc(t.body)+'</p></div>').join("")+'</div>'));
+ out.push('<div class="foot"><p><b>Source:</b> “'+esc(A.fileName)+'” (sheet “'+esc(A.sheetName)+'”, '+fmtNum(mA.n)+' data rows) and “'+esc(B.fileName)+'” (sheet “'+esc(B.sheetName)+'”, '+fmtNum(mB.n)+' data rows). Figures are calculated locally in this browser. BDT totals include only rows where a numeric BDT value was identified; incomplete value coverage means the total may understate committed spend.</p><p>Generated '+new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})+' · TSD Comparison Builder</p></div>');
+ return out.join("");
+}
+function setStatus(msg,cls){el.status.textContent=msg;el.status.className="status"+(cls?" "+cls:"")}
+function showFile(slot,file){const name=slot==="A"?el.nameA:el.nameB,meta=slot==="A"?el.metaA:el.metaB,drop=slot==="A"?el.dropA:el.dropB,prompt=slot==="A"?el.promptA:el.promptB,sub=slot==="A"?el.subA:el.subB;if(!file){name.classList.add("hidden");meta.classList.add("hidden");drop.classList.remove("filled");return}name.classList.remove("hidden");meta.classList.remove("hidden");drop.classList.add("filled");prompt.textContent=file.name;prompt.classList.add("file-name");sub.textContent="Selected workbook";name.textContent="";meta.textContent=(file.size/1024).toFixed(0)+" KB"}
+function refreshButtons(){const ready=!!(picked.A&&picked.B);el.build.disabled=!ready;el.swap.disabled=!ready;el.print.disabled=!STATE;if(ready&&!STATE)setStatus("Both workbooks loaded — ready to build.","ok")}
+function handleFile(slot,file){if(!file)return;if(!/\.(xlsx|xlsm)$/i.test(file.name)){setStatus("Please choose an .xlsx or .xlsm workbook. The older .xls format is not supported.","err");return}picked[slot]=file;showFile(slot,file);STATE=null;el.results.innerHTML="";refreshButtons()}
+["A","B"].forEach(slot=>{const input=slot==="A"?el.fileA:el.fileB,drop=slot==="A"?el.dropA:el.dropB;input.addEventListener("change",e=>handleFile(slot,e.target.files[0]));["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));drop.addEventListener("drop",e=>{const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)handleFile(slot,f)})});
+el.swap.addEventListener("click",()=>{const a=picked.A,b=picked.B;picked.A=b;picked.B=a;showFile("A",b);showFile("B",a);STATE=null;el.results.innerHTML="";refreshButtons();setStatus("Workbooks swapped — rebuild to refresh the comparison.","ok")});
+el.build.addEventListener("click",async()=>{if(!picked.A||!picked.B)return;el.build.disabled=true;el.swap.disabled=true;setStatus("Reading Excel workbooks…");try{if(!window.XLSX)throw new Error("The Excel reader library did not load. Check your internet connection and refresh the page.");const A=await parseWorkbook(picked.A),B=await parseWorkbook(picked.B);if(!A.year)A.year="Newer";if(!B.year)B.year="Older";setStatus("Calculating comparison report…");el.results.innerHTML=build(A,B);STATE={A,B};el.print.disabled=false;setStatus("Comparison built from "+fmtNum(A.records.length)+" and "+fmtNum(B.records.length)+" rows.","ok");el.results.scrollIntoView({behavior:"smooth",block:"start"})}catch(err){console.error(err);setStatus(err&&err.message?err.message:"Could not read the workbooks.","err");el.results.innerHTML='<div class="empty">'+esc(err&&err.message?err.message:"Could not read the workbooks.")+'</div>'}finally{el.build.disabled=!(picked.A&&picked.B);el.swap.disabled=!(picked.A&&picked.B);el.print.disabled=!STATE}});
+el.print.addEventListener("click",()=>{if(STATE)window.print()});
+})();
+</script>
+</body>
+</html>
