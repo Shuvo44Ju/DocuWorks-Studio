@@ -605,11 +605,103 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
  const sheetName=safeSheetName((no?no+" ":"")+title,usedNames);
  XLSX.utils.book_append_sheet(wb,ws,sheetName);
 }
+function bdtInWord(value){
+ const n=Math.round(Math.abs(Number(value)||0)/100000);
+ const crore=Math.floor(n/100);
+ const lac=n%100;
+ const parts=[];
+ if(crore)parts.push(crore+" Crore");
+ if(lac)parts.push(lac+" Lac");
+ return parts.join(" ")||"0 Lac";
+}
+function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
+ const yA=String(A.year||"Newer"),yB=String(B.year||"Older");
+ const mA=metrics(A),mB=metrics(B);
+ const monthRows=MONTH_LABELS.map((month,i)=>[
+   month,
+   mA.monthlyValue[i]||0,
+   bdtInWord(mA.monthlyValue[i]||0),
+   mB.monthlyValue[i]||0,
+   bdtInWord(mB.monthlyValue[i]||0),
+   (mA.monthlyValue[i]||0)-(mB.monthlyValue[i]||0)
+ ]);
+ const rows=[
+   ["PROCUREMENT REPORT"],
+   [yA+"  vs  "+yB+"   |   TSD Comparison Builder"],
+   ["Newer: "+S(A.fileName)+"  ·  Sheet: "+S(A.sheetName)+"  ·  "+fmtNum(mA.n)+" records     |     Older: "+S(B.fileName)+"  ·  Sheet: "+S(B.sheetName)+"  ·  "+fmtNum(mB.n)+" records"],
+   [],
+   ["ANNUAL SUMMARY","","","","","MONTH-BY-MONTH BDT ORDER VALUE"],
+   ["Metric",yA,yB,"Difference","","Month",yA+" (BDT)","In word",yB+" (BDT)","In word","Difference ("+yA+" − "+yB+")"],
+   ["Total records",mA.n,mB.n,mA.n-mB.n,"",...monthRows[0]],
+   ["Annual BDT total",mA.total,mB.total,mA.total-mB.total,"",...monthRows[1]],
+   ["","","","","",...monthRows[2]],
+   ["","","","","",...monthRows[3]],
+   ["","","","","",...monthRows[4]],
+   ["","","","","",...monthRows[5]],
+   ["","","","","",...monthRows[6]],
+   ["","","","","",...monthRows[7]],
+   ["","","","","",...monthRows[8]],
+   ["","","","","",...monthRows[9]],
+   ["","","","","",...monthRows[10]],
+   ["","","","","",...monthRows[11]],
+   ["","","","","","Total amount",mA.total,bdtInWord(mA.total),mB.total,bdtInWord(mB.total),mA.total-mB.total],
+   [],
+   ["Monthly breakdown uses the same BDT/date logic as the on-screen Annual & monthly BDT order value comparison. Annual totals include numeric BDT values with usable dates plus excluded off-year/undated values."]
+ ];
+ const ws=XLSX.utils.aoa_to_sheet(rows);
+ ws["!merges"]=[
+   XLSX.utils.decode_range("A1:K1"),
+   XLSX.utils.decode_range("A2:K2"),
+   XLSX.utils.decode_range("A3:K3"),
+   XLSX.utils.decode_range("A5:D5"),
+   XLSX.utils.decode_range("F5:K5")
+ ];
+ ws["!cols"]=[
+   {wch:24},{wch:17},{wch:17},{wch:17},{wch:3},
+   {wch:14},{wch:19},{wch:18},{wch:19},{wch:18},{wch:21}
+ ];
+ ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:i===1?22:i===2?28:i===4?24:i===5?28:i===19?22:i===21?34:20}));
+ const moneyCols=[1,2,3,6,8,10];
+ for(let r=6;r<19;r++){
+   for(const c of moneyCols){
+     const cell=ws[XLSX.utils.encode_cell({r,c})];
+     if(cell&&typeof cell.v==="number")cell.z='#,##0.00';
+   }
+ }
+ const titleStyle={font:{name:"Arial",sz:16,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}};
+ const subStyle={font:{name:"Arial",sz:10,color:{rgb:"DCE8F5"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}};
+ const bandStyle={font:{name:"Arial",sz:10,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"E8F0FA"}},alignment:{vertical:"center",horizontal:"center"}};
+ const headerStyle={font:{name:"Arial",sz:9,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"315F91"}},alignment:{vertical:"center",horizontal:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"B7C9DC"}}}};
+ const bodyStyle={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},alignment:{vertical:"center",horizontal:"right"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
+ const labelStyle={font:{name:"Arial",sz:9,bold:true,color:{rgb:"26364B"}},alignment:{vertical:"center",horizontal:"left"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
+ const altStyle={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},fill:{patternType:"solid",fgColor:{rgb:"F4F7FB"}},alignment:{vertical:"center",horizontal:"right"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
+ for(let c=0;c<11;c++){
+   ws[XLSX.utils.encode_cell({r:0,c})].s=titleStyle;
+   ws[XLSX.utils.encode_cell({r:1,c})].s=subStyle;
+   ws[XLSX.utils.encode_cell({r:2,c})].s=subStyle;
+   ws[XLSX.utils.encode_cell({r:4,c})].s=bandStyle;
+   ws[XLSX.utils.encode_cell({r:5,c})].s=headerStyle;
+ }
+ for(let r=6;r<=18;r++){
+   for(let c=0;c<11;c++){
+     const cell=ws[XLSX.utils.encode_cell({r,c})]; if(!cell)continue;
+     if(c===0||c===5)cell.s=labelStyle;
+     else cell.s=(r%2===0?altStyle:bodyStyle);
+   }
+ }
+ ws["!pageSetup"]={orientation:"landscape",paperSize:9,scale:85};
+ ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
+ XLSX.utils.book_append_sheet(wb,ws,safeSheetName("Annual & monthly BDT order value comparison",usedNames));
+}
 function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
  if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
  const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older");
- selectedSections.forEach(section=>addSelectedReportSheet(wb,section,A,B,usedNames));
+ selectedSections.forEach(section=>{
+   const title=(section.querySelector(".section-title")?.textContent||"").trim();
+   if(title==="Annual & monthly BDT order value comparison") addAnnualMonthlyValueSheet(wb,A,B,usedNames);
+   else addSelectedReportSheet(wb,section,A,B,usedNames);
+ });
  wb.Props={Title:"Selected TSD Procurement Report",Subject:"Selected procurement report sections",Author:"TSD Comparison Builder",CreatedDate:new Date()};
  const today=new Date().toISOString().slice(0,10);
  const namePart=selectedSections.length===1?safeFilePart(selectedSections[0].querySelector(".section-title")?.textContent||"Report"):"Selected_Reports";
