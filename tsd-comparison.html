@@ -618,12 +618,8 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
  const yA=String(A.year||"Newer"),yB=String(B.year||"Older");
  const mA=metrics(A),mB=metrics(B);
  const monthRows=MONTH_LABELS.map((month,i)=>[
-   month,
-   mA.monthlyValue[i]||0,
-   bdtInWord(mA.monthlyValue[i]||0),
-   mB.monthlyValue[i]||0,
-   bdtInWord(mB.monthlyValue[i]||0),
-   (mA.monthlyValue[i]||0)-(mB.monthlyValue[i]||0)
+   month,mA.monthlyValue[i]||0,bdtInWord(mA.monthlyValue[i]||0),
+   mB.monthlyValue[i]||0,bdtInWord(mB.monthlyValue[i]||0)
  ]);
  const rows=[
    ["PROCUREMENT REPORT"],
@@ -631,7 +627,7 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
    ["Newer: "+S(A.fileName)+"  ·  Sheet: "+S(A.sheetName)+"  ·  "+fmtNum(mA.n)+" records     |     Older: "+S(B.fileName)+"  ·  Sheet: "+S(B.sheetName)+"  ·  "+fmtNum(mB.n)+" records"],
    [],
    ["ANNUAL SUMMARY","","","","","MONTH-BY-MONTH BDT ORDER VALUE"],
-   ["Metric",yA,yB,"Difference","","Month",yA+" (BDT)","In word",yB+" (BDT)","In word","Difference ("+yA+" − "+yB+")"],
+   ["Metric",yA,yB,"Difference","","Month",yA+" (BDT)","In word",yB+" (BDT)","In word"],
    ["Total records",mA.n,mB.n,mA.n-mB.n,"",...monthRows[0]],
    ["Annual BDT total",mA.total,mB.total,mA.total-mB.total,"",...monthRows[1]],
    ["","","","","",...monthRows[2]],
@@ -644,30 +640,23 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
    ["","","","","",...monthRows[9]],
    ["","","","","",...monthRows[10]],
    ["","","","","",...monthRows[11]],
-   ["","","","","","Total amount",mA.total,bdtInWord(mA.total),mB.total,bdtInWord(mB.total),mA.total-mB.total],
+   ["","","","","","Total amount",mA.total,bdtInWord(mA.total),mB.total,bdtInWord(mB.total)],
    [],
    ["Monthly breakdown uses the same BDT/date logic as the on-screen Annual & monthly BDT order value comparison. Annual totals include numeric BDT values with usable dates plus excluded off-year/undated values."]
  ];
  const ws=XLSX.utils.aoa_to_sheet(rows);
  ws["!merges"]=[
-   XLSX.utils.decode_range("A1:K1"),
-   XLSX.utils.decode_range("A2:K2"),
-   XLSX.utils.decode_range("A3:K3"),
+   XLSX.utils.decode_range("A1:J1"),
+   XLSX.utils.decode_range("A2:J2"),
+   XLSX.utils.decode_range("A3:J3"),
    XLSX.utils.decode_range("A5:D5"),
-   XLSX.utils.decode_range("F5:K5")
+   XLSX.utils.decode_range("F5:J5")
  ];
  ws["!cols"]=[
    {wch:24},{wch:17},{wch:17},{wch:17},{wch:3},
-   {wch:14},{wch:19},{wch:18},{wch:19},{wch:18},{wch:21}
+   {wch:14},{wch:19},{wch:18},{wch:19},{wch:18}
  ];
  ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:i===1?22:i===2?28:i===4?24:i===5?28:i===19?22:i===21?34:20}));
- const moneyCols=[1,2,3,6,8,10];
- for(let r=6;r<19;r++){
-   for(const c of moneyCols){
-     const cell=ws[XLSX.utils.encode_cell({r,c})];
-     if(cell&&typeof cell.v==="number")cell.z='#,##0.00';
-   }
- }
  const titleStyle={font:{name:"Arial",sz:16,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}};
  const subStyle={font:{name:"Arial",sz:10,color:{rgb:"DCE8F5"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}};
  const bandStyle={font:{name:"Arial",sz:10,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"E8F0FA"}},alignment:{vertical:"center",horizontal:"center"}};
@@ -675,20 +664,19 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
  const bodyStyle={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},alignment:{vertical:"center",horizontal:"right"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
  const labelStyle={font:{name:"Arial",sz:9,bold:true,color:{rgb:"26364B"}},alignment:{vertical:"center",horizontal:"left"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
  const altStyle={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},fill:{patternType:"solid",fgColor:{rgb:"F4F7FB"}},alignment:{vertical:"center",horizontal:"right"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
- for(let c=0;c<11;c++){
-   ws[XLSX.utils.encode_cell({r:0,c})].s=titleStyle;
-   ws[XLSX.utils.encode_cell({r:1,c})].s=subStyle;
-   ws[XLSX.utils.encode_cell({r:2,c})].s=subStyle;
-   ws[XLSX.utils.encode_cell({r:4,c})].s=bandStyle;
-   ws[XLSX.utils.encode_cell({r:5,c})].s=headerStyle;
- }
+ ws["A1"].s=titleStyle;ws["A2"].s=subStyle;ws["A3"].s=subStyle;
+ ws["A5"].s=bandStyle;ws["F5"].s=bandStyle;
+ for(let c=0;c<10;c++)ws[XLSX.utils.encode_cell({r:5,c})].s=headerStyle;
  for(let r=6;r<=18;r++){
-   for(let c=0;c<11;c++){
-     const cell=ws[XLSX.utils.encode_cell({r,c})]; if(!cell)continue;
+   for(let c=0;c<10;c++){
+     const cell=ws[XLSX.utils.encode_cell({r,c})];if(!cell)continue;
      if(c===0||c===5)cell.s=labelStyle;
      else cell.s=(r%2===0?altStyle:bodyStyle);
    }
  }
+ ws["B8"].z='#,##0.00';ws["C8"].z='#,##0.00';ws["D8"].z='#,##0.00';
+ for(let r=6;r<=17;r++){ws[XLSX.utils.encode_cell({r, c:6})].z='#,##0.00';ws[XLSX.utils.encode_cell({r, c:8})].z='#,##0.00';}
+ ws["G18"].z='#,##0.00';ws["I18"].z='#,##0.00';
  ws["!pageSetup"]={orientation:"landscape",paperSize:9,scale:85};
  ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
  XLSX.utils.book_append_sheet(wb,ws,safeSheetName("Annual & monthly BDT order value comparison",usedNames));
