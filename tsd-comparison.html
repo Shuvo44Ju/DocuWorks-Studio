@@ -530,6 +530,7 @@ function downloadComparisonExcel(A,B){
  setExcelFormat(summary,1,4,5,"#,##0");setExcelFormat(summary,2,4,5,"#,##0");setExcelFormat(summary,3,4,5,"#,##0");
  setExcelFormat(summary,4,4,5,"0.0%;[Red]-0.0%");
  for(let c=1;c<=3;c++)setExcelFormat(summary,c,6,6,"0.0%;[Red]-0.0%");
+ setExcelFormat(summary,4,7,9,"0.0%;[Red]-0.0%");
  for(const row of [7,8,9])for(let c=1;c<=3;c++)setExcelFormat(summary,c,row,row,"#,##0.00;[Red]-#,##0.00");
 
  const monthlyRows=[["Month",yA+" BDT order value",yB+" BDT order value","Difference ("+yA+" - "+yB+")"]];
