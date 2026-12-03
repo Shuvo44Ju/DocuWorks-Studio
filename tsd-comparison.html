@@ -676,7 +676,8 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
  ws["B8"].z='#,##0.00';ws["C8"].z='#,##0.00';ws["D8"].z='#,##0.00';
  for(let r=6;r<=17;r++){ws[XLSX.utils.encode_cell({r, c:6})].z='#,##0.00';ws[XLSX.utils.encode_cell({r, c:8})].z='#,##0.00';}
  ws["G18"].z='#,##0.00';ws["I18"].z='#,##0.00';
- ws["!pageSetup"]={orientation:"landscape",paperSize:9,scale:85};
+ ws["!pageSetup"]={orientation:"landscape",paperSize:9,fitToWidth:1,fitToHeight:1};
+ ws["!printArea"]="A1:J21";
  ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
  const sheetName=safeSheetName("Annual & monthly BDT order value comparison",usedNames);
  XLSX.utils.book_append_sheet(wb,ws,sheetName);
@@ -710,8 +711,8 @@ async function downloadComparisonExcel(A,B,selectedSections){
      ],
      sheet:sheetName,
      anchor:{col:0,row:9},
-     width:520,
-     height:300,
+     width:480,
+     height:260,
      legend:"b",
      numberFormat:"#,##0.00",
      gapWidth:90,
