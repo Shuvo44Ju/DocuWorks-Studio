@@ -113,7 +113,7 @@ function mapColumns(headers){
  const normalized=headers.map(norm);
  for(const [key,aliases] of Object.entries(FIELDS)){
   const tests=aliases.map(norm);let idx=normalized.findIndex(h=>tests.includes(h));
-  if(idx<0){idx=normalized.findIndex(h=>h&&tests.some(t=>h===t||h.includes(t)||t.includes(h)&&h.length>4))}
+  if(idx<0){idx=normalized.findIndex(h=>h&&tests.some(t=>t!=="order value"&&(h===t||h.includes(t)||t.includes(h)&&h.length>4)))}
   if(idx>=0)result[key]=idx;
  }
  return result;
@@ -168,8 +168,8 @@ function machineType(v){
 }
 function installType(v){
  const s=norm(v);if(!s)return "blank";
+ if(/not done|not started|not complete|not completed|pending|^no$/.test(s))return "notDone";
  if(/ongoing|in progress|underway|started/.test(s))return "ongoing";
- if(/not done|not started|pending|no/.test(s))return "notDone";
  if(/done|complete|completed|finished/.test(s))return "done";
  return "other";
 }
@@ -237,7 +237,17 @@ function build(A,B){
  const top3=mA.resp.filter(x=>x[0]!=="(blank)").slice(0,3),top3Sum=top3.reduce((a,x)=>a+x[1],0),top3Pct=mA.n?top3Sum/mA.n*100:0,ownersA=mA.resp.filter(x=>x[0]!=="(blank)").length,ownersB=mB.resp.filter(x=>x[0]!=="(blank)").length;
  out.push(section("07","Ownership &amp; workload","Who carries the procurement workload in each year, and how concentrated the assignment is.",'<div class="split">'+respList(mA,yA,"t")+respList(mB,yB,"a")+'</div><div class="trend-note">Named owners: <b>'+ownersA+'</b> in '+esc(yA)+' vs <b>'+ownersB+'</b> in '+esc(yB)+'. Top three owners in '+esc(yA)+' ('+top3.map(x=>esc(x[0])).join(", ")+') carry <b>'+fmtNum(top3Sum)+'</b> of '+fmtNum(mA.n)+' records ('+fmtPct(top3Pct)+').</div>'));
  function statusPanel(m,year){if(!m.hasStatus)return '<div><h3>'+esc(year)+' — CER status</h3><p class="hint">No CER status column found.</p></div>';const s=m.st,n=Math.max(1,m.n);return '<div><h3 style="font-size:12px;margin:0 0 9px">'+esc(year)+' — CER status</h3><div class="pipeline"><div class="pstep"><div class="n" style="color:var(--green)">'+fmtNum(s.ordered)+'</div><div class="l">Ordered</div><div class="p">'+fmtPct(s.ordered/n*100)+'</div></div><div class="pstep"><div class="n" style="color:var(--amber)">'+fmtNum(s.notOrdered)+'</div><div class="l">Not ordered</div><div class="p">'+fmtPct(s.notOrdered/n*100)+'</div></div><div class="pstep"><div class="n" style="color:var(--muted)">'+fmtNum(s.blank)+'</div><div class="l">Blank</div><div class="p">'+fmtPct(s.blank/n*100)+'</div></div><div class="pstep"><div class="n" style="color:var(--red)">'+fmtNum(s.cancelled+s.other)+'</div><div class="l">Cancelled / other</div><div class="p">'+fmtPct((s.cancelled+s.other)/n*100)+'</div></div></div></div>'}
- function fulfil(m,year,cls){let html='<div class="card"><h3>'+esc(year)+' — fulfilment tracking</h3><p class="hint">Machine received and installation status</p>';if(!m.hasMachine&&!m.hasInstall)return html+'<p class="hint">No machine-received or installation column found.</p></div>';if(m.hasMachine){const max=Math.max(m.mc.received,m.mc.partial,m.mc.notReceived,m.mc.blank,1);html+=barRow("Received",m.mc.received,max,cls,fmtNum(m.mc.received))+barRow("Partially received",m.mc.partial,max,cls,fmtNum(m.mc.partial))+barRow("Not received",m.mc.notReceived,max,cls,fmtNum(m.mc.notReceived))+barRow("Not recorded",m.mc.blank,max,cls,fmtNum(m.mc.blank))}html+='<div class="trend-note">Installation: <b>'+fmtNum(m.ins.done)+' done</b>, '+fmtNum(m.ins.ongoing)+' ongoing, '+fmtNum(m.ins.notDone)+' not done, <b>'+fmtNum(m.ins.blank)+' blank</b>.</div></div>';return html}
+ function fulfil(m,year,cls){
+  let html='<div class="card"><h3>'+esc(year)+' — fulfilment tracking</h3><p class="hint">Machine received and installation status</p>';
+  if(!m.hasMachine&&!m.hasInstall)return html+'<p class="hint">No machine-received or installation column found.</p></div>';
+  if(m.hasMachine){
+   const max=Math.max(m.mc.received,m.mc.partial,m.mc.notReceived,m.mc.blank,m.mc.other,1);
+   html+=barRow("Received",m.mc.received,max,cls,fmtNum(m.mc.received))+barRow("Partially received",m.mc.partial,max,cls,fmtNum(m.mc.partial))+barRow("Not received",m.mc.notReceived,max,cls,fmtNum(m.mc.notReceived))+barRow("Not recorded",m.mc.blank,max,cls,fmtNum(m.mc.blank));
+   if(m.mc.other)html+=barRow("Other / unclear",m.mc.other,max,cls,fmtNum(m.mc.other));
+  }
+  html+='<div class="trend-note">'+(m.hasInstall?'Installation: <b>'+fmtNum(m.ins.done)+' done</b>, '+fmtNum(m.ins.ongoing)+' ongoing, '+fmtNum(m.ins.notDone)+' not done, <b>'+fmtNum(m.ins.blank)+' blank</b>, '+fmtNum(m.ins.other)+' other / unclear.':"No installation column in this workbook.")+'</div></div>';
+  return html;
+ }
  out.push(section("08","Process status &amp; fulfilment","CER pipeline visibility and how completely receipt and installation are recorded.",'<div class="grid-2">'+statusPanel(mA,yA)+statusPanel(mB,yB)+'</div><div class="grid-2" style="margin-top:13px">'+fulfil(mA,yA,"t")+fulfil(mB,yB,"a")+'</div>'));
  const qFields=[["Item name","item"],["CER number","cer"],["Order value (local)","valueLocal"],["Order value (BDT)","valueBDT"],["Tracking number","tracking"],["Currency","currency"],["Responsibility","resp"]];
  let qRows="";for(const [label,key] of qFields){const a=mA.fill[key],b=mB.fill[key],diff=a-b,tag=diff>5?'<span class="tag new">Improved</span>':diff<-5?'<span class="tag gone">Regression</span>':diff<-1?'<span class="tag chg">Slight drop</span>':'<span class="tag same">Stable</span>';qRows+='<tr><td class="metric">'+label+'</td><td class="num">'+fmtPct(a)+'</td><td class="num">'+fmtPct(b)+'</td><td>'+tag+'</td></tr>'}
