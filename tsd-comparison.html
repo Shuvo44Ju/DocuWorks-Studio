@@ -701,7 +701,7 @@ async function downloadComparisonExcel(A,B,selectedSections){
  let buffer=XLSX.write(wb,{type:"array",bookType:"xlsx",compression:true});
  for(const sheetName of chartSheets){
    buffer=await addExcelChart(buffer,{
-     type:"line",
+     type:"column",
      title:"Monthly BDT Order Value Comparison",
      xTitle:"Month",
      yTitle:"Order Value (BDT)",
@@ -716,6 +716,7 @@ async function downloadComparisonExcel(A,B,selectedSections){
      height:420,
      legend:"b",
      numberFormat:"#,##0.00",
+     gapWidth:90,
      gridlines:true
    });
  }
