@@ -59,6 +59,47 @@ main{max-width:1320px;margin:0 auto;padding:34px clamp(16px,3.8vw,48px) 55px}.pa
 .section-choice input{accent-color:var(--blue);width:15px;height:15px;flex:none}
 @media(max-width:760px){.section-checks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.print-picker{display:none!important}}
+
+@page{size:A4 portrait;margin:12mm}
+@media print{
+ html,body{width:100%!important;min-width:0!important;margin:0!important;padding:0!important}
+ body{font-size:10px!important;line-height:1.35!important}
+ .app-frame,main,.results{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important}
+ .results{display:block!important}
+ .report-head{width:100%!important;margin:0 0 8mm!important;padding:12px 14px!important;border-radius:0!important}
+ .report-head h2{font-size:18px!important}
+ .section{width:100%!important;max-width:100%!important;margin:0 0 6mm!important;border-radius:0!important;overflow:visible!important;break-inside:auto}
+ .section-head{padding:10px 12px!important;gap:9px!important}
+ .section-no{width:23px!important;height:23px!important}
+ .section-title{font-size:12px!important}
+ .section-desc{font-size:9px!important}
+ .section-body{width:100%!important;padding:10px 12px!important}
+ .card,.kpi,.trend-wrap,.grid-2,.grid-3,.split{min-width:0!important;max-width:100%!important}
+ .card{padding:10px!important;break-inside:avoid}
+ .grid-2{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ .grid-3{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+ .tbl-wrap{width:100%!important;max-width:100%!important;overflow:visible!important;border-radius:0!important}
+ table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8.5px!important}
+ th,td{padding:5px 5px!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:middle!important}
+ th{white-space:normal!important;font-size:8px!important}
+ td.num{white-space:nowrap!important;overflow-wrap:normal!important;font-size:8px!important}
+ thead{display:table-header-group}
+ tfoot{display:table-row-group}
+ tr{break-inside:avoid!important;page-break-inside:avoid!important}
+ .month-detail-row{display:none!important}
+ .section:nth-of-type(4) .tbl-wrap table th:first-child,
+ .section:nth-of-type(4) .tbl-wrap table td:first-child{width:19%!important}
+ .section:nth-of-type(4) .tbl-wrap table th:nth-child(2),
+ .section:nth-of-type(4) .tbl-wrap table th:nth-child(3),
+ .section:nth-of-type(4) .tbl-wrap table td:nth-child(2),
+ .section:nth-of-type(4) .tbl-wrap table td:nth-child(3){width:25%!important}
+ .section:nth-of-type(4) .tbl-wrap table th:nth-child(4),
+ .section:nth-of-type(4) .tbl-wrap table td:nth-child(4){width:31%!important}
+ .trend-note,.hint,.foot{font-size:8.5px!important}
+ .kpi-value{font-size:18px!important}
+ svg{max-width:100%!important;height:auto!important}
+}
+
 /* DocuWorks workspace shell and tuned dashboard spacing */
 .app-frame{min-height:100vh;display:grid;grid-template-columns:236px minmax(0,1fr);grid-template-rows:72px minmax(0,1fr)}
 .topbar{grid-column:1/-1;grid-row:1;height:72px;padding:0 32px}
