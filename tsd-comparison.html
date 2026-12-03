@@ -53,14 +53,13 @@ main{max-width:1320px;margin:0 auto;padding:34px clamp(16px,3.8vw,48px) 55px}.pa
 .print-picker{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:18px 0 12px;box-shadow:0 2px 8px rgba(25,49,91,.025)}
 .print-picker[hidden]{display:none!important}.print-picker-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .print-picker-head strong{display:block;font-size:13px;color:var(--ink)}.print-picker-head small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
-.print-picker-actions{display:flex;gap:7px;flex-wrap:wrap}.print-picker-actions .btn{height:34px;padding:0 11px;font-size:11px}
+.print-picker-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.print-picker-actions .btn{height:34px;padding:0 11px;font-size:11px}.orientation-control{display:flex;align-items:center;gap:7px;padding:0 9px;height:34px;border:1px solid #dce4ef;border-radius:8px;background:#fff;color:#61738e;font-size:11px;font-weight:700}.orientation-control select{height:27px;max-width:150px;border:0;outline:0;background:transparent;color:#263e60;font:inherit;font-weight:750;cursor:pointer}
 .section-checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .section-choice{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid #e7ecf4;border-radius:8px;background:#fbfcfe;font-size:11.5px;color:#42536b;cursor:pointer}
 .section-choice input{accent-color:var(--blue);width:15px;height:15px;flex:none}
 @media(max-width:760px){.section-checks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.print-picker{display:none!important}}
 
-@page{size:A4 portrait;margin:12mm}
 @media print{
  html,body{width:100%!important;min-width:0!important;margin:0!important;padding:0!important}
  body{font-size:10px!important;line-height:1.35!important}
@@ -97,6 +96,7 @@ main{max-width:1320px;margin:0 auto;padding:34px clamp(16px,3.8vw,48px) 55px}.pa
  .section:nth-of-type(4) .tbl-wrap table td:nth-child(4){width:31%!important}
  .trend-note,.hint,.foot{font-size:8.5px!important}
  .kpi-value{font-size:18px!important}
+ body.print-landscape .section{margin-bottom:4mm!important}body.print-landscape .section-body{padding:8px 10px!important}body.print-landscape .section-head{padding:8px 10px!important}body.print-landscape table{font-size:8px!important}body.print-landscape th,body.print-landscape td{padding:4px 5px!important}
  svg{max-width:100%!important;height:auto!important}
 }
 
@@ -222,7 +222,7 @@ th,td{padding:10px 12px}
 <div class="status" id="status" role="status" aria-live="polite">Choose two Excel workbooks to begin.</div>
 <div class="print-picker" id="printPicker" hidden>
 <div class="print-picker-head"><div><strong>Customise your report</strong><small>Choose which sections stay visible on screen. Print visible sections or print the full report.</small></div>
-<div class="print-picker-actions"><button type="button" class="btn" id="selectAllSections">Show all</button><button type="button" class="btn" id="clearSections">Hide all</button><button type="button" class="btn primary" id="printSelectedBtn">Print visible</button></div></div>
+<div class="print-picker-actions"><label class="orientation-control" for="printOrientation"><span>Print layout</span><select id="printOrientation" aria-label="Print orientation"><option value="portrait">A4 Portrait</option><option value="landscape">A4 Landscape</option></select></label><button type="button" class="btn" id="selectAllSections">Show all</button><button type="button" class="btn" id="clearSections">Hide all</button><button type="button" class="btn primary" id="printSelectedBtn">Print visible</button></div></div>
 <div class="section-checks" id="sectionChecks"></div></div>
 <div class="results" id="results"></div>
 </main>
@@ -232,8 +232,8 @@ th,td{padding:10px 12px}
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-const el={fileA:$("fileA"),fileB:$("fileB"),dropA:$("dropA"),dropB:$("dropB"),nameA:$("nameA"),nameB:$("nameB"),metaA:$("metaA"),metaB:$("metaB"),promptA:$("promptA"),promptB:$("promptB"),subA:$("subA"),subB:$("subB"),build:$("buildBtn"),swap:$("swapBtn"),print:$("printBtn"),status:$("status"),results:$("results"),printPicker:$("printPicker"),sectionChecks:$("sectionChecks"),selectAll:$("selectAllSections"),clearSections:$("clearSections"),printSelected:$("printSelectedBtn")};
-const picked={A:null,B:null};let STATE=null;
+const el={fileA:$("fileA"),fileB:$("fileB"),dropA:$("dropA"),dropB:$("dropB"),nameA:$("nameA"),nameB:$("nameB"),metaA:$("metaA"),metaB:$("metaB"),promptA:$("promptA"),promptB:$("promptB"),subA:$("subA"),subB:$("subB"),build:$("buildBtn"),swap:$("swapBtn"),print:$("printBtn"),status:$("status"),results:$("results"),printPicker:$("printPicker"),sectionChecks:$("sectionChecks"),selectAll:$("selectAllSections"),clearSections:$("clearSections"),printSelected:$("printSelectedBtn"),printOrientation:$("printOrientation")};
+const picked={A:null,B:null};let STATE=null;const printPageStyle=document.createElement("style");document.head.appendChild(printPageStyle);function updatePrintOrientation(){const orientation=el.printOrientation.value==="landscape"?"landscape":"portrait";printPageStyle.textContent="@page{size:A4 "+orientation+";margin:"+(orientation==="landscape"?"9mm":"12mm")+"}";document.body.classList.toggle("print-landscape",orientation==="landscape")}el.printOrientation.addEventListener("change",updatePrintOrientation);updatePrintOrientation();
 const MONTH_LABELS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const FIELDS={
  item:["Item Name","Item","Equipment Name","Machine Name","Description","Equipment / Item Name","Item Description"],
