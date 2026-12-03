@@ -30,6 +30,23 @@ main{max-width:1320px;margin:0 auto;padding:34px clamp(16px,3.8vw,48px) 55px}.pa
 .hidden{display:none!important}
 @media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){main{padding-top:23px}.page-head{display:block}.privacy{display:inline-flex;margin-top:13px}.upload-grid,.grid-2,.split{grid-template-columns:1fr}.grid-3{grid-template-columns:1fr}.takeaways{grid-template-columns:1fr}.section-body{padding:13px}.report-head{padding:18px}.pipeline{grid-template-columns:repeat(2,1fr)}.actions .btn{flex:1}.bar-row{grid-template-columns:minmax(76px,32%) minmax(30px,1fr) auto}.brand-sub{font-size:8px}.top-right{font-size:0}.top-right .secure-dot{margin-left:0}}
+.month-detail-row>td{padding:10px 11px 13px;background:#fbfcff;border-bottom:1px solid #e9eef5}
+.month-detail-columns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.month-detail-year{font-size:10px;font-weight:800;color:#60738e;margin:0 0 6px}
+.month-items{border:1px solid #e3eaf4;border-radius:7px;background:#fff;overflow:hidden}
+.month-items summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;color:var(--blue);font-size:10.5px;font-weight:800}
+.month-items summary::-webkit-details-marker{display:none}
+.month-items summary:after{content:"＋";font-size:14px;color:#7186a6}
+.month-items[open] summary:after{content:"−"}
+.month-items summary span{margin-left:auto;color:#8291a6;font-size:9.5px;font-weight:650}
+.month-items-content{padding:0 9px 10px}
+.month-items-caption{font-size:10px;color:#718099;margin:0 0 7px}
+.month-items .tbl-wrap{max-width:100%}
+.month-items table{min-width:760px;font-size:10px}
+.month-items th,.month-items td{padding:7px 8px}
+.month-items-empty{padding:9px 11px;color:#8997aa;font-size:10px}
+@media(max-width:760px){.month-detail-columns{grid-template-columns:1fr}}
+@media print{.month-items:not([open]) .month-items-content{display:none!important}.month-items[open]{break-inside:avoid}}
 .section.section-hidden{display:none!important}
 @media print{body:not(.print-selected) .section.section-hidden{display:block!important}body.print-selected .section:not(.print-include){display:none!important}html,body{background:#fff!important;color:#15243a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.app-frame{display:block;min-height:0}.topbar,.sidebar,.page-head,.upload-grid,.actions,.status,.privacy{display:none!important}main{display:block;max-width:none;width:100%;padding:0;margin:0}.results{margin:0}.section,.kpi,.report-head,.card{box-shadow:none;break-inside:avoid}.section{margin:9px 0}.section-body{padding:12px}.report-head{padding:15px}.kpi-grid{grid-template-columns:repeat(4,1fr)}.grid-2{grid-template-columns:repeat(2,1fr)}.grid-3{grid-template-columns:repeat(3,1fr)}.takeaways{grid-template-columns:repeat(2,1fr)}.tbl-wrap{overflow:visible}table{min-width:0;font-size:9px}th,td{padding:6px 7px}.foot{font-size:9px}a{color:inherit}}
 
@@ -197,6 +214,7 @@ const FIELDS={
  pr:["PR No","PR Number","Purchase Requisition No","Purchase Requisition Number"],
  qty:["Qty","Quantity","Order Quantity"],
  manufacturer:["Manufacturer","Manufacturer Name","OEM","Brand"],
+ supplier:["Supplier","Supplier Name","Vendor","Vendor Name","Company Name"],
  localAgent:["Local Agent","Agent","Local Representative","Supplier Agent"],
  remarks:["Remarks","Comments","Vendor Remarks","Notes"]
 };
@@ -301,8 +319,8 @@ function metrics(book){
  const rec=book.records,n=rec.length,dateField=dateChoice(rec),year=book.year;
  const values=rec.map(r=>toNum(r.valueBDT)),valued=values.filter(v=>v!==0);
  const total=values.reduce((a,b)=>a+b,0),avg=valued.length?total/valued.length:0;
- const monthly=Array(12).fill(0),monthlyValue=Array(12).fill(0),valueDateField=book.columns.poDate!=null?"poDate":dateField;let dated=0,offYear=0,undated=0,valueOffYear=0,valueUndated=0;
- for(let i=0;i<rec.length;i++){const r=rec[i],d=dateField?parseDate(r[dateField]):null,vd=valueDateField?parseDate(r[valueDateField]):null;if(!d)undated++;else{dated++;if(!year||d.getFullYear()===year)monthly[d.getMonth()]++;else offYear++}if(!vd){valueUndated++;continue}if(year&&vd.getFullYear()!==year){valueOffYear++;continue}monthlyValue[vd.getMonth()]+=values[i]}
+ const monthly=Array(12).fill(0),monthlyValue=Array(12).fill(0),monthValueItems=Array.from({length:12},()=>[]),valueDateField=book.columns.poDate!=null?"poDate":dateField;let dated=0,offYear=0,undated=0,valueOffYear=0,valueUndated=0;
+ for(let i=0;i<rec.length;i++){const r=rec[i],d=dateField?parseDate(r[dateField]):null,vd=valueDateField?parseDate(r[valueDateField]):null;if(!d)undated++;else{dated++;if(!year||d.getFullYear()===year)monthly[d.getMonth()]++;else offYear++}if(!vd){valueUndated++;continue}if(year&&vd.getFullYear()!==year){valueOffYear++;continue}monthlyValue[vd.getMonth()]+=values[i];if(values[i]!==0)monthValueItems[vd.getMonth()].push({record:r,value:values[i],date:vd})}
  const fill={};for(const key of ["item","cer","valueLocal","valueBDT","tracking","currency","resp"])fill[key]=n?rec.filter(r=>S(r[key])!=="").length/n*100:0;
  const dept=book.columns.dept==null?[]:countBy(rec,"dept"),resp=book.columns.resp==null?[]:countBy(rec,"resp"),cur=book.columns.currency==null?[]:countBy(rec,"currency",v=>S(v).toUpperCase()||"(blank)");
  const deptVal=new Map();if(book.columns.dept!=null)for(let i=0;i<rec.length;i++){const d=S(rec[i].dept)||"(blank)";deptVal.set(d,(deptVal.get(d)||0)+values[i])}
@@ -310,7 +328,7 @@ function metrics(book){
  const hasStatus=book.columns.status!=null,hasMachine=book.columns.machine!=null,hasInstall=book.columns.install!=null;
  const st={ordered:0,notOrdered:0,blank:0,cancelled:0,other:0},mc={received:0,notReceived:0,partial:0,blank:0,other:0},ins={done:0,ongoing:0,notDone:0,blank:0,other:0};
  for(const r of rec){st[statusType(r.status)]++;mc[machineType(r.machine)]++;ins[installType(r.install)]++}
- return {n,valued:valued.length,total,avg,monthly,monthlyValue,dated,offYear,undated,dateField,valueDateField,valueOffYear,valueUndated,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:book.columns.poDate!=null,hasPRdate:book.columns.prDate!=null};
+ return {n,valued:valued.length,total,avg,monthly,monthlyValue,monthValueItems,dated,offYear,undated,dateField,valueDateField,valueOffYear,valueUndated,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:book.columns.poDate!=null,hasPRdate:book.columns.prDate!=null};
 }
 function pctChange(a,b){return b?((a-b)/Math.abs(b))*100:(a?100:0)}
 function niceTop(v){if(v<=1)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
@@ -348,8 +366,23 @@ function build(A,B){
  }
  const monthValueA=mA.monthlyValue,monthValueB=mB.monthlyValue;
  const monthSumA=monthValueA.reduce((x,y)=>x+y,0),monthSumB=monthValueB.reduce((x,y)=>x+y,0),annualDiff=mA.total-mB.total;
+ function monthItemsDetails(m,year,monthIndex){
+  const items=m.monthValueItems[monthIndex]||[];
+  if(!items.length)return '<div class="month-items-empty">No non-zero BDT order lines found for this month.</div>';
+  const rows=items.slice().sort((a,b)=>Math.abs(b.value)-Math.abs(a.value)).map(x=>{
+   const r=x.record,d=x.date.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+   const cells=[S(r.item)||"Unnamed item",S(r.cer),S(r.po),S(r.supplier),S(r.manufacturer),S(r.qty),d];
+   return '<tr>'+cells.map((v,i)=>'<td'+(i===5?' class="num"':'')+'>'+esc(v||"—")+'</td>').join('')+'<td class="num">'+fmtMoney(x.value)+'</td></tr>';
+  }).join("");
+  const sum=items.reduce((total,x)=>total+x.value,0);
+  return '<details class="month-items"><summary>View ordered items <span>'+items.length+' line '+(items.length===1?'item':'items')+'</span></summary><div class="month-items-content"><div class="month-items-caption">'+esc(year)+' · '+MONTH_LABELS[monthIndex]+' · '+items.length+' order lines</div><div class="tbl-wrap"><table><thead><tr><th>Item name</th><th>CER</th><th>PO No.</th><th>Supplier</th><th>Manufacturer</th><th>Qty</th><th>Order date</th><th>Order value (BDT)</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="7">Month total from listed order lines</td><td class="num">'+fmtMoney(sum)+'</td></tr></tfoot></table></div></div></details>';
+ }
  let valueRows="";
- for(let i=0;i<12;i++){const va=monthValueA[i],vb=monthValueB[i],diff=va-vb,cls=diff>0?"pos":diff<0?"neg":"zero";valueRows+='<tr><td class="metric">'+MONTH_LABELS[i]+'</td><td class="num">'+fmtMoney(va)+'</td><td class="num">'+fmtMoney(vb)+'</td><td class="num '+cls+'">'+(diff>0?"+":"")+fmtMoney(diff)+'</td></tr>'}
+ for(let i=0;i<12;i++){
+  const va=monthValueA[i],vb=monthValueB[i],diff=va-vb,cls=diff>0?"pos":diff<0?"neg":"zero";
+  const detailsA=monthItemsDetails(mA,yA,i),detailsB=monthItemsDetails(mB,yB,i);
+  valueRows+='<tr><td class="metric">'+MONTH_LABELS[i]+'</td><td class="num">'+fmtMoney(va)+'</td><td class="num">'+fmtMoney(vb)+'</td><td class="num '+cls+'">'+(diff>0?"+":"")+fmtMoney(diff)+'</td></tr><tr class="month-detail-row"><td colspan="4"><div class="month-detail-columns"><div><div class="month-detail-year">'+esc(yA)+'</div>'+detailsA+'</div><div><div class="month-detail-year">'+esc(yB)+'</div>'+detailsB+'</div></div></td></tr>';
+ }
  const monthlyDiff=monthSumA-monthSumB,annualPct=mB.total?annualDiff/Math.abs(mB.total)*100:(mA.total?100:0);
  const valueBody='<div class="grid-3"><div class="card"><h3>'+esc(yA)+' total order value</h3><p class="hint">All rows with a numeric BDT value</p><div class="kpi-value">'+fmtMoney(mA.total)+'</div></div><div class="card"><h3>'+esc(yB)+' total order value</h3><p class="hint">All rows with a numeric BDT value</p><div class="kpi-value">'+fmtMoney(mB.total)+'</div></div><div class="card"><h3>Annual difference</h3><p class="hint">'+esc(yA)+' minus '+esc(yB)+'</p><div class="kpi-value '+(annualDiff>=0?"pos":"neg")+'">'+(annualDiff>0?"+":"")+fmtMoney(annualDiff)+'</div><div class="trend-note">'+(annualDiff>0?"+":"")+annualPct.toFixed(1)+'% compared with '+esc(yB)+'</div></div></div><div class="card" style="margin-top:13px"><h3>Month-by-month order value (BDT)</h3><p class="hint">Each month compares the sum of Order Value (BDT) for records dated in that month.</p><div class="tbl-wrap"><table><thead><tr><th>Month</th><th>'+esc(yA)+' order value</th><th>'+esc(yB)+' order value</th><th>Difference ('+esc(yA)+' − '+esc(yB)+')</th></tr></thead><tbody>'+valueRows+'</tbody><tfoot><tr><td>Monthly total</td><td class="num">'+fmtMoney(monthSumA)+'</td><td class="num">'+fmtMoney(monthSumB)+'</td><td class="num '+(monthlyDiff>=0?"pos":"neg")+'">'+(monthlyDiff>0?"+":"")+fmtMoney(monthlyDiff)+'</td></tr></tfoot></table></div><div class="trend-note"><b>Calculation:</b> Annual totals include all rows with a numeric BDT value. Monthly totals include only rows with a readable date in the workbook year, using PO Date when available, otherwise the best-covered date column. '+esc(yA)+' off-year dates excluded: '+fmtNum(mA.valueOffYear)+'; '+esc(yB)+' off-year dates excluded: '+fmtNum(mB.valueOffYear)+'. Rows without a usable value date: '+fmtNum(mA.valueUndated)+' in '+esc(yA)+' and '+fmtNum(mB.valueUndated)+' in '+esc(yB)+'.</div></div>';
  out.push(section("04","Annual &amp; monthly BDT order value comparison","Compare total procurement value for both years, then inspect the BDT value month by month.",valueBody));
