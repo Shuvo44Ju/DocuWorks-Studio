@@ -506,274 +506,116 @@ function build(A,B){
 }
 
 const EXCEL_STYLE={
- title:{font:{name:"Arial",sz:18,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}},
+ title:{font:{name:"Arial",sz:17,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}},
  subtitle:{font:{name:"Arial",sz:10,color:{rgb:"DCE8F5"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}},
- band:{font:{name:"Arial",sz:10,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"245A91"}},alignment:{vertical:"center",horizontal:"left"}},
  header:{font:{name:"Arial",sz:9,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"315F91"}},alignment:{vertical:"center",horizontal:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"B7C9DC"}}}},
  body:{font:{name:"Arial",sz:9,color:{rgb:"26364B"}},alignment:{vertical:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}},
  alternate:{font:{name:"Arial",sz:9,color:{rgb:"26364B"}},fill:{patternType:"solid",fgColor:{rgb:"F4F7FB"}},alignment:{vertical:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}},
- total:{font:{name:"Arial",sz:9,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"E8F0FA"}},alignment:{vertical:"center"},border:{top:{style:"thin",color:{rgb:"9FB5CE"}},bottom:{style:"thin",color:{rgb:"9FB5CE"}}}}
+ band:{font:{name:"Arial",sz:9,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"E8F0FA"}},alignment:{vertical:"center",wrapText:true}}
 };
-function addExcelSheet(wb,name,rows,widths,withFilter=true){
- const ws=XLSX.utils.aoa_to_sheet(rows,{cellDates:true});
- if(widths)ws["!cols"]=widths.map(w=>({wch:w}));
- if(withFilter&&ws["!ref"])ws["!autofilter"]={ref:ws["!ref"]};
- const colCount=Math.max(0,...rows.map(row=>row.length));
- for(let r=0;r<rows.length;r++){
-  for(let c=0;c<colCount;c++){
-   const cell=ws[XLSX.utils.encode_cell({r,c})];
-   if(cell)cell.s=r===0?EXCEL_STYLE.header:(r%2===0?EXCEL_STYLE.alternate:EXCEL_STYLE.body);
+function safeFilePart(value){
+ return String(value==null?"":value).replace(/[<>:"/\\|?*\u0000-\u001f]/g,"-").replace(/\s+/g,"_").replace(/[^\w.-]/g,"").slice(0,32)||"Report";
+}
+function safeSheetName(value,used){
+ const base=String(value||"Report").replace(/[\\/*?:\[\]]/g," ").replace(/\s+/g," ").trim().slice(0,26)||"Report";
+ let name=base,n=2;
+ while(used.has(name.toLowerCase())){const suffix=" "+n++;name=base.slice(0,31-suffix.length)+suffix;}
+ used.add(name.toLowerCase());return name;
+}
+function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
+ const no=(sectionEl.querySelector(".section-no")?.textContent||"").trim();
+ const title=(sectionEl.querySelector(".section-title")?.textContent||"Selected report").trim();
+ const desc=(sectionEl.querySelector(".section-desc")?.textContent||"").trim();
+ const yA=String(A.year||"Newer"),yB=String(B.year||"Older");
+ const rows=[[title+" ("+yA+" vs "+yB+")"],[desc],["Comparison period",yA,"vs",yB],[]];
+ const headerRows=new Set(),bandRows=new Set();
+ const addRow=(values,kind)=>{
+  const idx=rows.length;rows.push(Array.isArray(values)?values:[values]);
+  if(kind==="header")headerRows.add(idx);
+  if(kind==="band")bandRows.add(idx);
+ };
+ const textOf=node=>(node?.textContent||"").replace(/\s+/g," ").trim();
+ function addTable(table){
+  const trList=[...table.querySelectorAll("tr")].filter(tr=>!tr.closest(".month-detail-row"));
+  if(!trList.length)return;
+  addRow(["DETAIL TABLE"],"band");
+  for(const tr of trList){
+   const values=[...tr.children].filter(cell=>/^(TH|TD)$/.test(cell.tagName)).map(textOf);
+   if(!values.some(Boolean))continue;
+   addRow(values,(tr.querySelector("th")||tr.parentElement?.tagName==="THEAD")?"header":null);
   }
+  addRow([]);
  }
- if(rows.length)ws["!rows"]=[{hpt:24},...rows.slice(1).map(()=>({hpt:19}))];
- if(withFilter)ws["!freeze"]={xSplit:0,ySplit:1,topLeftCell:"A2",activePane:"bottomLeft",state:"frozen"};
- XLSX.utils.book_append_sheet(wb,ws,name);
- return ws;
-}
-function mergeExcel(ws,range){
- ws["!merges"]=ws["!merges"]||[];
- ws["!merges"].push(XLSX.utils.decode_range(range));
-}
-function setExcelCellStyle(ws,row,col,style){
- const cell=ws[XLSX.utils.encode_cell({r:row,c:col})];
- if(cell)cell.s=style;
-}
-function styleExcelBlock(ws,row1,col1,row2,col2,style){
- for(let r=row1;r<=row2;r++)for(let c=col1;c<=col2;c++)setExcelCellStyle(ws,r,c,style);
-}
-function styleExcelFormat(ws,row1,col1,row2,col2,format){
- for(let r=row1;r<=row2;r++)for(let c=col1;c<=col2;c++){
-  const cell=ws[XLSX.utils.encode_cell({r,c})];
-  if(cell&&typeof cell.v==="number")cell.z=format;
- }
-}
-function buildPrintPreviewSheet(wb,A,B,mA,mB,yA,yB){
- const rows=Array.from({length:68},()=>Array(9).fill(""));
- const put=(r,c,v)=>{rows[r-1][c-1]=v};
- put(1,1,"PROCUREMENT COMPARISON REPORT");
- put(2,1,yA+"  vs  "+yB+"   |   TSD Comparison Builder");
- put(3,1,"Newer: "+A.fileName+"  ·  Sheet: "+A.sheetName+"  ·  "+mA.n+" records     |     Older: "+B.fileName+"  ·  Sheet: "+B.sheetName+"  ·  "+mB.n+" records");
- const band=(r,c1,c2,label)=>{put(r,c1,label);};
- band(5,1,4,"ANNUAL SUMMARY");
- band(5,6,9,"MONTH-BY-MONTH BDT ORDER VALUE");
- ["Metric",yA,yB,"Difference"].forEach((v,i)=>put(6,i+1,v));
- ["Month",yA+" (BDT)",yB+" (BDT)","Difference"].forEach((v,i)=>put(6,i+6,v));
- const totalRecordsDiff=mA.n-mB.n;
- const coverageA=mA.n?mA.valued/mA.n:0,coverageB=mB.n?mB.valued/mB.n:0;
- const annualRows=[
-  ["Total records",mA.n,mB.n,totalRecordsDiff],
-  ["Rows with BDT value",mA.valued,mB.valued,mA.valued-mB.valued],
-  ["Annual BDT total",mA.total,mB.total,mA.total-mB.total],
-  ["BDT value coverage",coverageA,coverageB,coverageA-coverageB]
- ];
- annualRows.forEach((row,i)=>row.forEach((v,c)=>put(7+i,c+1,v)));
- for(let i=0;i<12;i++){
-  put(7+i,6,MONTH_LABELS[i]);
-  put(7+i,7,mA.monthlyValue[i]);
-  put(7+i,8,mB.monthlyValue[i]);
-  put(7+i,9,mA.monthlyValue[i]-mB.monthlyValue[i]);
- }
- put(19,6,"Total amount");
- put(19,7,mA.total);
- put(19,8,mB.total);
- put(19,9,mA.total-mB.total);
-
- band(21,1,4,"MONTHLY RECORD TREND");
- band(21,6,9,"DEPARTMENT ORDER VALUE (BDT)");
- ["Month",yA+" records",yB+" records","Difference"].forEach((v,i)=>put(22,i+1,v));
- ["Department",yA+" BDT",yB+" BDT","Difference"].forEach((v,i)=>put(22,i+6,v));
- for(let i=0;i<12;i++){
-  put(23+i,1,MONTH_LABELS[i]);put(23+i,2,mA.monthly[i]);put(23+i,3,mB.monthly[i]);put(23+i,4,mA.monthly[i]-mB.monthly[i]);
- }
- put(35,1,"Total");
- put(35,2,mA.monthly.reduce((x,y)=>x+y,0));
- put(35,3,mB.monthly.reduce((x,y)=>x+y,0));
- put(35,4,mA.monthly.reduce((x,y)=>x+y,0)-mB.monthly.reduce((x,y)=>x+y,0));
- const depA=new Map(mA.deptVal),depB=new Map(mB.deptVal);
- const departments=[...new Set([...depA.keys(),...depB.keys()])].sort((x,y)=>Math.max(Math.abs(depB.get(y)||0),Math.abs(depA.get(y)||0))-Math.max(Math.abs(depB.get(x)||0),Math.abs(depA.get(x)||0))).slice(0,12);
- departments.forEach((d,i)=>{const r=23+i,va=depA.get(d)||0,vb=depB.get(d)||0;put(r,6,d==="(blank)"?"Not recorded":d);put(r,7,va);put(r,8,vb);put(r,9,va-vb);});
- band(37,1,4,"DATA QUALITY");
- band(37,6,9,"PROCESS STATUS");
- ["Field",yA+" fill rate",yB+" fill rate","Difference"].forEach((v,i)=>put(38,i+1,v));
- ["Process area","Status",yA+" records",yB+" records"].forEach((v,i)=>put(38,i+6,v));
- const qualityFields=[["Item name","item"],["CER number","cer"],["Order value (local)","valueLocal"],["Order value (BDT)","valueBDT"],["Tracking number","tracking"],["Currency","currency"],["Responsibility","resp"]];
- qualityFields.forEach(([label,key],i)=>{
-  put(39+i,1,label);
-  put(39+i,2,(mA.fill[key]||0)/100);
-  put(39+i,3,(mB.fill[key]||0)/100);
-  put(39+i,4,((mA.fill[key]||0)-(mB.fill[key]||0))/100);
- });
- const processGroups=[
-  ["CER status",mA.st,mB.st,mA.hasStatus,mB.hasStatus,[["Ordered","ordered"],["Not ordered","notOrdered"],["Blank","blank"],["Cancelled","cancelled"],["Other / unclear","other"]]],
-  ["Machine receipt",mA.mc,mB.mc,mA.hasMachine,mB.hasMachine,[["Received","received"],["Partially received","partial"],["Not received","notReceived"],["Blank","blank"],["Other / unclear","other"]]],
-  ["Installation",mA.ins,mB.ins,mA.hasInstall,mB.hasInstall,[["Done","done"],["Ongoing","ongoing"],["Not done","notDone"],["Blank","blank"],["Other / unclear","other"]]]
- ];
- let pRow=39;
- for(const [area,ma,mb,hasA,hasB,items] of processGroups){
-  for(const [label,key] of items){
-   put(pRow,6,area);put(pRow,7,label);
-   put(pRow,8,hasA?(ma[key]||0):0);put(pRow,9,hasB?(mb[key]||0):0);
-   pRow++;
+ function walk(node){
+  if(!node||node.nodeType!==1)return;
+  if(node.classList.contains("month-detail-row")||node.classList.contains("month-detail-columns"))return;
+  if(node.classList.contains("print-hide")&&!node.classList.contains("owner-cer-details"))return;
+  if(node.tagName==="TABLE"){addTable(node);return;}
+  if(node.tagName==="DETAILS"){
+   if(!node.classList.contains("owner-cer-details"))return;
+   const summary=node.querySelector(":scope > summary");
+   if(summary)addRow([textOf(summary).replace(/View CER list/i,"Assigned CER records")],"band");
+   [...node.children].filter(child=>child.tagName!=="SUMMARY").forEach(walk);
+   return;
   }
+  if(node.classList.contains("li")){
+   const key=node.querySelector(".k"),value=node.querySelector(".n");
+   addRow(key&&value?[textOf(key),textOf(value)]:[textOf(node)]);
+   return;
+  }
+  if(node.classList.contains("bar-row")){
+   addRow([textOf(node.querySelector(".bar-label")),textOf(node.querySelector(".bar-value"))]);return;
+  }
+  if(node.classList.contains("pstep")){
+   addRow([textOf(node.querySelector(".l")),textOf(node.querySelector(".n")),textOf(node.querySelector(".p"))]);return;
+  }
+  if(node.classList.contains("total-col")){
+   addRow([textOf(node.querySelector(".total-year")),textOf(node.querySelector(".total-amount"))]);return;
+  }
+  if(node.classList.contains("tk")){
+   const heading=node.querySelector("h4"),paragraph=node.querySelector("p");
+   if(heading)addRow([textOf(heading)],"band");
+   if(paragraph)addRow([textOf(paragraph)]);
+   return;
+  }
+  if(node.classList.contains("month-items-caption")){addRow([textOf(node)],"band");return;}
+  if(node.matches("h3,h4")){const value=textOf(node);if(value)addRow([value],"band");return;}
+  if(node.matches("p,.trend-note,.hint,.month-detail-year")){const value=textOf(node);if(value)addRow([value]);return;}
+  if(node.tagName==="SVG"||node.tagName==="PATH"||node.tagName==="CANVAS")return;
+  [...node.children].forEach(walk);
  }
- band(55,1,4,"RESPONSIBILITY WORKLOAD");
- band(55,6,9,"CURRENCY MIX");
- ["Responsible person",yA+" records",yB+" records","Difference"].forEach((v,i)=>put(56,i+1,v));
- ["Currency",yA+" records",yB+" records","Difference"].forEach((v,i)=>put(56,i+6,v));
- const ownerA=new Map(mA.resp),ownerB=new Map(mB.resp);
- const owners=[...new Set([...ownerA.keys(),...ownerB.keys()])].sort((x,y)=>Math.max(ownerB.get(y)||0,ownerA.get(y)||0)-Math.max(ownerB.get(x)||0,ownerA.get(x)||0)).slice(0,12);
- owners.forEach((name,i)=>{const r=57+i;put(r,1,name==="(blank)"?"Not assigned":name);put(r,2,ownerA.get(name)||0);put(r,3,ownerB.get(name)||0);put(r,4,(ownerA.get(name)||0)-(ownerB.get(name)||0));});
- const currencyA=new Map(mA.cur),currencyB=new Map(mB.cur);
- const currencies=[...new Set([...currencyA.keys(),...currencyB.keys()])].sort((x,y)=>Math.max(currencyB.get(y)||0,currencyA.get(y)||0)-Math.max(currencyB.get(x)||0,currencyA.get(x)||0)).slice(0,12);
- currencies.forEach((currency,i)=>{const r=57+i;put(r,6,currency==="(blank)"?"Not recorded":currency);put(r,7,currencyA.get(currency)||0);put(r,8,currencyB.get(currency)||0);put(r,9,(currencyA.get(currency)||0)-(currencyB.get(currency)||0));});
+ const body=sectionEl.querySelector(".section-body");
+ if(body)[...body.children].forEach(walk);
+ if(rows.length===4)addRow(["No detailed data was available for this report section."]);
  const ws=XLSX.utils.aoa_to_sheet(rows);
- ws["!cols"]=[{wch:29},{wch:18},{wch:18},{wch:18},{wch:3},{wch:27},{wch:19},{wch:19},{wch:20}];
- ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:(i===1?20:(i===4||i===20||i===36||i===54?23:(i===5||i===21||i===37||i===55?26:19)))}));
- ws["!merges"]=[
-  "A1:I1","A2:I2","A3:I3",
-  "A5:D5","F5:I5","A21:D21","F21:I21",
-  "A37:D37","F37:I37","A55:D55","F55:I55"
- ].map(XLSX.utils.decode_range);
- styleExcelBlock(ws,0,0,0,8,EXCEL_STYLE.title);
- styleExcelBlock(ws,1,0,2,8,EXCEL_STYLE.subtitle);
- for(const r of [4,20,36,54]){
-  styleExcelBlock(ws,r,0,r,3,EXCEL_STYLE.band);
-  styleExcelBlock(ws,r,5,r,8,EXCEL_STYLE.band);
+ const maxCols=Math.max(1,...rows.map(row=>row.length));
+ ws["!cols"]=Array.from({length:maxCols},(_,c)=>{
+  let width=12;
+  for(const row of rows)width=Math.max(width,String(row[c]??"").length+2);
+  return {wch:Math.max(12,Math.min(42,width))};
+ });
+ ws["!rows"]=rows.map((_,i)=>({hpt:i===0?32:(i===1?26:(i===2?22:20))}));
+ if(maxCols>1)ws["!merges"]=[XLSX.utils.decode_range("A1:"+XLSX.utils.encode_col(maxCols-1)+"1")];
+ for(let r=0;r<rows.length;r++){
+  for(let c=0;c<maxCols;c++){
+   const cell=ws[XLSX.utils.encode_cell({r,c})];if(!cell)continue;
+   cell.s=r===0?EXCEL_STYLE.title:r===1?EXCEL_STYLE.subtitle:headerRows.has(r)?EXCEL_STYLE.header:bandRows.has(r)?EXCEL_STYLE.band:(r%2===0?EXCEL_STYLE.alternate:EXCEL_STYLE.body);
+  }
  }
- for(const r of [5,21,37,55]){
-  styleExcelBlock(ws,r,0,r,3,EXCEL_STYLE.header);
-  styleExcelBlock(ws,r,5,r,8,EXCEL_STYLE.header);
- }
- for(const [r1,c1,r2,c2] of [[6,0,10,3],[6,5,18,8],[22,0,34,3],[22,5,33,8],[38,0,44,3],[38,5,52,8],[56,0,67,3],[56,5,67,8]]){
-  for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++)setExcelCellStyle(ws,r,c,r===r2&&[18,34].includes(r)?EXCEL_STYLE.total:(r%2===0?EXCEL_STYLE.alternate:EXCEL_STYLE.body));
- }
- for(const r of [18,34])styleExcelBlock(ws,r,0,r,3,EXCEL_STYLE.total);
- styleExcelBlock(ws,8,0,8,3,EXCEL_STYLE.total);
- styleExcelFormat(ws,6,1,10,1,"#,##0");
- styleExcelFormat(ws,6,2,10,2,"#,##0");
- styleExcelFormat(ws,6,3,10,3,"#,##0");
- styleExcelFormat(ws,8,1,8,3,"#,##0.00;[Red]-#,##0.00");
- styleExcelFormat(ws,9,1,9,3,"0.0%");
- styleExcelFormat(ws,6,6,18,8,'#,##0.00;[Red]-#,##0.00');
- styleExcelFormat(ws,22,1,34,3,"#,##0");
- styleExcelFormat(ws,22,6,33,8,'#,##0.00;[Red]-#,##0.00');
- styleExcelFormat(ws,38,1,44,3,"0.0%");
- styleExcelFormat(ws,38,7,52,8,"#,##0");
- styleExcelFormat(ws,56,1,67,3,"#,##0");
- styleExcelFormat(ws,56,6,67,8,"#,##0");
  ws["!pageSetup"]={orientation:"landscape",paperSize:9,scale:75};
  ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
- XLSX.utils.book_append_sheet(wb,ws,"Print Preview");
- return ws;
+ const sheetName=safeSheetName((no?no+" ":"")+title,usedNames);
+ XLSX.utils.book_append_sheet(wb,ws,sheetName);
 }
-
-function addExcelSheet(wb,name,rows,widths,withFilter=true){
- const ws=XLSX.utils.aoa_to_sheet(rows,{cellDates:true});
- if(widths)ws["!cols"]=widths.map(w=>({wch:w}));
- if(withFilter&&ws["!ref"])ws["!autofilter"]={ref:ws["!ref"]};
- XLSX.utils.book_append_sheet(wb,ws,name);
- return ws;
-}
-function setExcelFormat(ws,col,startRow,endRow,format){
- for(let r=startRow;r<=endRow;r++){
-  const cell=ws[XLSX.utils.encode_cell({r,c:col})];
-  if(cell&&typeof cell.v==="number")cell.z=format;
- }
-}
-function safeFilePart(value){
- return String(value==null?"":value).replace(/[<>:"/\\|?*\u0000-\u001f]/g,"-").replace(/\s+/g,"_").replace(/[^\w.-]/g,"").slice(0,24)||"Year";
-}
-function addSourceSheet(wb,name,book){
- const headers=(book.headers||[]).map((h,i)=>S(h)||("Column "+(i+1)));
- const raw=(book.rawRows||[]).map(row=>headers.map((_,i)=>row[i]==null?"":row[i]));
- addExcelSheet(wb,name,[headers.length?headers:["No source headers found"],...raw],headers.map(h=>Math.max(12,Math.min(34,String(h).length+3))));
-}
-function downloadComparisonExcel(A,B){
+function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
- const mA=metrics(A),mB=metrics(B),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),wb=XLSX.utils.book_new();
- const sumA=mA.monthlyValue.reduce((x,y)=>x+y,0),sumB=mB.monthlyValue.reduce((x,y)=>x+y,0);
- buildPrintPreviewSheet(wb,A,B,mA,mB,yA,yB);
- const summaryRows=[
-  ["TSD COMPARISON REPORT"],
-  ["Newer workbook",A.fileName,"Worksheet",A.sheetName],
-  ["Older workbook",B.fileName,"Worksheet",B.sheetName],
-  ["Metric",yA,yB,"Difference","% Change"],
-  ["Total records",mA.n,mB.n,mA.n-mB.n,pctChange(mA.n,mB.n)/100],
-  ["Rows with numeric BDT value",mA.valued,mB.valued,mA.valued-mB.valued,pctChange(mA.valued,mB.valued)/100],
-  ["BDT value coverage",mA.n?mA.valued/mA.n:0,mB.n?mB.valued/mB.n:0,(mA.n?mA.valued/mA.n:0)-(mB.n?mB.valued/mB.n:0),null],
-  ["Annual BDT order value",mA.total,mB.total,mA.total-mB.total,pctChange(mA.total,mB.total)/100],
-  ["Monthly BDT value total",sumA,sumB,sumA-sumB,pctChange(sumA,sumB)/100],
-  ["Monthly record count",mA.monthly.reduce((x,y)=>x+y,0),mB.monthly.reduce((x,y)=>x+y,0),mA.monthly.reduce((x,y)=>x+y,0)-mB.monthly.reduce((x,y)=>x+y,0),null],
-  ["Date field for record trend",mA.dateField||"Not available",mB.dateField||"Not available",""],
-  ["Date field for monthly BDT value",mA.valueDateField||"Not available",mB.valueDateField||"Not available",""],
-  [],
-  ["Calculation note","Annual BDT totals include every row with a numeric BDT value. Monthly BDT values use the PO Date column when present; otherwise the selected date field."]
- ];
- const summary=addExcelSheet(wb,"Summary",summaryRows,[34,27,27,20,16],false);
- setExcelFormat(summary,1,4,5,"#,##0");setExcelFormat(summary,2,4,5,"#,##0");setExcelFormat(summary,3,4,5,"#,##0");
- setExcelFormat(summary,4,4,5,"0.0%;[Red]-0.0%");
- for(let c=1;c<=3;c++)setExcelFormat(summary,c,6,6,"0.0%;[Red]-0.0%");
- setExcelFormat(summary,4,7,8,"0.0%;[Red]-0.0%");
- for(const row of [7,8])for(let c=1;c<=3;c++)setExcelFormat(summary,c,row,row,"#,##0.00;[Red]-#,##0.00");
-
- const monthlyRows=[["Month",yA+" BDT order value",yB+" BDT order value","Difference ("+yA+" - "+yB+")"]];
- for(let i=0;i<12;i++)monthlyRows.push([MONTH_LABELS[i],mA.monthlyValue[i],mB.monthlyValue[i],mA.monthlyValue[i]-mB.monthlyValue[i]]);
- monthlyRows.push(["Total amount",mA.total,mB.total,mA.total-mB.total]);
- const monthlySheet=addExcelSheet(wb,"Monthly BDT",monthlyRows,[18,24,24,26]);
- for(let c=1;c<=3;c++)setExcelFormat(monthlySheet,c,1,13,"#,##0.00;[Red]-#,##0.00");
-
- const recordRows=[["Month",yA+" records",yB+" records","Difference"]];
- for(let i=0;i<12;i++)recordRows.push([MONTH_LABELS[i],mA.monthly[i],mB.monthly[i],mA.monthly[i]-mB.monthly[i]]);
- recordRows.push(["Total",mA.monthly.reduce((x,y)=>x+y,0),mB.monthly.reduce((x,y)=>x+y,0),mA.monthly.reduce((x,y)=>x+y,0)-mB.monthly.reduce((x,y)=>x+y,0)]);
- addExcelSheet(wb,"Monthly Records",recordRows,[18,20,20,18]);
-
- const deptA=new Map(mA.deptVal),deptB=new Map(mB.deptVal);
- const departments=[...new Set([...deptA.keys(),...deptB.keys()])].sort((x,y)=>Math.max(Math.abs(deptB.get(y)||0),Math.abs(deptA.get(y)||0))-Math.max(Math.abs(deptB.get(x)||0),Math.abs(deptA.get(x)||0)));
- const deptRows=[["Department",yA+" BDT",yB+" BDT","Difference"]];
- for(const d of departments){const va=deptA.get(d)||0,vb=deptB.get(d)||0;deptRows.push([d==="(blank)"?"Not recorded":d,va,vb,va-vb])}
- const deptSheet=addExcelSheet(wb,"Department BDT",deptRows,[34,22,22,22]);
- for(let c=1;c<=3;c++)setExcelFormat(deptSheet,c,1,deptRows.length-1,"#,##0.00;[Red]-#,##0.00");
-
- const ownerA=new Map(mA.resp||[]),ownerB=new Map(mB.resp||[]);
- const owners=[...new Set([...ownerA.keys(),...ownerB.keys()])].sort((x,y)=>Math.max(ownerB.get(y)||0,ownerA.get(y)||0)-Math.max(ownerB.get(x)||0,ownerA.get(x)||0));
- const ownerRows=[["Responsible person",yA+" records",yB+" records","Difference"]];
- for(const name of owners)ownerRows.push([name==="(blank)"?"Not assigned":name,ownerA.get(name)||0,ownerB.get(name)||0,(ownerA.get(name)||0)-(ownerB.get(name)||0)]);
- addExcelSheet(wb,"Owner Workload",ownerRows,[34,20,20,18]);
-
- const curA=new Map(mA.cur||[]),curB=new Map(mB.cur||[]);
- const currencies=[...new Set([...curA.keys(),...curB.keys()])].sort((x,y)=>Math.max(curB.get(y)||0,curA.get(y)||0)-Math.max(curB.get(x)||0,curA.get(x)||0));
- const currencyRows=[["Currency",yA+" records",yB+" records","Difference"]];
- for(const currency of currencies)currencyRows.push([currency==="(blank)"?"Not recorded":currency,curA.get(currency)||0,curB.get(currency)||0,(curA.get(currency)||0)-(curB.get(currency)||0)]);
- addExcelSheet(wb,"Currency Mix",currencyRows,[24,20,20,18]);
-
- const qualityFields=[["Item name","item"],["CER number","cer"],["Order value (local)","valueLocal"],["Order value (BDT)","valueBDT"],["Tracking number","tracking"],["Currency","currency"],["Responsibility","resp"]];
- const qualityRows=[["Field",yA+" fill rate",yB+" fill rate","Difference (percentage points)"]];
- for(const [label,key] of qualityFields){const fa=(mA.fill[key]||0)/100,fb=(mB.fill[key]||0)/100;qualityRows.push([label,fa,fb,fa-fb])}
- const qualitySheet=addExcelSheet(wb,"Data Quality",qualityRows,[30,20,20,30]);
- for(let c=1;c<=3;c++)setExcelFormat(qualitySheet,c,1,qualityRows.length-1,"0.0%;[Red]-0.0%");
-
- const processRows=[["Process area","Status",yA+" records",yB+" records","Difference"]];
- const statusGroups=[
-  ["CER status",mA.st,mB.st,mA.hasStatus,mB.hasStatus,[["Ordered","ordered"],["Not ordered","notOrdered"],["Blank","blank"],["Cancelled","cancelled"],["Other / unclear","other"]]],
-  ["Machine receipt",mA.mc,mB.mc,mA.hasMachine,mB.hasMachine,[["Received","received"],["Partially received","partial"],["Not received","notReceived"],["Blank","blank"],["Other / unclear","other"]]],
-  ["Installation",mA.ins,mB.ins,mA.hasInstall,mB.hasInstall,[["Done","done"],["Ongoing","ongoing"],["Not done","notDone"],["Blank","blank"],["Other / unclear","other"]]]
- ];
- for(const [area,ma,mb,hasA,hasB,items] of statusGroups)for(const [label,key] of items){const va=hasA?(ma[key]||0):0,vb=hasB?(mb[key]||0):0;processRows.push([area,label,va,vb,va-vb])}
- addExcelSheet(wb,"Process Status",processRows,[22,22,18,18,16]);
-
- const topRows=[["Year","Rank","Item name","CER","PO number","PR number","Supplier","Manufacturer","Quantity","Department","Site / Plant","Local agent","PO date","PR date","Currency","Order value (local)","Order value (BDT)","CER status","Vendor remarks"]];
- for(const [book,year] of [[A,yA],[B,yB]]){
-  book.records.map(record=>({record,value:toNum(record.valueBDT)})).filter(x=>x.value!==0).sort((x,y)=>y.value-x.value).slice(0,6).forEach((x,index)=>{
-   const r=x.record;topRows.push([year,index+1,S(r.item),S(r.cer),S(r.po),S(r.pr),S(r.supplier),S(r.manufacturer),S(r.qty),S(r.dept),S(r.site),S(r.localAgent),r.poDate||"",r.prDate||"",S(r.currency),toNum(r.valueLocal),x.value,S(r.status),S(r.remarks)]);
-  });
- }
- const topSheet=addExcelSheet(wb,"Largest Purchases",topRows,[14,9,40,22,18,18,28,25,14,22,20,24,16,16,13,20,22,18,34]);
- for(let c of [15,16])setExcelFormat(topSheet,c,1,topRows.length-1,"#,##0.00;[Red]-#,##0.00");
-
- addSourceSheet(wb,"Newer Source",A);addSourceSheet(wb,"Older Source",B);
- wb.Props={Title:"TSD Procurement Comparison",Subject:"Comparison of two procurement tracking workbooks",Author:"TSD Comparison Builder",CreatedDate:new Date()};
+ if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
+ const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older");
+ selectedSections.forEach(section=>addSelectedReportSheet(wb,section,A,B,usedNames));
+ wb.Props={Title:"Selected TSD Procurement Report",Subject:"Selected procurement report sections",Author:"TSD Comparison Builder",CreatedDate:new Date()};
  const today=new Date().toISOString().slice(0,10);
- const filename="TSD_Comparison_"+safeFilePart(yA)+"_vs_"+safeFilePart(yB)+"_"+today+".xlsx";
+ const namePart=selectedSections.length===1?safeFilePart(selectedSections[0].querySelector(".section-title")?.textContent||"Report"):"Selected_Reports";
+ const filename="TSD_"+namePart+"_"+safeFilePart(yA)+"_vs_"+safeFilePart(yB)+"_"+today+".xlsx";
  XLSX.writeFile(wb,filename,{compression:true});
 }
 
