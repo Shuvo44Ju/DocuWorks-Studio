@@ -73,6 +73,16 @@
 <script>
 'use strict';
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// Prefer the real PDF.js Web Worker so parsing and page rendering do not block the UI.
+// Keep a main-thread fallback for browsers/CDN environments where worker loading fails.
+async function openPdfDocument(source){
+ const bytes=source instanceof Uint8Array?source:new Uint8Array(source);
+ try{return await pdfjsLib.getDocument({data:bytes.slice(),disableWorker:false}).promise;}
+ catch(workerError){
+  console.warn('PDF.js worker unavailable; using the compatibility fallback:',workerError);
+  return await pdfjsLib.getDocument({data:bytes.slice(),disableWorker:true}).promise;
+ }
+}
 // GitHub Pages can occasionally fail to resolve the external PDF worker. The converter
 // therefore runs PDF.js in the main thread for reliability; this avoids worker-file
 // lookup errors while keeping the document fully local in the browser.
@@ -231,7 +241,7 @@ function deskewCanvas(sourceCanvas){
  return {canvas,angle};
 }
 async function parsePdf(f,silentProgress){
- const data=await f.arrayBuffer(), pdf=await pdfjsLib.getDocument({data,disableWorker:true}).promise, pages=[], textChunks=[];
+ const data=await f.arrayBuffer(), pdf=await openPdfDocument(data), pages=[], textChunks=[];
  let textWords=0, ocrPages=[];
  const qualityScore=words=>{
   if(!words||!words.length)return 0;
@@ -311,7 +321,7 @@ async function parsePdf(f,silentProgress){
   }finally{if(worker)await worker.terminate()}
  }
  const parsed=CSCore.parsePages(pages);
- return {sheets:[{layout:'equipment',rows:parsed.rows}],text:parsed.text||textChunks.join('\n'),
+ return {_pdfDocument:pdf,sheets:[{layout:'equipment',rows:parsed.rows}],text:parsed.text||textChunks.join('\n'),
   ocr:ocrPages.length>0,ocrPages:ocrPages.length,pageCount:parsed.pageCount,
   pagesWithContent:parsed.pagesWithContent,processedPages:parsed.processedPages,textWords};
 }
@@ -331,14 +341,14 @@ function getAIEndpoint(){
  if(host.endsWith('.pages.dev')||host.endsWith('.workers.dev')||host==='localhost'||host==='127.0.0.1')return new URL('./api/convert',location.href).href;
  return '';
 }
-async function renderPdfPagesForAI(sourceFile){
+async function renderPdfPagesForAI(sourceFile,existingPdf){
  conversionStage='Opening the PDF and preparing pages';
  if(!window.pdfjsLib)throw new Error('The PDF reader did not load. Refresh the page and retry.');
  conversionStage='Reading the selected PDF file';
  const bytes=await sourceFile.arrayBuffer();
  if(!bytes||bytes.byteLength<100)throw new Error('The selected PDF could not be read or is empty. Re-select the file from a local folder and retry.');
  conversionStage='Opening the PDF with the PDF reader';
- const pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes),disableWorker:true}).promise;
+ const pdf=existingPdf||await openPdfDocument(new Uint8Array(bytes));
  if(pdf.numPages>30)throw new Error('The free AI converter currently supports up to 30 PDF pages per file. Split this document into smaller parts and retry.');
  const pages=[];
  for(let n=1;n<=pdf.numPages;n++){
@@ -418,7 +428,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
  form.append('ursNumberOverride',String(metadataOverrides?.ursNumber||''));
  if(ext==='pdf'){
   conversionStage='Preparing PDF pages for analysis';
-  const pages=await renderPdfPagesForAI(sourceFile);
+  const pages=await renderPdfPagesForAI(sourceFile,preflight?._pdfDocument);
   pdfPages=pages;
   // Supply row/column-aware local extraction as a second reference. The AI must
   // verify these candidates against the page images rather than copying them blindly.
