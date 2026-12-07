@@ -68,7 +68,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/Alpaq92/JSDoc@main/src/docToText.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="./file-reader.js?v=resilient-urs-file-read-20261116-v1"></script><script src="./core.js?v=cs-partial-scan-block-columns-20261206-v4"></script><script src="./builder.js?v=cs-polished-template-20261206-v3"></script><script src="./ai-config.js?v=cloudflare-endpoint-20261112"></script>
 <script>
@@ -342,10 +342,39 @@ async function parseDocx(f){
  // header. Keep its HTML and text for AI vision instead of aborting the workflow.
  return {sheets:sheets.length?sheets:[{layout:'equipment',rows:[]}],text:bodyText,documentHtml:res.value};
 }
+let legacyDocReaderPromise=null;
+async function ensureLegacyDocReader(){
+ if(typeof window.docToText==='function')return window.docToText;
+ if(legacyDocReaderPromise)return legacyDocReaderPromise;
+ const sources=[
+  'https://cdn.jsdelivr.net/gh/Alpaq92/JSDoc@main/src/docToText.js',
+  'https://unpkg.com/gh:Alpaq92/JSDoc@main/src/docToText.js',
+  'https://raw.githack.com/Alpaq92/JSDoc/main/src/docToText.js'
+ ];
+ legacyDocReaderPromise=(async()=>{
+  const failures=[];
+  for(const src of sources){
+   try{
+    await new Promise((resolve,reject)=>{
+     const script=document.createElement('script');
+     script.src=src;
+     script.async=true;
+     script.onload=()=>typeof window.docToText==='function'?resolve():reject(new Error('Script loaded but docToText was not exposed'));
+     script.onerror=()=>reject(new Error('Could not download reader script'));
+     document.head.appendChild(script);
+    });
+    return window.docToText;
+   }catch(e){failures.push(src+': '+(e?.message||e));}
+  }
+  legacyDocReaderPromise=null;
+  throw new Error('The legacy Word (.doc) reader could not be downloaded from any available source. Check your internet connection or browser content blocker, then retry. Details: '+failures.join(' | '));
+ })();
+ return legacyDocReaderPromise;
+}
 async function parseLegacyDoc(f){
- if(typeof window.docToText!=='function')throw new Error('The legacy Word (.doc) reader did not load. Refresh the page and retry.');
+ const reader=await ensureLegacyDocReader();
  const bytes=new Uint8Array(await f.arrayBuffer());
- const bodyText=window.docToText(bytes);
+ const bodyText=reader(bytes);
  if(typeof bodyText!=='string'||!bodyText.trim())throw new Error('This .doc file could not be read. It may be encrypted, damaged, or saved in the older Word 6/95 format. Please open it in Microsoft Word and save a copy as .docx, then upload that copy.');
  // Convert extracted text to safe HTML for the existing AI pipeline. The parser
  // extracts text locally in the browser; the resulting content is sent only
