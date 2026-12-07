@@ -100,6 +100,12 @@ function parentPathForItem(item) {
 function normalizedHeadingKey(value) {
   return String(value || '').toLocaleLowerCase().replace(/[.。:：;；]+$/g, '').replace(/\s+/g, ' ').trim();
 }
+function sameParentPath(a, b) {
+  const first = parentPathForItem(a);
+  const second = parentPathForItem(b);
+  return first.length === second.length && first.every((value, index) =>
+    normalizedHeadingKey(value) === normalizedHeadingKey(second[index]));
+}
 function writeStandardSpecOnlyRow(ws, row, item) {
   ws.getCell(row, 1).value = '';
   ws.getCell(row, 2).value = item.desc || '';
@@ -148,7 +154,8 @@ function writeStandardBody(ws, startRow, model) {
       let end = i + 1;
       while (key && end < items.length &&
         (items[end].type === 'row' || items[end].type === 'sw') &&
-        normalizedHeadingKey(items[end].req || items[end].id || '') === key) end++;
+        normalizedHeadingKey(items[end].req || items[end].id || '') === key &&
+        sameParentPath(item, items[end])) end++;
 
       // Repeated labels are kept as a compact specification group:
       // first row carries the label + first specification; following rows
