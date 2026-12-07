@@ -259,6 +259,7 @@ const FIELDS={
  install:["Installation","Installation Status","Install Status"],
  prDate:["PR Date","Purchase Requisition Date","Requisition Date","Date of PR"],
  poDate:["PO Date","Purchase Order Date","Date of PO","Order Date"],
+ submittedDate:["Submitted to Factory Accounts","Submitted to Factory Account","Submission to Factory Accounts","Submitted Date to Factory Accounts"],
  po:["PO No","PO Number","Purchase Order No","Purchase Order Number"],
  pr:["PR No","PR Number","Purchase Requisition No","Purchase Requisition Number"],
  qty:["Qty","Quantity","Order Quantity"],
@@ -324,7 +325,7 @@ function pickSheet(wb){
 }
 function majorityYear(records){
  const counts=new Map();
- for(const r of records)for(const k of ["cerDate","prDate","poDate"]){const d=parseDate(r[k]);if(d)counts.set(d.getFullYear(),(counts.get(d.getFullYear())||0)+1)}
+ for(const r of records)for(const k of ["cerDate","prDate","poDate","submittedDate"]){const d=parseDate(r[k]);if(d)counts.set(d.getFullYear(),(counts.get(d.getFullYear())||0)+1)}
  return [...counts.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
 }
 async function parseWorkbook(file){
@@ -369,8 +370,8 @@ function metrics(book){
  const rec=book.records,n=rec.length,dateField=dateChoice(rec),year=book.year;
  const values=rec.map(r=>toNum(r.valueBDT)),valued=values.filter(v=>v!==0);
  const total=values.reduce((a,b)=>a+b,0);
- const monthly=Array(12).fill(0),monthlyValue=Array(12).fill(0),monthValueItems=Array.from({length:12},()=>[]),excludedValueItems=[],valueDateField=book.columns.poDate!=null?"poDate":dateField;let dated=0,offYear=0,undated=0,valueOffYear=0,valueUndated=0;
- for(let i=0;i<rec.length;i++){const r=rec[i],d=dateField?parseDate(r[dateField]):null,vd=valueDateField?parseDate(r[valueDateField]):null;if(!d)undated++;else{dated++;if(!year||d.getFullYear()===year)monthly[d.getMonth()]++;else offYear++}if(!vd){valueUndated++;if(values[i]!==0)excludedValueItems.push({record:r,value:values[i],reason:"Missing or unreadable "+(valueDateField||"date"),rawDate:valueDateField?S(r[valueDateField]):""});continue}if(year&&vd.getFullYear()!==year){valueOffYear++;if(values[i]!==0)excludedValueItems.push({record:r,value:values[i],reason:"Date is outside workbook year ("+vd.getFullYear()+")",rawDate:vd.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})});continue}monthlyValue[vd.getMonth()]+=values[i];if(values[i]!==0)monthValueItems[vd.getMonth()].push({record:r,value:values[i],date:vd})}
+ const monthly=Array(12).fill(0),monthlyValue=Array(12).fill(0),monthValueItems=Array.from({length:12},()=>[]),excludedValueItems=[],valueDateField=book.columns.submittedDate!=null?"submittedDate":null;let dated=0,offYear=0,undated=0,valueOffYear=0,valueUndated=0;
+ for(let i=0;i<rec.length;i++){const r=rec[i],d=dateField?parseDate(r[dateField]):null,vd=valueDateField?parseDate(r[valueDateField]):null;if(!d)undated++;else{dated++;if(!year||d.getFullYear()===year)monthly[d.getMonth()]++;else offYear++}if(!vd){valueUndated++;if(values[i]!==0)excludedValueItems.push({record:r,value:values[i],reason:"Missing or unreadable Submitted to Factory Accounts date",rawDate:valueDateField?S(r[valueDateField]):""});continue}if(year&&vd.getFullYear()!==year){valueOffYear++;if(values[i]!==0)excludedValueItems.push({record:r,value:values[i],reason:"Submitted to Factory Accounts date is outside workbook year ("+vd.getFullYear()+")",rawDate:vd.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})});continue}monthlyValue[vd.getMonth()]+=values[i];if(values[i]!==0)monthValueItems[vd.getMonth()].push({record:r,value:values[i],date:vd})}
  const fill={};for(const key of ["item","cer","valueLocal","valueBDT","tracking","currency","resp"])fill[key]=n?rec.filter(r=>S(r[key])!=="").length/n*100:0;
  const dept=book.columns.dept==null?[]:countBy(rec,"dept"),resp=book.columns.resp==null?[]:countBy(rec,"resp"),cur=book.columns.currency==null?[]:countBy(rec,"currency",v=>S(v).toUpperCase()||"(blank)");
  const deptVal=new Map();if(book.columns.dept!=null)for(let i=0;i<rec.length;i++){const d=S(rec[i].dept)||"(blank)";deptVal.set(d,(deptVal.get(d)||0)+values[i])}
@@ -378,7 +379,7 @@ function metrics(book){
  const hasStatus=book.columns.status!=null,hasMachine=book.columns.machine!=null,hasInstall=book.columns.install!=null;
  const st={ordered:0,notOrdered:0,blank:0,cancelled:0,other:0},mc={received:0,notReceived:0,partial:0,blank:0,other:0},ins={done:0,ongoing:0,notDone:0,blank:0,other:0};
  for(const r of rec){st[statusType(r.status)]++;mc[machineType(r.machine)]++;ins[installType(r.install)]++}
- return {n,valued:valued.length,total,monthly,monthlyValue,monthValueItems,excludedValueItems,dated,offYear,undated,dateField,valueDateField,valueOffYear,valueUndated,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:book.columns.poDate!=null,hasPRdate:book.columns.prDate!=null};
+ return {n,valued:valued.length,total,monthly,monthlyValue,monthValueItems,excludedValueItems,dated,offYear,undated,dateField,valueDateField,valueOffYear,valueUndated,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:book.columns.poDate!=null,hasPRdate:book.columns.prDate!=null,hasSubmittedDate:book.columns.submittedDate!=null};
 }
 function pctChange(a,b){return b?((a-b)/Math.abs(b))*100:(a?100:0)}
 function niceTop(v){if(v<=1)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
@@ -434,7 +435,7 @@ function build(A,B){
    return '<tr>'+cells.map((v,i)=>'<td'+(i===5?' class="num"':'')+'>'+esc(v||"—")+'</td>').join('')+'<td class="num">'+fmtMoney(x.value)+'</td></tr>';
   }).join("");
   const sum=items.reduce((total,x)=>total+x.value,0);
-  return '<details class="month-items"><summary>View ordered items <span>'+items.length+' line '+(items.length===1?'item':'items')+'</span></summary><div class="month-items-content"><div class="month-items-caption">'+esc(year)+' · '+MONTH_LABELS[monthIndex]+' · '+items.length+' order lines</div><div class="tbl-wrap"><table><thead><tr><th>Item name</th><th>CER</th><th>PO No.</th><th>Supplier</th><th>Manufacturer</th><th>Qty</th><th>Order date</th><th>Order value (BDT)</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="7">Month total from listed order lines</td><td class="num">'+fmtMoney(sum)+'</td></tr></tfoot></table></div></div></details>';
+  return '<details class="month-items"><summary>View ordered items <span>'+items.length+' line '+(items.length===1?'item':'items')+'</span></summary><div class="month-items-content"><div class="month-items-caption">'+esc(year)+' · '+MONTH_LABELS[monthIndex]+' · '+items.length+' order lines</div><div class="tbl-wrap"><table><thead><tr><th>Item name</th><th>CER</th><th>PO No.</th><th>Supplier</th><th>Manufacturer</th><th>Qty</th><th>Submitted to Factory Accounts</th><th>Order value (BDT)</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="7">Month total from listed order lines</td><td class="num">'+fmtMoney(sum)+'</td></tr></tfoot></table></div></div></details>';
  }
  let valueRows="";
  for(let i=0;i<12;i++){
