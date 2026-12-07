@@ -247,7 +247,7 @@ function flattenEquipmentHierarchyForCs(data) {
   return data;
 }
 
-function normalizeForCsTemplate(data) {
+function normalizeForCsTemplate(data, { allowEmpty = false } = {}) {
   const sourceSections = Array.isArray(data.sections) ? data.sections : [];
   const software = String(data.layout || "").toLowerCase() === "software" ||
     sourceSections.some(section => (section.requirements || []).some(item =>
@@ -290,7 +290,7 @@ function normalizeForCsTemplate(data) {
   data.sections = sections;
   splitKnownEquipmentGroupedClauses(data);
   flattenEquipmentHierarchyForCs(data);
-  if (!data.sections.some(section => section.requirements.length)) {
+  if (!allowEmpty && !data.sections.some(section => section.requirements.length)) {
     throw new Error("No substantive requirement rows were found in the URS.");
   }
   if (discardedFurniture) {
@@ -302,7 +302,7 @@ function normalizeForCsTemplate(data) {
   }
   return data;
 }
-function validateExtraction(value) {
+function validateExtraction(value, { allowEmpty = false } = {}) {
   if (!value || !Array.isArray(value.sections)) throw new Error("The AI response did not include a section list.");
   const safe = { ...value, warnings: Array.isArray(value.warnings) ? value.warnings : [] };
   safe.sections = safe.sections.map((section, si) => ({
@@ -354,7 +354,7 @@ function validateExtraction(value) {
     }).filter(x => x.requirement || x.specification)
   })).filter(s => s.requirements.length || s.title);
   safe.rowCount = safe.sections.reduce((n,s)=>n+s.requirements.length,0);
-  if (safe.rowCount < 1) throw new Error("No requirement/specification rows could be extracted; no workbook was created.");
+  if (!allowEmpty && safe.rowCount < 1) throw new Error("No requirement/specification rows could be extracted; no workbook was created.");
   return safe;
 }
 
@@ -599,12 +599,16 @@ async function handlePost({ request, env }) {
   try {
     const validationStartedAt = Date.now();
     const extracted = extractJson(result);
-    const validated = validateExtraction(extracted);
+    // A PDF page can legitimately contain only a cover, contents, or a section heading.
+    // Allow that individual page to return zero rows; the browser merges all pages and
+    // still rejects the whole PDF if no requirement rows exist anywhere.
+    const allowEmptyPdfPage = extension === "pdf";
+    const validated = validateExtraction(extracted, { allowEmpty: allowEmptyPdfPage });
     // Explicit values entered by the user take precedence over OCR/model guesses.
     if (equipmentNameOverride) validated.equipmentName = equipmentNameOverride;
     if (ursNumberOverride) validated.ursNumber = ursNumberOverride;
     const repaired = repairKnownExtractionPatterns(validated);
-    const data = normalizeForCsTemplate(repaired);
+    const data = normalizeForCsTemplate(repaired, { allowEmpty: allowEmptyPdfPage });
     const validationMs = Date.now() - validationStartedAt;
     data.model = MODEL;
     data.usage = result?.usage || null;
