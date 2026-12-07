@@ -523,11 +523,15 @@ function safeSheetName(value,used){
  while(used.has(name.toLowerCase())){const suffix=" "+n++;name=base.slice(0,31-suffix.length)+suffix;}
  used.add(name.toLowerCase());return name;
 }
-function addReportSummarySheet(wb,A,B,usedNames){
+function addReportSummarySheet(wb,A,B,usedNames,selectedSections){
  const mA=metrics(A),mB=metrics(B),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),COLS=24;
+ const names=(selectedSections||[]).map(section=>section.querySelector(".section-title")?.textContent?.trim()||"").filter(Boolean);
+ const totalSections=document.querySelectorAll("#results .section").length;
+ const yearText=yA+" vs "+yB;
+ const reportTitle=names.length===1?names[0]+" ("+yearText+")":(names.length>0&&names.length<totalSections?"Selected procurement reports ("+yearText+")":"Procurement comparison report ("+yearText+")");
  const rows=[
-  ["PROCUREMENT COMPARISON REPORT"],
-  [yA+" vs "+yB+"  |  TSD Comparison Builder"],
+  [reportTitle],
+  ["TSD Comparison Builder  |  "+yA+" vs "+yB],
   [S(A.fileName)+"  ·  "+S(A.sheetName)+"  ·  "+fmtNum(mA.n)+" records     |     "+S(B.fileName)+"  ·  "+S(B.sheetName)+"  ·  "+fmtNum(mB.n)+" records"],
   [],
   [yA+" RECORDS",yA+" BDT ORDER VALUE","CER-TO-ORDER COVERAGE"],
@@ -826,7 +830,7 @@ async function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
  if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
  const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSpecs=[];
- addReportSummarySheet(wb,A,B,usedNames);
+ addReportSummarySheet(wb,A,B,usedNames,selectedSections);
  selectedSections.forEach(section=>{
   const exported=addSelectedReportSheet(wb,section,A,B,usedNames);
   const title=(section.querySelector(".section-title")?.textContent||"").trim();
