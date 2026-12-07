@@ -764,7 +764,8 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
 async function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
  if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
- const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSheets=[];\n addReportSummarySheet(wb,A,B,usedNames);
+ const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSheets=[];
+ addReportSummarySheet(wb,A,B,usedNames);
  selectedSections.forEach(section=>{
    const title=(section.querySelector(".section-title")?.textContent||"").trim();
    const sheetName=addSelectedReportSheet(wb,section,A,B,usedNames);
