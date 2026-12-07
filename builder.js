@@ -79,15 +79,23 @@ function sectionRow(ws, row, title, lastCol) {
   cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
   ws.getRow(row).height = 20;
 }
-function parentHeadingRow(ws, row, title, lastCol) {
+function parentHeadingRow(ws, row, title, lastCol, level) {
   const lastLetter = lastCol === 5 ? 'E' : 'C';
   ws.mergeCells('A' + row + ':' + lastLetter + row);
   const cell = ws.getCell(row, 1);
   cell.value = title;
   cell.font = { name: 'Arial', size: 10, bold: true, italic: true, color: { argb: 'FF404040' } };
-  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDEDED' } };
-  cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true, indent: 1 };
+  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: (Number(level) || 1) > 1 ? 'FFF4F6F8' : 'FFEDEDED' } };
+  cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true, indent: Math.min(15, 1 + (Math.max(1, Number(level) || 1) - 1) * 2) };
   ws.getRow(row).height = 19;
+}
+function parentPathForItem(item) {
+  const path = Array.isArray(item?.parentPath)
+    ? item.parentPath.map(value => String(value || '').trim()).filter(Boolean).slice(0, 8)
+    : [];
+  if (path.length) return path;
+  const legacyParent = String(item?.parentRequirement || '').trim();
+  return legacyParent ? [legacyParent] : [];
 }
 function normalizedHeadingKey(value) {
   return String(value || '').toLocaleLowerCase().replace(/[.。:：;；]+$/g, '').replace(/\s+/g, ' ').trim();
@@ -108,7 +116,7 @@ function writeStandardSpecOnlyRow(ws, row, item) {
 }
 function writeStandardBody(ws, startRow, model) {
   let row = startRow;
-  let activeParent = '';
+  let activeParentPath = [];
   sectionRow(ws, row++, 'Vendor / Product Information', 3);
   for (const label of ['Manufacturer', 'Local Agent', 'Origin', 'Model']) {
     ws.getCell(row, 1).value = label;
@@ -123,15 +131,18 @@ function writeStandardBody(ws, startRow, model) {
       const item = items[i];
       if (item.type === 'section') {
         sectionRow(ws, row++, item.title || 'Section', 3);
-        activeParent = '';
+        activeParentPath = [];
         continue;
       }
       if (item.type !== 'row' && item.type !== 'sw') continue;
-      const parent = String(item.parentRequirement || '').trim();
-      if (parent !== activeParent) {
-        if (parent) parentHeadingRow(ws, row++, parent, 3);
-        activeParent = parent;
+      const parentPath = parentPathForItem(item);
+      let sharedDepth = 0;
+      while (sharedDepth < activeParentPath.length && sharedDepth < parentPath.length &&
+        normalizedHeadingKey(activeParentPath[sharedDepth]) === normalizedHeadingKey(parentPath[sharedDepth])) sharedDepth++;
+      for (let depth = sharedDepth; depth < parentPath.length; depth++) {
+        parentHeadingRow(ws, row++, parentPath[depth], 3, depth + 1);
       }
+      activeParentPath = parentPath.slice();
       const req = String(item.req || item.id || '').trim();
       const key = normalizedHeadingKey(req);
       let end = i + 1;
@@ -183,20 +194,23 @@ function writeStandardBody(ws, startRow, model) {
 }
 function writeSoftwareBody(ws, startRow, model) {
   let row = startRow;
-  let activeParent = '';
+  let activeParentPath = [];
   for (const sheet of model.sheets || []) {
     for (const item of sheet.rows || []) {
       if (item.type === 'section') {
         sectionRow(ws, row++, item.title || 'Sub-section', 5);
-        activeParent = '';
+        activeParentPath = [];
         continue;
       }
       if (item.type !== 'row' && item.type !== 'sw') continue;
-      const parent = String(item.parentRequirement || '').trim();
-      if (parent !== activeParent) {
-        if (parent) parentHeadingRow(ws, row++, parent, 5);
-        activeParent = parent;
+      const parentPath = parentPathForItem(item);
+      let sharedDepth = 0;
+      while (sharedDepth < activeParentPath.length && sharedDepth < parentPath.length &&
+        normalizedHeadingKey(activeParentPath[sharedDepth]) === normalizedHeadingKey(parentPath[sharedDepth])) sharedDepth++;
+      for (let depth = sharedDepth; depth < parentPath.length; depth++) {
+        parentHeadingRow(ws, row++, parentPath[depth], 5, depth + 1);
       }
+      activeParentPath = parentPath.slice();
       const description = [item.req, item.desc].filter(Boolean).join(item.req && item.desc ? '\n' : '');
       ws.getCell(row, 1).value = item.requirementId || item.id || '';
       ws.getCell(row, 2).value = description;
