@@ -187,7 +187,7 @@ function normalizeExtractedHierarchy(data) {
 function sourceHasExactNumericToken(sourceText, value) {
   const source = String(sourceText || "");
   if (!source.trim()) return true;
-  const tokens = source.match(/\\d+/g) || [];
+  const tokens = source.match(/[0-9]+/g) || [];
   return tokens.includes(String(value));
 }
 function removeUnsupportedBareNumbers(data, sourceText) {
