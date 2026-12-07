@@ -349,7 +349,7 @@ async function parseLegacyDoc(f){
  // Convert extracted text to safe HTML for the existing AI pipeline. The parser
  // extracts text locally in the browser; the resulting content is sent only
  // through the converter's already-configured AI endpoint, like DOCX uploads.
- const documentHtml='<html><body>'+bodyText.split(/\\r?\\n/).map(line=>'<p>'+line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\t/g,' &nbsp; &nbsp; ')+'</p>').join('')+'</body></html>';
+ const documentHtml='<html><body>'+bodyText.split(/\r?\n/).map(line=>'<p>'+line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\t/g,' &nbsp; &nbsp; ')+'</p>').join('')+'</body></html>';
  const doc=new DOMParser().parseFromString(documentHtml,'text/html');
  const sheets=CSCore.parseDocxDocument(doc);
  return {sheets:sheets.length?sheets:[{layout:'equipment',rows:[]}],text:bodyText,documentHtml};
