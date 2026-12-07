@@ -69,7 +69,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-<script src="./file-reader.js?v=resilient-urs-file-read-20261116-v1"></script><script src="./core.js?v=cs-partial-scan-block-columns-20261206-v4"></script><script src="./builder.js?v=cs-multilevel-headings-20261207-v1"></script><script src="./ai-config.js?v=cloudflare-endpoint-20261112"></script>
+<script src="./file-reader.js?v=resilient-urs-file-read-20261116-v1"></script><script src="./core.js?v=cs-partial-scan-block-columns-20261206-v4"></script><script src="./builder.js?v=cs-urs-hierarchy-cleanup-20261207-v2"></script><script src="./ai-config.js?v=cloudflare-endpoint-20261112"></script>
 <script>
 'use strict';
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -475,7 +475,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
  if(!healthResponse.ok||!healthData?.configured){
   throw new Error('The Cloudflare Worker responded, but its AI binding is not ready. HTTP '+healthResponse.status+'. '+String(healthData?.error||'AI binding status is false or missing.'));
  }
- const expectedWorkerBuild='cs-multilevel-heading-path-20261207-v1';
+ const expectedWorkerBuild='cs-urs-table-hierarchy-20261207-v2';
  const liveWorkerBuild=String(healthData?.diagnostic?.build||'');
  if(liveWorkerBuild!==expectedWorkerBuild){
   throw new Error('The AI service has not received the latest CS extraction update. Live Worker build: '+(liveWorkerBuild||'unknown')+'. Required build: '+expectedWorkerBuild+'. No workbook was generated. The Cloudflare Worker must be deployed from the latest GitHub main branch before conversion can continue.');
@@ -636,7 +636,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
    const confidence=Number.isFinite(Number(item.confidence))?Math.max(0,Math.min(1,Number(item.confidence))):0;
    const pages=Array.isArray(item.sourcePages)?item.sourcePages.filter(n=>Number.isInteger(n)&&n>0):[];
    rows.push({
-    type:'row',req:req||'UNRESOLVED REQUIREMENT — REVIEW SOURCE',desc,
+    type:'row',req,desc,
     parentRequirement:String(item.parentRequirement||(Array.isArray(item.parentPath)?item.parentPath.join(' / '):'')||'').trim(),
      parentPath:Array.isArray(item.parentPath)?item.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[],
     requirementId:String(item.requirementId||'').trim(),
@@ -651,8 +651,9 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
  }
  const actual=rows.filter(r=>r.type==='row').length;
  if(actual<1)throw new Error('AI extraction returned no requirement rows. No Excel file was generated.');
+ const resolvedEquipmentName=validEquipmentName(data.equipmentName)||String(sourceMeta.equipmentName||'').trim()||validEquipmentName(data.title);
  const metadata=[
-  (data.equipmentName||data.title) ? 'Equipment Name: '+(data.equipmentName||data.title) : '',
+  resolvedEquipmentName ? 'Equipment Name: '+resolvedEquipmentName : '',
   data.ursNumber ? 'URS No: '+data.ursNumber : '',
   data.referenceDocumentNumber ? 'Ref. Doc No: '+data.referenceDocumentNumber : '',
   data.version ? 'Version: '+data.version : '',
@@ -662,11 +663,11 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
  console.info('DocuWorks conversion timing (ms)',diagnostics);
  return {
   sheets:[{layout:data.layout||'equipment',rows}],text:metadata,diagnostics,
-  equipmentName:String(data.equipmentName||'').trim(),
-  ursNumber:String(data.ursNumber||'').trim(),
+  equipmentName:resolvedEquipmentName,
+  ursNumber:String(data.ursNumber||sourceMeta.ursNumber||'').trim(),
   referenceDocumentNumber:String(data.referenceDocumentNumber||'').trim(),
-  version:String(data.version||'').trim(),
-  department:String(data.department||'').trim(),
+  version:String(data.version||sourceMeta.version||'').trim(),
+  department:String(data.department||sourceMeta.department||'').trim(),
   layout:String(data.layout||'equipment'),
   warnings:Array.isArray(data.warnings)?data.warnings:[],
   rowCount:actual,ai:true,model:data.model||''
@@ -742,6 +743,14 @@ function renderRowsReview(parsed,kind){
   }).join('');
  }
  rowReviewPanel.classList.remove('hidden');
+}
+function validEquipmentName(value){
+ const candidate=String(value||'').trim().split(' ').filter(Boolean).join(' ');
+ const key=candidate.replace(/[:：]+$/,'').toLocaleLowerCase();
+ const invalidLabels=['user department/ section','user department/section','facility/utility/equipment name','equipment name','user requirement specification','user requirement specification (urs)','urs','document','cs','version no.','urs no.'];
+ if(!key||invalidLabels.includes(key))return '';
+ if(['user department','facility/utility','version no','urs no'].some(prefix=>key.startsWith(prefix)))return '';
+ return candidate;
 }
 function metadataFromParsed(parsed){
  const found=CSCore.extractMeta(String(parsed?.text||''));
