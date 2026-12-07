@@ -615,8 +615,8 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
   if(node.classList.contains("print-hide"))return [];
   if(node.tagName==="DETAILS")return [];
   if(node.tagName==="TABLE")return tableRows(node);
-  if(node.tagName==="SVG"&&node.classList.contains("trend"))return [{kind:"chart",chartType:"monthly-records",cells:[]}];
-  if(node.tagName==="SVG"||node.tagName==="PATH"||node.tagName==="CANVAS")return [];
+  if(node.tagName?.toLowerCase()==="svg"&&node.classList.contains("trend"))return [{kind:"chart",chartType:"monthly-records",cells:[]}];
+  if(["svg","path","canvas"].includes(node.tagName?.toLowerCase()))return [];
   if(node.classList.contains("li")){
    const k=node.querySelector(".k"),v=node.querySelector(".n");
    const val=v?numberCell(clean(v)):null;
@@ -706,7 +706,7 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
   });
  });
  ws["!merges"]=merges;
- ws["!cols"]=[...Array.from({length:COLS},()=>({wch:4.6})),{hidden:true,wch:12},{hidden:true,wch:12},{hidden:true,wch:12}];
+ ws["!cols"]=[...Array.from({length:COLS},()=>({wch:4.6})),{hidden:true,wch:4},{hidden:true,wch:12},{hidden:true,wch:12},{hidden:true,wch:12}];
  ws["!rows"]=exportRows.map(row=>({hpt:row.kind==="title"?32:row.kind==="subtitle"?27:row.kind==="meta"?22:row.kind==="band"?22:row.kind==="header"?28:row.kind==="note"?25:row.kind==="chart-anchor"||row.kind==="chart-spacer"?14:21}));
  const base={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},alignment:{vertical:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
  exportRows.forEach((row,r)=>{
@@ -735,7 +735,8 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
  const mA=metrics(A),mB=metrics(B);
  if(chartPositions.some(x=>x.type==="monthly-records")){
   const chartData=[["Month",yA,yB],...MONTH_LABELS.map((month,i)=>[month,mA.monthly[i]||0,mB.monthly[i]||0])];
-  chartData.forEach((values,r)=>values.forEach((value,c)=>{ws[XLSX.utils.encode_cell({r,c:25})]={v:value,t:typeof value==="number"?"n":"s"};}));
+  chartData.forEach((values,r)=>values.forEach((value,c)=>{ws[XLSX.utils.encode_cell({r,c:c+25})]={v:value,t:typeof value==="number"?"n":"s"};}));
+  ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(exportRows.length-1,12),c:27}});
  }
  ws["!pageSetup"]={orientation:"landscape",paperSize:9,fitToWidth:1,fitToHeight:0};
  ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
