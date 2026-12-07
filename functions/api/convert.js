@@ -187,10 +187,8 @@ function normalizeExtractedHierarchy(data) {
 function sourceHasExactNumericToken(sourceText, value) {
   const source = String(sourceText || "");
   if (!source.trim()) return true;
-  const escaped = String(value).replace(/[.*+?^$\{\}()|[\]\\]/g, "\\  return false;
-}
-function removeRepeatedParentPrefixes(requirements) {");
-  return new RegExp("(^|[^\\p{L}\\p{N}])" + escaped + "(?![\\p{L}\\p{N}])", "iu").test(source);
+  const tokens = source.match(/\\d+/g) || [];
+  return tokens.includes(String(value));
 }
 function removeUnsupportedBareNumbers(data, sourceText) {
   if (!String(sourceText || "").trim()) return data;
