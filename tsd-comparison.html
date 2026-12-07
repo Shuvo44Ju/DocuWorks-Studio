@@ -706,7 +706,7 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
   });
  });
  ws["!merges"]=merges;
- ws["!cols"]=[...Array.from({length:COLS},()=>({wch:4.6})),{hidden:true,wch:4},{hidden:true,wch:12},{hidden:true,wch:12},{hidden:true,wch:12}];
+ ws["!cols"]=[...Array.from({length:COLS},()=>({wch:4.6})),{wch:2},{wch:12},{wch:12},{wch:12}];
  ws["!rows"]=exportRows.map(row=>({hpt:row.kind==="title"?32:row.kind==="subtitle"?27:row.kind==="meta"?22:row.kind==="band"?22:row.kind==="header"?28:row.kind==="note"?25:row.kind==="chart-anchor"||row.kind==="chart-spacer"?14:21}));
  const base={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},alignment:{vertical:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
  exportRows.forEach((row,r)=>{
@@ -727,7 +727,7 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
      teal:{font:{bold:true,color:{rgb:"0F766E"}}},
      amber:{font:{bold:true,color:{rgb:"B45309"}}}
     };
-    cell.s={...cell.s,...toneStyles[meta.tone]};
+    const tone=toneStyles[meta.tone];cell.s={...cell.s,...tone,font:{...(cell.s.font||{}),...(tone.font||{})}};
    }
    if(meta?.format)cell.z=meta.format;
   }
