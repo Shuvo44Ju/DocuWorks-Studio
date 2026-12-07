@@ -577,8 +577,8 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
      const lastRow=lastSection?lastSection.requirements[lastSection.requirements.length-1]:null;
      const lastPath=Array.isArray(lastRow?.parentPath)?lastRow.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[];
      const lastParent=lastPath.length?lastPath.join(' / '):String(lastRow?.parentRequirement||'').trim();
-     const activeTableHint=lastSection?'\\nLAST PAGE TABLE CONTINUITY: The previous page ended in section "'+String(lastSection.title||'')+'". Last extracted row: "'+String(lastRow?.requirement||'')+'". Active parent heading path: "'+lastParent+'". If the next supplied page begins with blank Sl. No. and blank Requirements cells, its description text continues the previous numbered requirement; keep it under this active parent path until a new Sl. No. / Requirements row begins. Do not move those continuation lines to a later numbered row.':'';
-     continuationContext=(recentSections.join('\\n\\n')+activeTableHint).slice(-10000);
+     const activeTableHint=lastSection?'\nLAST PAGE TABLE CONTINUITY: The previous page ended in section "'+String(lastSection.title||'')+'". Last extracted row: "'+String(lastRow?.requirement||'')+'". Active parent heading path: "'+lastParent+'". If the next supplied page begins with blank Sl. No. and blank Requirements cells, its description text continues the previous numbered requirement; keep it under this active parent path until a new Sl. No. / Requirements row begins. Do not move those continuation lines to a later numbered row.':'';
+     continuationContext=(recentSections.join('\n\n')+activeTableHint).slice(-10000);
    }
    const mergedRowCount=combined.sections.reduce((count,section)=>count+(Array.isArray(section.requirements)?section.requirements.length:0),0);
    if(mergedRowCount<1)throw new Error('No requirement/specification rows were extracted from any PDF page. Check that the PDF contains readable requirement tables or text. No Excel file was generated.');
