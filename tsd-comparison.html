@@ -523,6 +523,40 @@ function safeSheetName(value,used){
  while(used.has(name.toLowerCase())){const suffix=" "+n++;name=base.slice(0,31-suffix.length)+suffix;}
  used.add(name.toLowerCase());return name;
 }
+function addReportSummarySheet(wb,A,B,usedNames){
+ const mA=metrics(A),mB=metrics(B),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),COLS=24;
+ const rows=[
+  ["PROCUREMENT COMPARISON REPORT"],
+  [yA+" vs "+yB+"  |  TSD Comparison Builder"],
+  [S(A.fileName)+"  ·  "+S(A.sheetName)+"  ·  "+fmtNum(mA.n)+" records     |     "+S(B.fileName)+"  ·  "+S(B.sheetName)+"  ·  "+fmtNum(mB.n)+" records"],
+  [],
+  [yA+" RECORDS",yA+" BDT ORDER VALUE","CER-TO-ORDER COVERAGE"],
+  [fmtNum(mA.n),fmtMoney(mA.total),fmtPct(mA.cerOrderCoverage)],
+  ["vs "+fmtNum(mB.n)+" in "+yB,"vs "+fmtMoney(mB.total)+" in "+yB,fmtNum(mA.orderedCers)+" of "+fmtNum(mA.uniqueCers)+" unique CERs ordered · "+fmtNum(mA.pendingCers)+" pending"]
+ ];
+ const ws=XLSX.utils.aoa_to_sheet(rows.map((row,i)=>{
+  if(i===4||i===5||i===6){const out=Array(COLS).fill("");row.forEach((v,j)=>{out[j*8]=v;});return out;}
+  return [row[0]||""];
+ }));
+ ws["!merges"]=[
+  {s:{r:0,c:0},e:{r:0,c:23}},{s:{r:1,c:0},e:{r:1,c:23}},{s:{r:2,c:0},e:{r:2,c:23}},
+  ...[0,1,2].flatMap(j=>[4,5,6].map(r=>({s:{r,c:j*8},e:{r,c:j*8+7}})))
+ ];
+ ws["!cols"]=Array.from({length:COLS},()=>({wch:4.6}));
+ ws["!rows"]=[{hpt:34},{hpt:25},{hpt:28},{hpt:12},{hpt:25},{hpt:36},{hpt:34}];
+ const title=EXCEL_STYLE.title,subtitle=EXCEL_STYLE.subtitle,band=EXCEL_STYLE.band;
+ ws["A1"].s=title;ws["A2"].s=subtitle;ws["A3"].s=subtitle;
+ for(let j=0;j<3;j++){
+  const col=XLSX.utils.encode_col(j*8);
+  ws[col+"5"].s=band;
+  ws[col+"6"].s={font:{name:"Arial",sz:17,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"F4F7FB"}},alignment:{vertical:"center",horizontal:"left",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"DCE5F0"}}}};
+  ws[col+"7"].s={font:{name:"Arial",sz:9,color:{rgb:"64758E"}},alignment:{vertical:"center",wrapText:true}};
+ }
+ ws["!pageSetup"]={orientation:"landscape",paperSize:9,fitToWidth:1,fitToHeight:1};
+ ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
+ ws["!printArea"]="A1:X7";
+ XLSX.utils.book_append_sheet(wb,ws,safeSheetName("Report Summary",usedNames));
+}
 function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
  const no=(sectionEl.querySelector(".section-no")?.textContent||"").trim();
  const title=(sectionEl.querySelector(".section-title")?.textContent||"Selected report").trim();
@@ -730,7 +764,7 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
 async function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
  if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
- const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSheets=[];
+ const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSheets=[];\n addReportSummarySheet(wb,A,B,usedNames);
  selectedSections.forEach(section=>{
    const title=(section.querySelector(".section-title")?.textContent||"").trim();
    const sheetName=addSelectedReportSheet(wb,section,A,B,usedNames);
