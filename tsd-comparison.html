@@ -527,86 +527,127 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
  const no=(sectionEl.querySelector(".section-no")?.textContent||"").trim();
  const title=(sectionEl.querySelector(".section-title")?.textContent||"Selected report").trim();
  const desc=(sectionEl.querySelector(".section-desc")?.textContent||"").trim();
- const yA=String(A.year||"Newer"),yB=String(B.year||"Older");
- const rows=[[title+" ("+yA+" vs "+yB+")"],[desc],["Comparison period",yA,"vs",yB],[]];
- const headerRows=new Set(),bandRows=new Set();
- const addRow=(values,kind)=>{
-  const idx=rows.length;rows.push(Array.isArray(values)?values:[values]);
-  if(kind==="header")headerRows.add(idx);
-  if(kind==="band")bandRows.add(idx);
+ const yA=String(A.year||"Newer"),yB=String(B.year||"Older"),COLS=24;
+ const rows=[
+  {kind:"title",cells:[{text:title+" ("+yA+" vs "+yB+")",span:COLS}]},
+  {kind:"subtitle",cells:[{text:desc,span:COLS}]},
+  {kind:"meta",cells:[{text:"NEWER: "+yA+"     |     OLDER: "+yB,span:COLS}]}
+ ];
+ const clean=node=>(node?.textContent||"").replace(/\\s+/g," ").trim();
+ const mk=(values,kind)=>({kind:kind||"body",cells:values.map(x=>typeof x==="object"?x:{text:String(x??""),span:1})});
+ const spanCells=(cells,width)=>{
+  const total=cells.reduce((n,c)=>n+(c.span||1),0)||1;let used=0;
+  return cells.map((c,i)=>{const next=i===cells.length-1?width:Math.max(1,Math.round((used+(c.span||1))/total*width)-Math.round(used/total*width));used+=(c.span||1);return {text:c.text,span:next};});
  };
- const textOf=node=>(node?.textContent||"").replace(/\s+/g," ").trim();
- function addTable(table){
-  const trList=[...table.querySelectorAll("tr")].filter(tr=>!tr.closest(".month-detail-row"));
-  if(!trList.length)return;
-  addRow(["DETAIL TABLE"],"band");
-  for(const tr of trList){
-   const values=[...tr.children].filter(cell=>/^(TH|TD)$/.test(cell.tagName)).map(textOf);
-   if(!values.some(Boolean))continue;
-   addRow(values,(tr.querySelector("th")||tr.parentElement?.tagName==="THEAD")?"header":null);
+ function tableRows(table){
+  const out=[];
+  const trs=[...table.querySelectorAll("tr")].filter(tr=>!tr.closest(".month-detail-row"));
+  if(!trs.length)return out;
+  out.push(mk([{text:"DETAIL TABLE",span:COLS}],"band"));
+  for(const tr of trs){
+   const cells=[...tr.children].filter(c=>/^(TH|TD)$/.test(c.tagName));
+   if(!cells.length)continue;
+   const values=cells.map(c=>({text:clean(c),span:1}));
+   out.push(mk(spanCells(values,COLS),(tr.querySelector("th")||tr.parentElement?.tagName==="THEAD")?"header":"body"));
   }
-  addRow([]);
+  return out;
  }
- function walk(node){
-  if(!node||node.nodeType!==1)return;
-  if(node.classList.contains("month-detail-row")||node.classList.contains("month-detail-columns"))return;
-  if(node.classList.contains("print-hide")&&!node.classList.contains("owner-cer-details"))return;
-  if(node.tagName==="TABLE"){addTable(node);return;}
-  if(node.tagName==="DETAILS"){
-   if(!node.classList.contains("owner-cer-details"))return;
-   const summary=node.querySelector(":scope > summary");
-   if(summary)addRow([textOf(summary).replace(/View CER list/i,"Assigned CER records")],"band");
-   [...node.children].filter(child=>child.tagName!=="SUMMARY").forEach(walk);
-   return;
-  }
+ function render(node){
+  if(!node||node.nodeType!==1)return [];
+  if(node.classList.contains("month-detail-row")||node.classList.contains("month-detail-columns"))return [];
+  if(node.classList.contains("print-hide"))return [];
+  if(node.tagName==="DETAILS")return [];
+  if(node.tagName==="TABLE")return tableRows(node);
+  if(node.tagName==="SVG"||node.tagName==="PATH"||node.tagName==="CANVAS")return [];
   if(node.classList.contains("li")){
-   const key=node.querySelector(".k"),value=node.querySelector(".n");
-   addRow(key&&value?[textOf(key),textOf(value)]:[textOf(node)]);
-   return;
+   const k=node.querySelector(".k"),v=node.querySelector(".n");
+   return [mk(k&&v?[{text:clean(k),span:17},{text:clean(v),span:7}]:[{text:clean(node),span:COLS}])];
   }
   if(node.classList.contains("bar-row")){
-   addRow([textOf(node.querySelector(".bar-label")),textOf(node.querySelector(".bar-value"))]);return;
+   return [mk([{text:clean(node.querySelector(".bar-label")),span:17},{text:clean(node.querySelector(".bar-value")),span:7}])];
   }
   if(node.classList.contains("pstep")){
-   addRow([textOf(node.querySelector(".l")),textOf(node.querySelector(".n")),textOf(node.querySelector(".p"))]);return;
+   return [mk([{text:clean(node.querySelector(".l")),span:10},{text:clean(node.querySelector(".n")),span:7},{text:clean(node.querySelector(".p")),span:7}])];
   }
   if(node.classList.contains("total-col")){
-   addRow([textOf(node.querySelector(".total-year")),textOf(node.querySelector(".total-amount"))]);return;
+   return [mk([{text:clean(node.querySelector(".total-year")),span:10},{text:clean(node.querySelector(".total-amount")),span:14}])];
   }
   if(node.classList.contains("tk")){
-   const heading=node.querySelector("h4"),paragraph=node.querySelector("p");
-   if(heading)addRow([textOf(heading)],"band");
-   if(paragraph)addRow([textOf(paragraph)]);
-   return;
+   const h=node.querySelector("h4"),p=node.querySelector("p");
+   return [...(h?[mk([{text:clean(h),span:COLS}],"band")]:[]),...(p?[mk([{text:clean(p),span:COLS}])]:[])];
   }
-  if(node.classList.contains("month-items-caption")){addRow([textOf(node)],"band");return;}
-  if(node.matches("h3,h4")){const value=textOf(node);if(value)addRow([value],"band");return;}
-  if(node.matches("p,.trend-note,.hint,.month-detail-year")){const value=textOf(node);if(value)addRow([value]);return;}
-  if(node.tagName==="SVG"||node.tagName==="PATH"||node.tagName==="CANVAS")return;
-  [...node.children].forEach(walk);
+  if(node.matches("h3,h4")){
+   const t=clean(node);return t?[mk([{text:t,span:COLS}],"band")]:[];
+  }
+  if(node.matches("p,.hint,.trend-note,.month-detail-year")){
+   const t=clean(node);return t?[mk([{text:t,span:COLS}],"note")]:[];
+  }
+  if(node.classList.contains("legend")||node.classList.contains("trend-legend")){
+   const labels=[...node.querySelectorAll("span")].map(clean).filter(Boolean);
+   return labels.length?[mk([{text:labels.join("     |     "),span:COLS}],"note")]:[];
+  }
+  const gridClass=["grid-2","grid-3","split","takeaways","pipeline","total-bars"].some(c=>node.classList.contains(c));
+  if(gridClass){
+   const children=[...node.children].filter(ch=>!ch.classList.contains("month-detail-columns"));
+   if(!children.length)return [];
+   const group=Math.floor(COLS/children.length);
+   const columns=children.map(ch=>render(ch).map(row=>({...row,cells:spanCells(row.cells,group)})));
+   const count=Math.max(0,...columns.map(c=>c.length)),combined=[];
+   for(let r=0;r<count;r++){
+    const cells=[];
+    columns.forEach((col,i)=>{
+     if(col[r])cells.push(...col[r].cells);
+     else cells.push({text:"",span:group});
+    });
+    combined.push({kind:columns.find(c=>c[r])?.[r]?.kind||"body",cells});
+   }
+   return combined;
+  }
+  if(node.classList.contains("card")){
+   const out=[];
+   [...node.children].forEach(ch=>out.push(...render(ch)));
+   return out;
+  }
+  const out=[];
+  [...node.children].forEach(ch=>out.push(...render(ch)));
+  if(!node.children.length){const t=clean(node);if(t)out.push(mk([{text:t,span:COLS}]));}
+  return out;
  }
  const body=sectionEl.querySelector(".section-body");
- if(body)[...body.children].forEach(walk);
- if(rows.length===4)addRow(["No detailed data was available for this report section."]);
- const ws=XLSX.utils.aoa_to_sheet(rows);
- const maxCols=Math.max(1,...rows.map(row=>row.length));
- ws["!cols"]=Array.from({length:maxCols},(_,c)=>{
-  let width=12;
-  for(const row of rows)width=Math.max(width,String(row[c]??"").length+2);
-  return {wch:Math.max(12,Math.min(42,width))};
+ if(body)[...body.children].forEach(node=>rows.push(...render(node)));
+ if(rows.length===3)rows.push(mk([{text:"No detailed data was available for this report section.",span:COLS}],"note"));
+ const ws=XLSX.utils.aoa_to_sheet(rows.map(row=>{
+  const values=Array(COLS).fill("");
+  let col=0;
+  row.cells.forEach(cell=>{if(col<COLS){values[col]=cell.text;col+=Math.max(1,cell.span||1);}});
+  return values;
+ }));
+ const merges=[];
+ rows.forEach((row,r)=>{
+  let col=0;
+  row.cells.forEach(cell=>{
+   const span=Math.max(1,cell.span||1);
+   if(span>1&&col<COLS)merges.push({s:{r,c:col},e:{r,c:Math.min(COLS-1,col+span-1)}});
+   col+=span;
+  });
  });
- ws["!rows"]=rows.map((_,i)=>({hpt:i===0?32:(i===1?26:(i===2?22:20))}));
- if(maxCols>1)ws["!merges"]=[XLSX.utils.decode_range("A1:"+XLSX.utils.encode_col(maxCols-1)+"1")];
- for(let r=0;r<rows.length;r++){
-  for(let c=0;c<maxCols;c++){
+ ws["!merges"]=merges;
+ ws["!cols"]=Array.from({length:COLS},()=>({wch:4.6}));
+ ws["!rows"]=rows.map(row=>({hpt:row.kind==="title"?32:row.kind==="subtitle"?27:row.kind==="meta"?22:row.kind==="band"?22:row.kind==="header"?28:row.kind==="note"?25:21}));
+ rows.forEach((row,r)=>{
+  for(let c=0;c<COLS;c++){
    const cell=ws[XLSX.utils.encode_cell({r,c})];if(!cell)continue;
-   cell.s=r===0?EXCEL_STYLE.title:r===1?EXCEL_STYLE.subtitle:headerRows.has(r)?EXCEL_STYLE.header:bandRows.has(r)?EXCEL_STYLE.band:(r%2===0?EXCEL_STYLE.alternate:EXCEL_STYLE.body);
+   const kind=row.kind;
+   cell.s=kind==="title"?EXCEL_STYLE.title:kind==="subtitle"?EXCEL_STYLE.subtitle:kind==="meta"?EXCEL_STYLE.band:kind==="band"?EXCEL_STYLE.band:kind==="header"?EXCEL_STYLE.header:kind==="note"?{font:{name:"Arial",sz:9,color:{rgb:"64758E"},italic:true},alignment:{vertical:"center",wrapText:true},border:{bottom:{style:"hair",color:{rgb:"E3EAF2"}}}}:(r%2===0?EXCEL_STYLE.alternate:EXCEL_STYLE.body);
+   if(kind==="body"&&c%2===0)cell.s={...cell.s,alignment:{vertical:"center",wrapText:true,horizontal:"left"}};
   }
- }
- ws["!pageSetup"]={orientation:"landscape",paperSize:9,scale:75};
+ });
+ ws["!pageSetup"]={orientation:"landscape",paperSize:9,fitToWidth:1,fitToHeight:0};
  ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
+ ws["!printArea"]="A1:"+XLSX.utils.encode_col(COLS-1)+(rows.length);
  const sheetName=safeSheetName((no?no+" ":"")+title,usedNames);
  XLSX.utils.book_append_sheet(wb,ws,sheetName);
+ return sheetName;
 }
 function bdtInWord(value){
  const n=Math.round(Math.abs(Number(value)||0)/100000);
@@ -687,39 +728,24 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
 }
 async function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
- const addExcelChart=await (window.addExcelChartReady||Promise.resolve(window.addExcelChart||null));
- if(typeof addExcelChart!=="function")throw new Error("The Excel chart library could not load. Check your internet connection, refresh the page, and try again.");
  if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
  const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSheets=[];
  selectedSections.forEach(section=>{
    const title=(section.querySelector(".section-title")?.textContent||"").trim();
    if(title==="Annual & monthly BDT order value comparison"){
      const sheetName=addAnnualMonthlyValueSheet(wb,A,B,usedNames);
-     chartSheets.push(sheetName);
+     chartSheets.push({sheetName,title:"Monthly BDT Order Value Comparison",categories:"'"+sheetName.replace(/'/g,"''")+"'!$F$7:$F$18",series:[{nameRef:"'"+sheetName.replace(/'/g,"''")+"'!$G$6",ref:"'"+sheetName.replace(/'/g,"''")+"'!$G$7:$G$18"},{nameRef:"'"+sheetName.replace(/'/g,"''")+"'!$I$6",ref:"'"+sheetName.replace(/'/g,"''")+"'!$I$7:$I$18"}],anchor:{col:0,row:9}});
    }else addSelectedReportSheet(wb,section,A,B,usedNames);
  });
- wb.Props={Title:"Selected TSD Procurement Report",Subject:"Selected procurement report sections",Author:"TSD Comparison Builder",CreatedDate:new Date()};
+ wb.Props={Title:"TSD Procurement Comparison Report",Subject:"Print-layout report sections",Author:"TSD Comparison Builder",CreatedDate:new Date()};
  let buffer=XLSX.write(wb,{type:"array",bookType:"xlsx",compression:true});
- for(const sheetName of chartSheets){
-   buffer=await addExcelChart(buffer,{
-     type:"column",
-     title:"Monthly BDT Order Value Comparison",
-     xTitle:"Month",
-     yTitle:"Order Value (BDT)",
-     categories:"'"+sheetName.replace(/'/g,"''")+"'!$F$7:$F$18",
-     series:[
-       {nameRef:"'"+sheetName.replace(/'/g,"''")+"'!$G$6",ref:"'"+sheetName.replace(/'/g,"''")+"'!$G$7:$G$18"},
-       {nameRef:"'"+sheetName.replace(/'/g,"''")+"'!$I$6",ref:"'"+sheetName.replace(/'/g,"''")+"'!$I$7:$I$18"}
-     ],
-     sheet:sheetName,
-     anchor:{col:0,row:9},
-     width:590,
-     height:260,
-     legend:"b",
-     numberFormat:"#,##0.00",
-     gapWidth:90,
-     gridlines:true
-   });
+ if(chartSheets.length){
+  const addExcelChart=await (window.addExcelChartReady||Promise.resolve(window.addExcelChart||null));
+  if(typeof addExcelChart==="function"){
+   for(const chart of chartSheets){
+    buffer=await addExcelChart(buffer,{type:"column",title:chart.title,xTitle:"Month",yTitle:"Order Value (BDT)",categories:chart.categories,series:chart.series,sheet:chart.sheetName,anchor:chart.anchor,width:590,height:260,legend:"b",numberFormat:"#,##0.00",gapWidth:90,gridlines:true});
+   }
+  }
  }
  const today=new Date().toISOString().slice(0,10);
  const namePart=selectedSections.length===1?safeFilePart(selectedSections[0].querySelector(".section-title")?.textContent||"Report"):"Selected_Reports";
