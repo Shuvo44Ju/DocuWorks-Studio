@@ -48,7 +48,7 @@
 <header class="dw-unified-header"><a class="dw-unified-home" href="./index.html">← Home</a><a class="dw-unified-brand" href="./index.html"><span class="dw-unified-mark">▤</span><span>DocuWorks <em>Studio</em></span></a><div class="dw-unified-right"></div></header>
 <main class="w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-xl p-6 md:p-8 space-y-6">
 <div class="text-center space-y-2"><div class="inline-flex items-center justify-center w-12 h-12 bg-blue-100 text-blue-600 rounded-xl font-bold text-xl mb-2">▤</div><h1 class="text-2xl font-extrabold text-slate-900">URS to CS Converter</h1><p class="text-sm text-slate-500">Upload a URS PDF or Word document and convert its requirements into your original CS Excel template.</p><p class="text-xs font-semibold text-blue-700">Template-preserving conversion engine</p></div>
-<div id="drop-zone" tabindex="0" role="button" aria-label="Choose or drop a URS file" class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-8 text-center bg-slate-50 hover:bg-blue-50/50 transition-all cursor-pointer group"><input type="file" id="urs-input" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden"><div class="space-y-3 pointer-events-none"><svg class="mx-auto h-12 w-12 text-slate-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a4 4 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg><p class="text-base font-semibold text-slate-700">Drop your URS PDF or Word (.doc / .docx) here</p><p class="text-xs text-slate-500 mt-1">PDF or Word document (.doc / .docx) · drag and drop or click to browse</p></div></div>
+<div id="drop-zone" tabindex="0" role="button" aria-label="Choose or drop a URS file" class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-8 text-center bg-slate-50 hover:bg-blue-50/50 transition-all cursor-pointer group"><input type="file" id="urs-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden"><div class="space-y-3 pointer-events-none"><svg class="mx-auto h-12 w-12 text-slate-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a4 4 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg><p class="text-base font-semibold text-slate-700">Drop your URS PDF or DOCX here</p><p class="text-xs text-slate-400 mt-1">or click to browse</p></div></div>
 <div id="file-info" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-4 items-center justify-between"><div class="min-w-0"><p id="file-name" class="text-sm font-semibold truncate"></p><p id="file-size" class="text-xs text-slate-400"></p></div><button id="remove-file-btn" class="text-xs text-slate-500 hover:text-red-600 p-2">Remove</button></div>
 <section id="row-review-panel" class="hidden rounded-xl border border-slate-200 bg-white p-4 space-y-3">
  <div><h2 id="row-review-title" class="text-sm font-bold text-slate-800">Detected requirements</h2><p id="row-review-summary" class="text-xs text-slate-600 mt-1"></p></div>
@@ -68,7 +68,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="./file-reader.js?v=resilient-urs-file-read-20261116-v1"></script><script src="./core.js?v=cs-partial-scan-block-columns-20261206-v4"></script><script src="./builder.js?v=cs-polished-template-20261206-v3"></script><script src="./ai-config.js?v=cloudflare-endpoint-20261112"></script>
 <script>
@@ -108,7 +107,7 @@ async function choose(selectedFile){
  if(!selectedFile)return;
  const original=selectedFile;
  const ext=String(original.name||'').toLowerCase().split('.').pop();
- if(!['pdf','doc','docx'].includes(ext)){error('Please choose a PDF or Word file (.doc or .docx).');return}
+ if(!['pdf','docx'].includes(ext)){error('Please choose a PDF or DOCX file.');return}
  if(typeof original.size==='number'&&original.size>50*1024*1024){error('File exceeds 50 MB.');return}
  // Snapshot the bytes immediately while the browser's file handle is still valid.
  // Some drag/drop, cloud-drive and temporary file providers invalidate the original
@@ -154,22 +153,15 @@ zone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDe
 input.addEventListener('change',()=>choose(input.files&&input.files[0]));
 ['dragenter','dragover'].forEach(n=>zone.addEventListener(n,e=>{e.preventDefault();e.stopPropagation();zone.classList.add('border-blue-500','bg-blue-50/50')}));
 ['dragleave','drop'].forEach(n=>zone.addEventListener(n,e=>{e.preventDefault();e.stopPropagation();zone.classList.remove('border-blue-500','bg-blue-50/50')}));
-// Prevent the browser from opening a dropped document instead of uploading it.
-['dragenter','dragover','dragleave','drop'].forEach(type=>{
- document.addEventListener(type,e=>{e.preventDefault();},false);
-});
 zone.addEventListener('drop',e=>{
  const transfer=e.dataTransfer;
- let droppedFile=transfer&&transfer.files&&transfer.files.length?transfer.files[0]:null;
+ let droppedFile=transfer&&transfer.files&&transfer.files[0];
  if(!droppedFile&&transfer&&transfer.items){
-  for(const item of Array.from(transfer.items)){
-   if(item.kind==='file'){
-    const candidate=item.getAsFile();
-    if(candidate){droppedFile=candidate;break;}
-   }
+  for(const item of transfer.items){
+   if(item.kind==='file'){droppedFile=item.getAsFile();if(droppedFile)break;}
   }
  }
- if(!droppedFile){error('No file was received. Drop a PDF or Word (.docx) document directly into the upload area, or use Browse.');return}
+ if(!droppedFile){error('No file was received. Please drop a PDF or DOCX file directly into the upload area.');return}
  choose(droppedFile);
 });
 $('remove-file-btn').addEventListener('click',()=>{file=null;input.value='';resetReviewWorkflow();info.classList.add('hidden');info.classList.remove('flex');zone.classList.remove('hidden');prog.classList.add('hidden');clearError();setReady(false)});
@@ -340,49 +332,7 @@ async function parseDocx(f){
  const sheets=CSCore.parseDocxDocument(doc);
  // A partial DOCX may start on an inner URS page and contain no repeated table
  // header. Keep its HTML and text for AI vision instead of aborting the workflow.
- return {sheets:sheets.length?sheets:[{layout:'equipment',rows:[]}],text:bodyText,documentHtml:res.value};
-}
-let legacyDocReaderPromise=null;
-async function ensureLegacyDocReader(){
- if(typeof window.docToText==='function')return window.docToText;
- if(legacyDocReaderPromise)return legacyDocReaderPromise;
- const sources=[
-  'https://cdn.jsdelivr.net/gh/Alpaq92/JSDoc@main/src/docToText.js',
-  'https://unpkg.com/gh/Alpaq92/JSDoc@main/src/docToText.js',
-  'https://raw.githack.com/Alpaq92/JSDoc/main/src/docToText.js'
- ];
- legacyDocReaderPromise=(async()=>{
-  const failures=[];
-  for(const src of sources){
-   try{
-    await new Promise((resolve,reject)=>{
-     const script=document.createElement('script');
-     script.src=src;
-     script.async=true;
-     script.onload=()=>typeof window.docToText==='function'?resolve():reject(new Error('Script loaded but docToText was not exposed'));
-     script.onerror=()=>reject(new Error('Could not download reader script'));
-     document.head.appendChild(script);
-    });
-    return window.docToText;
-   }catch(e){failures.push(src+': '+(e?.message||e));}
-  }
-  legacyDocReaderPromise=null;
-  throw new Error('The legacy Word (.doc) reader could not be downloaded from any available source. Check your internet connection or browser content blocker, then retry. Details: '+failures.join(' | '));
- })();
- return legacyDocReaderPromise;
-}
-async function parseLegacyDoc(f){
- const reader=await ensureLegacyDocReader();
- const bytes=new Uint8Array(await f.arrayBuffer());
- const bodyText=reader(bytes);
- if(typeof bodyText!=='string'||!bodyText.trim())throw new Error('This .doc file could not be read. It may be encrypted, damaged, or saved in the older Word 6/95 format. Please open it in Microsoft Word and save a copy as .docx, then upload that copy.');
- // Convert extracted text to safe HTML for the existing AI pipeline. The parser
- // extracts text locally in the browser; the resulting content is sent only
- // through the converter's already-configured AI endpoint, like DOCX uploads.
- const documentHtml='<html><body>'+bodyText.split(/\r?\n/).map(line=>'<p>'+line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\t/g,' &nbsp; &nbsp; ')+'</p>').join('')+'</body></html>';
- const doc=new DOMParser().parseFromString(documentHtml,'text/html');
- const sheets=CSCore.parseDocxDocument(doc);
- return {sheets:sheets.length?sheets:[{layout:'equipment',rows:[]}],text:bodyText,documentHtml};
+ return {sheets:sheets.length?sheets:[{layout:'equipment',rows:[]}],text:bodyText};
 }
 function getAIEndpoint(){
  const configured=String(window.DOCUWORKS_AI_ENDPOINT||'').trim();
@@ -508,10 +458,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
   const res=await mammoth.convertToHtml({arrayBuffer:await sourceFile.arrayBuffer()});
   if(!res.value||!res.value.trim())throw new Error('No readable content was found in the DOCX.');
   form.append('documentHtml',res.value);
- }else if(ext==='doc'){
-  const legacy=preflight&&preflight.documentHtml?preflight:await parseLegacyDoc(sourceFile);
-  form.append('documentHtml',legacy.documentHtml);
- }else throw new Error('Please upload a PDF or Word file (.doc or .docx).');
+ }else throw new Error('Please upload a PDF or DOCX file.');
  diagnostics.documentPreparationMs=Math.round(performance.now()-preparationStarted);
 
  // Verify the endpoint from this page's actual origin before uploading a document.
@@ -801,7 +748,7 @@ async function inspectSourceBeforeAI(){
  setStatus(4,'Reading the URS content and identifying requirement rows…');
   conversionStage='Reading the URS content and requirement rows';
  const ext=file.name.toLowerCase().split('.').pop();
- sourcePreflight=ext==='pdf'?await parsePdf(file,true):ext==='doc'?await parseLegacyDoc(file):await parseDocx(file);
+ sourcePreflight=ext==='pdf'?await parsePdf(file,true):await parseDocx(file);
  metadataFromParsed(sourcePreflight);
  renderRowsReview(sourcePreflight,'ocr');
  return sourcePreflight;
