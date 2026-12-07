@@ -529,6 +529,8 @@ function addReportSummarySheet(wb,A,B,usedNames,selectedSections){
  const totalSections=document.querySelectorAll("#results .section").length;
  const yearText=yA+" vs "+yB;
  const reportTitle=names.length===1?names[0]+" ("+yearText+")":(names.length>0&&names.length<totalSections?"Selected procurement reports ("+yearText+")":"Procurement comparison report ("+yearText+")");
+ const orientation=el.printOrientation?.value==="portrait"?"portrait":"landscape";
+ const pageMargin=orientation==="portrait"?0.47:0.35;
  const rows=[
   [reportTitle],
   ["TSD Comparison Builder  |  "+yA+" vs "+yB],
@@ -556,8 +558,8 @@ function addReportSummarySheet(wb,A,B,usedNames,selectedSections){
   ws[col+"6"].s={font:{name:"Arial",sz:17,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"F4F7FB"}},alignment:{vertical:"center",horizontal:"left",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"DCE5F0"}}}};
   ws[col+"7"].s={font:{name:"Arial",sz:9,color:{rgb:"64758E"}},alignment:{vertical:"center",wrapText:true}};
  }
- ws["!pageSetup"]={orientation:"landscape",paperSize:9,fitToWidth:1,fitToHeight:1};
- ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
+ ws["!pageSetup"]={orientation,paperSize:9,fitToWidth:1,fitToHeight:1};
+ ws["!margins"]={left:pageMargin,right:pageMargin,top:pageMargin,bottom:pageMargin,header:0.15,footer:0.15};
  ws["!printArea"]="A1:X7";
  XLSX.utils.book_append_sheet(wb,ws,safeSheetName("Report Summary",usedNames));
 }
@@ -742,8 +744,10 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
   chartData.forEach((values,r)=>values.forEach((value,c)=>{ws[XLSX.utils.encode_cell({r,c:c+25})]={v:value,t:typeof value==="number"?"n":"s"};}));
   ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(exportRows.length-1,12),c:27}});
  }
- ws["!pageSetup"]={orientation:"landscape",paperSize:9,fitToWidth:1,fitToHeight:0};
- ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
+ const orientation=el.printOrientation?.value==="portrait"?"portrait":"landscape";
+ const pageMargin=orientation==="portrait"?0.47:0.35;
+ ws["!pageSetup"]={orientation,paperSize:9,fitToWidth:1,fitToHeight:0};
+ ws["!margins"]={left:pageMargin,right:pageMargin,top:pageMargin,bottom:pageMargin,header:0.15,footer:0.15};
  ws["!printArea"]="A1:"+XLSX.utils.encode_col(COLS-1)+exportRows.length;
  const sheetName=safeSheetName((no?no+" ":"")+title,usedNames);
  XLSX.utils.book_append_sheet(wb,ws,sheetName);
