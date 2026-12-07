@@ -119,6 +119,9 @@ function isCsDocumentFurniture(requirement, specification, sourceTitle) {
   const s = String(specification || "").replace(/\s+/g, " ").trim();
   const h = String(sourceTitle || "").trim();
   if (/vendor\s*\/?\s*product information/i.test(h)) return true;
+  if (/^(?:user requirement specification(?:\s*\(?urs\)?)?|urs)$/i.test(h)) return true;
+  if (/^(?:user requirement specification(?:\s*\(?urs\)?)?|urs|facility\s*\/\s*utility\s*\/\s*equipment\s*name|equipment\s*name|user\s*department\s*\/\s*section|urs\s*no\.?|version\s*no\.?|revision history|approval panel)$/i.test(r)) return true;
+  if (/^format\s*no\.?\b/i.test(r)) return true;
   // A generic USER REQUIREMENT table title is not itself a requirement. Only
   // remove its row when the paired cell is also recognizably a column heading.
   if (/^(?:user requirements?|user requirement specification|requirements?\s*(?:and|\/|&)\s*descriptions?)$/i.test(h) &&
@@ -128,6 +131,88 @@ function isCsDocumentFurniture(requirement, specification, sourceTitle) {
   if (/^(?:page\s*)?\d+(?:\s+of\s+\d+)?$/i.test(r)) return true;
   if (/^(?:prepared by|reviewed by|approved by|authori[sz]ed by)\b/i.test(r)) return true;
   return false;
+}
+function headingCompare(value) {
+  return String(value || "").toLocaleLowerCase()
+    .replace(/^\s*(?:(?:section)\s*)?\d+(?:\.\d+)*(?:[.)])?\s*/, "")
+    .replace(/[\p{P}\p{S}]+/gu, " ").replace(/\s+/g, " ").trim();
+}
+function normalizeExtractedHierarchy(data) {
+  const sections = Array.isArray(data?.sections) ? data.sections : [];
+  for (const section of sections) {
+    const titleKey = headingCompare(section?.title);
+    const items = (Array.isArray(section?.requirements) ? section.requirements : []).map(item => {
+      const path = Array.isArray(item?.parentPath)
+        ? item.parentPath.map(value => String(value || "").trim()).filter(Boolean).slice(0,8)
+        : (String(item?.parentRequirement || "").trim() ? [String(item.parentRequirement).trim()] : []);
+      const filteredPath = path.filter(label => !titleKey || headingCompare(label) !== titleKey);
+      return { ...item, parentPath: filteredPath, parentRequirement: filteredPath.join(" / ") };
+    });
+    const pathCounts = new Map();
+    for (const item of items) {
+      const path = Array.isArray(item.parentPath) ? item.parentPath : [];
+      if (!path.length) continue;
+      const key = path.map(headingCompare).join(">>");
+      pathCounts.set(key, (pathCounts.get(key) || 0) + 1);
+    }
+    const cleaned = [];
+    for (const item of items) {
+      const requirement = String(item?.requirement || "").trim();
+      const specification = String(item?.specification || "").trim();
+      const path = Array.isArray(item.parentPath) ? item.parentPath : [];
+      const last = path[path.length - 1] || "";
+      const sameAsSection = requirement && titleKey && headingCompare(requirement) === titleKey;
+      const sameAsParent = requirement && last && headingCompare(requirement) === headingCompare(last);
+      const pathKey = path.map(headingCompare).join(">>");
+      const siblings = path.length ? (pathCounts.get(pathKey) || 0) : 0;
+      if (sameAsSection && !specification) continue;
+      if (sameAsParent && siblings > 1) {
+        if (!specification) continue;
+        cleaned.push({ ...item, requirement: "" });
+        continue;
+      }
+      if (sameAsParent && siblings <= 1) {
+        const shorterPath = path.slice(0,-1);
+        cleaned.push({ ...item, parentPath: shorterPath, parentRequirement: shorterPath.join(" / ") });
+        continue;
+      }
+      cleaned.push(item);
+    }
+    section.requirements = cleaned.filter(item =>
+      String(item?.requirement || "").trim() || String(item?.specification || "").trim()
+    );
+  }
+  return data;
+}
+function sourceHasExactNumericToken(sourceText, value) {
+  const source = String(sourceText || "");
+  if (!source.trim()) return true;
+  const escaped = String(value).replace(/[.*+?^$\{\}()|[\]\\]/g, "\\  return false;
+}
+function removeRepeatedParentPrefixes(requirements) {");
+  return new RegExp("(^|[^\\p{L}\\p{N}])" + escaped + "(?![\\p{L}\\p{N}])", "iu").test(source);
+}
+function removeUnsupportedBareNumbers(data, sourceText) {
+  if (!String(sourceText || "").trim()) return data;
+  const warnings = [];
+  for (const section of (Array.isArray(data?.sections) ? data.sections : [])) {
+    for (const item of (Array.isArray(section?.requirements) ? section.requirements : [])) {
+      for (const field of ["requirement", "specification"]) {
+        const value = String(item?.[field] || "").trim();
+        if (!/^\d{1,2}$/.test(value) || sourceHasExactNumericToken(sourceText, value)) continue;
+        item[field] = "";
+        item.reviewRequired = true;
+        item.reviewReason = [String(item.reviewReason || "").trim(),
+          "An unsupported numeric-only value (" + value + ") was returned by the extractor but was not found in the PDF text layer; confirm the source image."].filter(Boolean).join(" ");
+        warnings.push("Removed unsupported numeric-only " + field + " value '" + value + "' from a requirement row; verify the source page image.");
+      }
+    }
+  }
+  if (warnings.length) {
+    data.warnings = Array.isArray(data.warnings) ? data.warnings : [];
+    data.warnings.push(...warnings);
+  }
+  return data;
 }
 function removeRepeatedParentPrefixes(requirements) {
   // Some model responses still flatten a hierarchy into every child label
@@ -236,6 +321,7 @@ function normalizeForCsTemplate(data, { allowEmpty = false } = {}) {
 
   for (const section of sourceSections) {
     const sourceTitle = String(section?.title || "").trim();
+    if (isCsDocumentFurniture(sourceTitle, "", "")) { discardedFurniture++; continue; }
     const requirements = [];
     for (const item of section?.requirements || []) {
       let requirement = String(item?.requirement || "").trim();
@@ -249,7 +335,7 @@ function normalizeForCsTemplate(data, { allowEmpty = false } = {}) {
       }
       requirements.push({
         ...item,
-        requirement: requirement || "UNRESOLVED REQUIREMENT — REVIEW SOURCE",
+        requirement,
         specification,
         parentRequirement: String(item?.parentRequirement || "").trim(),
         parentPath: Array.isArray(item?.parentPath) ? item.parentPath.map(value => String(value || "").trim()).filter(Boolean).slice(0,8) : (String(item?.parentRequirement || "").trim() ? [String(item.parentRequirement).trim()] : []),
@@ -437,6 +523,7 @@ async function handlePost({ request, env }) {
   const fileName = String(form.get("fileName") || "URS document").slice(0,180);
   const documentHtml = String(form.get("documentHtml") || "");
   const pageImagesRaw = String(form.get("pageImages") || "");
+  let sourceEvidenceText = "";
   const referenceStructureRaw = String(form.get("referenceStructure") || "");
   const continuationContext = String(form.get("continuationContext") || "").slice(0,12000);
   const equipmentNameOverride = String(form.get("equipmentNameOverride") || "").trim().slice(0,180);
@@ -462,6 +549,7 @@ async function handlePost({ request, env }) {
     if (pageImages.length > MAX_PAGE_COUNT) return jsonResponse({
       error:"This AI request supports up to " + MAX_PAGE_COUNT + " PDF pages per batch. The converter should split larger PDFs automatically."
     },413,origin);
+    sourceEvidenceText = pageImages.map(page => String(page?.text || "")).filter(Boolean).join("\n");
     for (let i=0;i<pageImages.length;i++) {
       const page = pageImages[i];
       if (!page || !Number.isInteger(page.page) || page.page < 1 ||
@@ -497,18 +585,20 @@ async function handlePost({ request, env }) {
     if (!documentHtml.trim()) return jsonResponse({error:"The DOCX file did not produce readable content."},422,origin);
     if (documentHtml.length > MAX_HTML_CHARS) return jsonResponse({error:"DOCX content exceeds the 12 MB limit."},413,origin);
     const text = htmlToPlain(documentHtml);
+    sourceEvidenceText = text;
     if (!text) return jsonResponse({error:"No readable text was extracted from the DOCX."},422,origin);
     userContent.push({type:"text",text:description + "DOCX table-preserving HTML:\n" + documentHtml + "\n\nPlain text:\n" + text});
   } else return jsonResponse({error:"Please upload a PDF or DOCX document."},415,origin);
 
   const prompt = "\n\n" +
+    "TABLE-CELL AND CONTINUATION RULE: When a URS uses the columns Sl. No. | Requirements | Descriptions, read each table row by its actual cell boundaries. The Requirements cell is the row's requirement label; the Description cell is its specification. Do not split every (a)/(b)/(c) bullet automatically. Keep full-sentence bullets together in the same specification cell, in source order. Split a Description cell into child rows only when it contains clearly labelled parameter/value pairs such as 'Flow Rate: 100 L/min', 'Room temperature: <= 30 C', or distinct labelled fields. When a page continues a table and both Sl. No. and Requirements cells are blank, attach the description content to the preceding numbered requirement until a new numbered row appears. In this URS, page 3 starts with (j) Configuration, (k) Weight and (l) Dimensions; these continue 2.1 Design parameters /Dimensions and must remain before 2.2 Controlling system. Preserve all bullets and exact wording. Never invent a placeholder numeric value such as 65. " +
     "SUBHEADER PRECISION AUDIT: Before extracting rows, map the exact hierarchy of each supplied page. Level-1 headings go to sections[].title. Every explicit lower heading goes into parentPath as its own separate string, outermost to innermost, preserving exact wording and original numbering; parentRequirement is parentPath joined by / only for compatibility. Do not flatten parentPath into requirement, do not omit intermediate subheaders, and do not promote leaf points into section headings. Maintain the active hierarchy across table rows and page continuations using the previous-page context. Distinguish a heading from a numbered requirement by checking typography, indentation, standalone position, and whether it has its own description/value; never classify by number alone. Each substantive leaf point remains a separate requirement row under its complete parentPath. If classification remains uncertain, flag the exact row for review instead of guessing. " +
     "Perform a completeness-first extraction. Inspect every supplied page, including continuation pages. Extract every substantive URS requirement and its exact matching specification; do not summarize, paraphrase, merge, or skip rows. " +
     "Read table cells horizontally and vertically. Use the visible table grid, column positions, serial numbers, row boundaries and positioned OCR hints together. Never shift a value to a neighbouring requirement. " +
     "Return one row for every distinct leaf-level parameter. Preserve hierarchy in separate fields: main heading -> section title; subsection / sub-subsection -> parentRequirement; leaf point name -> requirement; its exact value or sentence -> specification. For example, '2.1 Design parameters' and '2.1.1 Dimensions' are parent headings, while 'pH Range', 'Eccentricity', 'Linearity', 'Sensitivity' and 'Repeatability' are separate leaf requirement rows under parentRequirement='Design parameters / Dimensions'. Do NOT flatten the parent path into requirement, and do NOT leave parentRequirement empty when a real subsection exists. Keep parentRequirement stable across sibling rows until the next heading at the same or higher level. " +
     "Do not duplicate a requirement label into its specification cell when the source cell is blank. If requirement and specification are the same short label apart from punctuation/case, leave specification empty. Preserve actual descriptive sentences. When a time-utilization row embeds 'a) 24 hours per day' or 'b) 7 days per week' in the requirement cell, separate it into the parent 'Maximum uninterrupted/intermittent utilization' and leaf labels 'Hours per Day' / 'Days per Week', with the exact time value in specification. " +
     "Split every bullet, lettered point, numbered sub-point, separate description line, and clear Label: value / Label = value pair into its own row. IMPORTANT: a parent requirement followed by several bullets must produce rows for ALL bullets, not only the first. For example, for parent “Ink Jet/ USB/ SD Card supported print out option” followed by “Available”, “Non-thermal printing”, “Basic electronic documentation”, and “Automatic documentation (21 CFR part 11 compliant)”, output the parent requirement with specification “Available”, plus three separate rows for Non-thermal printing, Basic electronic documentation, and Automatic documentation (21 CFR part 11 compliant), each with a blank specification. Never drop a feature bullet or invent “Required/Yes” as its value. Split two values into separate rows when their meanings differ (for example Max=6200 g and d=0.01 g become Capacity and Readability; 24 hours per day and 07 days per week are separate points). Keep paired dimensions of the same item together (for example ID: 4.8 mm, OD: 8.0 mm); never drop either value. Never split a unit away from its number. " +
-    "Keep the exact top-level URS section headings and their original order in sections[].title. Keep lower-level subheadings in parentRequirement. Do not rename, regroup, sort or move rows into a standard category order. " +
+    "Keep the exact top-level URS section headings and their original order in sections[].title. For each grouped numbered requirement, preserve the source serial number with the parent heading in parentPath (for example, 2.1 Design parameters /Dimensions (Min to Max range)). Keep every intermediate heading as a separate path entry. Do not rename, regroup, sort or move rows into a standard category order. " +
     "Do not output logos, company/division names, cover titles, document-control information, revision history, signatures, page headers/footers, page numbers, the table headings 'Requirement'/'Description', or a generic 'USER REQUIREMENT' heading as requirements. Keep the equipment description row when it describes the equipment itself. Do not turn header fragments into CS rows. " +
     "equipmentName must be the actual equipment name from the main title or an explicit equipment-name field; never return the company, division, 'URS', or 'User Requirement' as the equipment name. If it cannot be identified, return an empty string. " +
     "Preserve every value verbatim. Correct only an unmistakable OCR character typo when the page image proves the correct character; record every correction in warnings as 'OCR correction — page N: OCR read [original]; source reads [corrected].' Do not silently correct wording. For unreadable or uncertain cells, retain the closest visible transcription, set reviewRequired=true, explain the uncertainty in reviewReason, and add a page-specific warnings entry. Inspect printed page numbers and report a missing page only when the visible sequence proves it (for example, the supplied scan starts at printed page 2, so page 1 is missing). Do not infer missing pages from filename or assumptions. " +
@@ -589,7 +679,9 @@ async function handlePost({ request, env }) {
     if (equipmentNameOverride) validated.equipmentName = equipmentNameOverride;
     if (ursNumberOverride) validated.ursNumber = ursNumberOverride;
     const repaired = repairKnownExtractionPatterns(validated);
-    const data = normalizeForCsTemplate(repaired, { allowEmpty: allowEmptyPdfPage });
+    const sourceAudited = removeUnsupportedBareNumbers(repaired, sourceEvidenceText);
+    const hierarchyAudited = normalizeExtractedHierarchy(sourceAudited);
+    const data = normalizeForCsTemplate(hierarchyAudited, { allowEmpty: allowEmptyPdfPage });
     const validationMs = Date.now() - validationStartedAt;
     data.model = MODEL;
     data.usage = result?.usage || null;
@@ -621,7 +713,7 @@ export async function onRequestGet({request,env}) {
     architecture:"Mixture of Experts (4B active parameters)",
     reasoningEffort:"medium",
     diagnostic:{
-      build:"cs-multilevel-heading-path-20261207-v1",
+      build:"cs-urs-table-hierarchy-20261207-v2",
       workersAIBindingPresent:bindingPresent,
       assetsBindingPresent:Boolean(env?.ASSETS),
       anthropicApiKeyRequired:false
