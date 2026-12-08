@@ -194,7 +194,8 @@ function evidenceTokens(value) {
   return String(value || "")
     .normalize("NFKC")
     .replace(/\u00ad/g, "")
-    .replace(/\[\s*-?\d+\s*\]/g, " ")\n    .replace(/-\s*\n\s*/g, "")
+    .replace(/\[\s*-?\d+\s*\]/g, " ")
+    .replace(/-\s*\n\s*/g, "")
     .toLocaleLowerCase()
     .match(/\d+(?:[.,]\d+)?|[\p{L}]+/gu) || [];
 }
@@ -910,7 +911,7 @@ export async function onRequestGet({request,env}) {
     architecture:"Mixture of Experts (4B active parameters)",
     reasoningEffort:"medium",
     diagnostic:{
-      build:"cs-evidence-audit-and-continuity-20261208-v2",
+      build:"cs-evidence-audit-and-continuity-20261208-v3",
       workersAIBindingPresent:bindingPresent,
       assetsBindingPresent:Boolean(env?.ASSETS),
       anthropicApiKeyRequired:false
