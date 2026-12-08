@@ -635,8 +635,10 @@ function isNumberedRowMarker(value){
 function isKnownRequirementHeading(value){
   const text = normWs(value).replace(/[.:]+$/, '').toLowerCase();
   if (!text) return false;
+  const compact = text.replace(/[\s/._&-]+/g, '');
   return ITEM_ALIAS.some(([pattern]) => pattern.test(text)) ||
-    /^(?:calibration\s*&\s*maintenance|calibration\s+and\s+maintenance)/i.test(text);
+    /^(?:calibration\s*&\s*maintenance|calibration\s+and\s+maintenance)/i.test(text) ||
+    /^(?:measuringcalibration|safetyalarms|material(?:of)?construction|electricalrequirements)/.test(compact);
 }
 
 function sectionInfo(sl, req, desc){
@@ -732,6 +734,18 @@ function readMeta(pg){
         const right = next.items.filter(x => x.x >= pg.width * 0.55).map(x => x.str).join(' ');
         if (left) meta.equipment = normWs(left);
         if (right) meta.dept = normWs(right);
+      }
+    }
+    // Some scanned URSs use the shorter "Equipment Name:" field instead
+    // of "Facility/Utility/Equipment Name:". Read its value from this line
+    // and the immediately following wrapped line without inventing metadata.
+    if (!meta.equipment && /Equipment\s*Name/i.test(txt)) {
+      const value = txt.replace(/^.*?Equipment\s*Name\s*:?\s*/i, '').trim();
+      const next = lines[i + 1];
+      const wrapped = next ? next.items.map(x => x.str).join(' ') : '';
+      const name = normWs(value + (wrapped && !/^(?:URS\s*No|Version\s*No|Page\s+\d)/i.test(wrapped) ? ' ' + wrapped : ''));
+      if (name && !/^(?:URS\s*No|Version\s*No|Page\s+\d)/i.test(name)) {
+        meta.equipment = name.replace(/\s+(?:URS\s*No|Version\s*No|Page\s+\d)[\s\S]*$/i, '').trim();
       }
     }
     let m = txt.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
