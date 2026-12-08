@@ -762,9 +762,21 @@ function collectItems(pages, cols){
   let carry = null;   // the last row item may continue on the following page
 
   for (const pg of pages) {
-    if (pg.num === 1) continue;
     const carriedItem = carry;
     const rows = pageRows(pg, cols, carriedItem);
+
+    // Do not blindly discard the first uploaded PDF page: a user may upload
+    // only pages 2–4 of a URS, as in the Precision Balance example. Skip a
+    // cover/approval page only when it contains no recognizable requirements
+    // table, section heading, or numbered requirement row.
+    if (pg.num === 1) {
+      const hasRequirementsTable = rows.some(([sl, req, desc]) =>
+        !!sectionInfo(sl, req, desc) ||
+        isKnownRequirementHeading(req) ||
+        (isNumberedRowMarker(sl) && !!(req || desc))
+      );
+      if (!hasRequirementsTable) continue;
+    }
     carry = null;
 
     for (let ri = 0; ri < rows.length; ri++) {
