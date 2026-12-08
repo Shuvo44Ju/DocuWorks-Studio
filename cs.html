@@ -921,8 +921,8 @@ function renderBatchResults(){
    card.appendChild(link);
   }else{
    const state=document.createElement('span');
-   state.className='shrink-0 text-xs font-bold '+(item.status==='failed'?'text-red-700':'text-slate-500');
-   state.textContent=item.status==='failed'?'Failed':'Skipped';
+   state.className='shrink-0 text-xs font-bold '+(item.status==='failed'?'text-red-700':item.status==='processing'?'text-blue-700':'text-slate-500');
+   state.textContent=item.status==='failed'?'Failed':item.status==='processing'?'Processing':'Skipped';
    card.appendChild(state);
   }
   root.appendChild(card);
