@@ -275,11 +275,11 @@ const SUB_RULES = [
   [/^weight/, 'Weight'],
   [/^dimensions/, 'Dimensions (L×W×H)'],
   // Training topics are explicit sub-headings, not a generic "Topic" label.
-  [/^(?:and\\s+)?operation\\b/, 'Operation'],
-  [/^calibration\\b/, 'Calibration'],
-  [/^cleaning\\b/, 'Cleaning'],
-  [/^maintenance\\b/, 'Maintenance'],
-  [/^troubleshooting\\b/, 'Troubleshooting'],
+  [/^(?:and\s+)?operation\b/, 'Operation'],
+  [/^calibration\b/, 'Calibration'],
+  [/^cleaning\b/, 'Cleaning'],
+  [/^maintenance\b/, 'Maintenance'],
+  [/^troubleshooting\b/, 'Troubleshooting'],
   [/touch screen|push button operated/, 'Operation'],
   [/on\s*\/\s*off/, 'ON/OFF'],
   [/^calibration parameter/, 'Calibration Parameter'],
@@ -320,8 +320,8 @@ function subLabel(text){
   // OCR sometimes prefixes a training item with a decorative bullet (»)
   // and a conjunction. Normalize those only for heading recognition; keep
   // the original requirement text unchanged in the specification column.
-  const headingText = normWs(text).replace(/^[»›•▪◦·]+\\s*/u, '');
-  const t = headingText.replace(/^and\\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\\b)/i, '').toLowerCase();
+  const headingText = normWs(text).replace(/^[»›•▪◦·]+\s*/u, '');
+  const t = headingText.replace(/^and\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\b)/i, '').toLowerCase();
   for (const [pat, lab] of SUB_RULES) if (pat.test(t)) return lab;
   const m = normWs(text).match(/^([A-Za-z][A-Za-z0-9 /&\-\.\(\)×]{1,45}?):\s/);
   if (m) return titlecase(m[1]);
@@ -432,7 +432,7 @@ function stripSubjectPrefix(text, label){
     // Only strip when the subject is the whole opening phrase, so
     // "Aspirating head shall be X" keeps its subject when the label is
     // "Aspirating Head" but the sentence is the requirement itself.
-    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+shall\\s+(?:be|have|not)\\s+([\\s\\S]*)$', 'i');
+    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\s+shall\s+(?:be|have|not)\s+([\s\\S]*)$', 'i');
     const m = t.match(re);
     if (m) {
       const rest = normWs(m[1]);
