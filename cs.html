@@ -1513,7 +1513,7 @@ function refineCSRows(sourceRows){
 
     // Keep any introductory word (e.g. "Parameters") instead of dropping it.
     if (label) out.push({ ...row, kind: 'subrow', a: label, b: lettered.preamble, c: '' });
-    else if (lettered.preamble) out.push({ kind: 'subrow', a: '', b: lettered.preamble, c: '' });
+    else if (lettered.preamble) out.push({ kind: 'subrow', a: lettered.preamble, b: '', c: '' });
 
     for (const part of lettered) {
       out.push({
@@ -1558,7 +1558,7 @@ function refineCSRows(sourceRows){
 
     const lettered = splitLetteredParameters(row.b);
     if (lettered) {
-      out.push({ kind: 'parent', a: normWs(row.a) || 'Parameters', b: lettered.preamble, c: '' });
+      out.push({ kind: 'parent', a: normWs(row.a) || 'Parameters', b: '', c: '' });
       addRequirement(row, '');
       i++;
       continue;
