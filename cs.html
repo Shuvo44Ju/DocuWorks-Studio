@@ -137,7 +137,7 @@
   <div class="wrap">
     <div class="eyebrow">Document Conversion</div>
     <h1>URS / PDF <span>→ Excel</span></h1>
-    <p class="sub">Upload a User Requirement Specification (PDF or Word). The page reads the requirement table, rebuilds it in the CS-file layout, and gives you a formatted .xlsx to download.</p>
+    <p class="sub">Upload a User Requirement Specification (PDF or Word). Text-based PDFs are read directly; scanned PDFs are processed with browser-based OCR. Your document stays on your device.</p>
   </div>
 </header>
 
@@ -148,7 +148,7 @@
       <div class="ico">↑</div>
       <h3>Drop your URS document here</h3>
       <p>or click to choose a file</p>
-      <div class="hint">PDF or .docx &nbsp;·&nbsp; processed entirely in your browser — nothing is uploaded</div>
+      <div class="hint">PDF or .docx · scanned PDFs supported with English OCR · processed in your browser — nothing is uploaded</div>
       <input type="file" id="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
     </div>
     <div id="fileCard"></div>
@@ -435,13 +435,73 @@ function stripSubjectPrefix(text, label){
 /* ============================================================
    PDF reading — rebuild the requirement table from text positions
    ============================================================ */
-async function readPdf(file){
+let tesseractLoader = null;
+
+function loadTesseract(){
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (tesseractLoader) return tesseractLoader;
+  tesseractLoader = new Promise((resolve,reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    script.async = true;
+    script.onload = () => window.Tesseract
+      ? resolve(window.Tesseract)
+      : reject(new Error('The OCR engine loaded but is unavailable. Please refresh and retry.'));
+    script.onerror = () => reject(new Error('Could not load the OCR engine. Check your internet connection and allow cdn.jsdelivr.net, then retry.'));
+    document.head.appendChild(script);
+  });
+  return tesseractLoader;
+}
+
+async function ocrPdfPage(page, worker, pageNumber, pageCount, statusCb){
+  const scale = 2.4;
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d', { alpha: false });
+  if (!context) throw new Error('Your browser could not create a canvas for scanned-page OCR.');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  try {
+    if (statusCb) statusCb('Rendering scanned PDF page ' + pageNumber + ' of ' + pageCount + ' for OCR…');
+    await page.render({ canvasContext: context, viewport }).promise;
+    if (statusCb) statusCb('Recognizing text on scanned PDF page ' + pageNumber + ' of ' + pageCount + '…');
+    const result = await worker.recognize(canvas);
+    const words = result?.data?.words || [];
+    const items = [];
+    for (const word of words) {
+      const text = normWs(word.text || '');
+      const box = word.bbox;
+      if (!text || !box || !Number.isFinite(box.x0) || !Number.isFinite(box.y0) ||
+          !Number.isFinite(box.x1) || !Number.isFinite(box.y1)) continue;
+      if (Number.isFinite(word.confidence) && word.confidence < 18) continue;
+      const lowerLeft = viewport.convertToPdfPoint(box.x0, box.y1);
+      const upperRight = viewport.convertToPdfPoint(box.x1, box.y0);
+      items.push({
+        str: text,
+        x: lowerLeft[0],
+        y: lowerLeft[1],
+        w: Math.max(0, upperRight[0] - lowerLeft[0]),
+        h: Math.max(1, upperRight[1] - lowerLeft[1])
+      });
+    }
+    return items;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+/* Read embedded PDF text first; use local English OCR for scanned or sparse pages. */
+async function readPdf(file, statusCb){
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   const pages = [];
+  const pdfPages = [];
+  let needsOcr = false;
 
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
+    pdfPages.push(page);
     const tc = await page.getTextContent();
     const items = tc.items
       .filter(it => it.str && it.str.trim())
@@ -452,11 +512,45 @@ async function readPdf(file){
         w: it.width || 0,
         h: it.height || Math.abs(it.transform[3]) || 10,
       }));
-    pages.push({ num: p, items, width: page.view[2] - page.view[0] });
+    const pageChars = items.reduce((sum, it) => sum + it.str.length, 0);
+    if (pageChars < 120) needsOcr = true;
+    pages.push({
+      num: p,
+      items,
+      width: page.view[2] - page.view[0],
+      pageChars
+    });
+    if (statusCb) statusCb('Reading PDF page ' + p + ' of ' + pdf.numPages + '…');
   }
+
+  if (needsOcr) {
+    if (statusCb) statusCb('Scanned or image-based pages detected. Loading the local OCR engine…');
+    const Tesseract = await loadTesseract();
+    let worker;
+    try {
+      worker = await Tesseract.createWorker('eng', 1, {
+        logger: message => {
+          if (!statusCb || !message || !Number.isFinite(message.progress)) return;
+          if (message.status === 'recognizing text') {
+            statusCb('OCR is recognizing text on scanned pages… ' + Math.round(message.progress * 100) + '%');
+          }
+        }
+      });
+      for (let i = 0; i < pages.length; i++) {
+        if (pages[i].pageChars >= 120) continue;
+        const pageItems = await ocrPdfPage(pdfPages[i], worker, i + 1, pdf.numPages, statusCb);
+        if (pageItems.length) {
+          pages[i].items = pageItems;
+          pages[i].ocr = true;
+        }
+      }
+    } finally {
+      if (worker) await worker.terminate();
+    }
+  }
+
   return pages;
 }
-
 /* group text items into visual lines */
 function toLines(items, tol = 3.2){
   const sorted = items.slice().sort((a, b) => (b.y - a.y) || (a.x - b.x));
@@ -1076,12 +1170,12 @@ convertBtn.addEventListener('click', async () => {
       if (!items.length) throw new Error('No requirement table found in this .docx. The converter looks for a table with Sl. No. / Requirements / Description columns.');
     } else if (name.endsWith('.pdf')) {
       setStatus('Extracting text from the PDF…', 'info');
-      const pages = await readPdf(pickedFile);
+      const pages = await readPdf(pickedFile, message => setStatus(message, 'info'));
       pageCount = pages.length;
 
       const totalChars = pages.reduce((a, p) => a + p.items.reduce((b, i) => b + i.str.length, 0), 0);
-      if (totalChars < 200) {
-        throw new Error('This PDF has no text layer — it looks like a scan. The converter needs a text-based PDF (exported from Word or a similar tool).');
+      if (totalChars < 40) {
+        throw new Error('The PDF text and OCR extraction both returned too little readable text. Check that the pages are clear, upright, and readable, then try again.');
       }
 
       const cols = findColumns(pages);
