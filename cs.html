@@ -1443,9 +1443,76 @@ function refineCSRows(sourceRows){
     return { parent, child };
   };
 
+  // Split multiple lettered parameters embedded in one specification cell.
+  // This is strictly an optional post-processing step; source extraction is untouched.
+  const splitLetteredParameters = value => {
+    const source = String(value || '').replace(/\r/g, ' ').replace(/\n/g, ' ');
+    const markerRe = /(?:^|\s)([a-z])\)\s*/gi;
+    const markers = [];
+    let match;
+    while ((match = markerRe.exec(source))) {
+      const startAt = match.index + (match[0].startsWith(' ') ? 1 : 0);
+      markers.push({ letter: match[1].toLowerCase(), start: startAt, end: markerRe.lastIndex });
+    }
+    if (markers.length < 2) return null;
+
+    const parts = [];
+    for (let n = 0; n < markers.length; n++) {
+      const marker = markers[n];
+      let body = normWs(source.slice(marker.end, n + 1 < markers.length ? markers[n + 1].start : source.length));
+      if (n === 0) body = body.replace(/^parameters?\s*:?\s*/i, '');
+      if (!body) continue;
+
+      let cut = -1;
+      // Strong, low-risk boundaries: numeric values and sentence-style descriptions.
+      const numeric = /\s+(?=\d+(?:[.,]\d+)?\s*(?:%|g|mg|kg|mm|cm|s|sec|hours?|days?)?(?:\s|$))/i.exec(body);
+      if (numeric && numeric.index > 1 && numeric.index <= 60) cut = numeric.index;
+
+      if (cut < 0) {
+        const sentence = /\s+(?=(?:The|It|Shall|Should|Must|Can|Will|Is|Are|Has|Have)\b)/.exec(body);
+        if (sentence && sentence.index > 1 && sentence.index <= 60) cut = sentence.index;
+      }
+
+      // Preserve short abbreviated labels such as "Weighing Dia.".
+      if (cut < 0) {
+        const abbreviation = body.match(/^(.{2,55}?\b(?:Dia|No|ID|OD|R\.?H)\.)\s+(.+)$/i);
+        if (abbreviation) cut = abbreviation[1].length;
+      }
+
+      // A capitalized value phrase following a multiword label:
+      // "Tare range Full weight range" -> "Tare range" / "Full weight range".
+      if (cut < 0) {
+        const capitalValue = body.match(/^(.{2,45}?)\s+([A-Z][a-z][a-z])/);
+        if (capitalValue && capitalValue[1].split(/\s+/).length >= 2) cut = capitalValue[1].length;
+      }
+
+      // If no defensible boundary exists, keep the entire text in the child
+      // requirement cell; never throw text away or guess a specification split.
+      const label = cut > 0 ? normWs(body.slice(0, cut)) : body;
+      const spec = cut > 0 ? normWs(body.slice(cut)) : '';
+      parts.push({ letter: marker.letter, label, spec });
+    }
+    return parts.length >= 2 ? parts : null;
+  };
+
   for (let i = 0; i < rows.length;) {
     const row = rows[i];
     if (row.kind !== 'row') { out.push(row); i++; continue; }
+
+    const lettered = splitLetteredParameters(row.b);
+    if (lettered) {
+      out.push({ kind: 'parent', a: normWs(row.a) || 'Parameters', b: '', c: '' });
+      for (const part of lettered) {
+        out.push({
+          ...row,
+          kind: 'subrow',
+          a: part.letter + ') ' + part.label,
+          b: part.spec,
+        });
+      }
+      i++;
+      continue;
+    }
 
     const first = splitParent(row.a);
     if (first) {
@@ -1470,8 +1537,6 @@ function refineCSRows(sourceRows){
       }
     }
 
-    // Remove only exact, consecutive repetitions in the Requirement column.
-    // The row and its specification/vendor remarks are always retained.
     let label = normWs(row.a);
     const previous = out.length ? out[out.length - 1] : null;
     if (label && previous && (previous.kind === 'row' || previous.kind === 'subrow') &&
