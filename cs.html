@@ -224,7 +224,7 @@ const ITEM_ALIAS = [
   [/^complies 21 cfr/, '21 CFR Part 11'],
   [/^material of construction/, 'Material of Construction'],
   [/^controlling system/, 'Controlling System'],
-  [/^measuring\s*\/\s*calibration/, 'Measuring / Calibration'],
+  [/^measuring\s*\/?\s*calibration/, 'Measuring / Calibration'],
   [/^main services/, 'Main Services / Utilities'],
   [/^qualification documents/, 'Qualification Documents'],
   [/^electrical requirements/, 'Electrical Requirements'],
@@ -247,7 +247,8 @@ const ITEM_ALIAS = [
 ];
 
 function itemLabel(raw){
-  const s = tidy(normWs((raw || '').replace(/\n/g, ' ')).replace(/\.+$/, ''));
+  const s = tidy(normWs((raw || '').replace(/\n/g, ' '))
+    .replace(/^[“”"'‘’`]+/, '').replace(/[.,:;]+$/, ''));
   const low = s.toLowerCase();
   for (const [pat, lab] of ITEM_ALIAS) if (pat.test(low)) return lab;
   return titlecase(s);
@@ -863,8 +864,9 @@ function collectItems(pages, cols){
    ============================================================ */
 function buildRows(meta, items){
   const rows = [];
-  const title = 'CS File of ' + (meta.equipment || '') + ' \u2013 ' + (meta.dept || '') +
-                '  |  ' + (meta.ursno || '');
+  const title = 'CS File of ' + (meta.equipment || '') +
+                (meta.dept ? ' \u2013 ' + meta.dept : '') +
+                (meta.ursno ? '  |  ' + meta.ursno : '');
   rows.push({ kind: 'title', a: title, b: '', c: '' });
   rows.push({ kind: 'head', a: 'Requirement', b: 'Incepta Specification / Description', c: 'Vendor Remarks' });
   rows.push({ kind: 'section', a: 'Vendor / Product Information', b: '', c: '' });
