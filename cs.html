@@ -432,7 +432,7 @@ function stripSubjectPrefix(text, label){
     // Only strip when the subject is the whole opening phrase, so
     // "Aspirating head shall be X" keeps its subject when the label is
     // "Aspirating Head" but the sentence is the requirement itself.
-    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\s+shall\s+(?:be|have|not)\s+([\s\\S]*)$', 'i');') + '\\s+shall\\s+(?:be|have|not)\\s+([\\s\\S]*)
+    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+shall\\s+(?:be|have|not)\\s+([\\s\\S]*)$', 'i');
     const m = t.match(re);
     if (m) {
       const rest = normWs(m[1]);
