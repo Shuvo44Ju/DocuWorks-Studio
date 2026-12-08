@@ -1477,7 +1477,7 @@ function refineCSRows(sourceRows){
       if (qualifier && qualifier.index > 1 && qualifier.index <= 70) cut = qualifier.index;
 
       if (cut < 0) {
-        const numeric = /\s+(?=\d+(?:[.,]\d+)?\s*(?:%|g|mg|kg|mm|cm|s|sec|hours?|days?)?(?:\s|$))/i.exec(body);
+        const numeric = /\s+(?=[±+−-]?\s*\d+(?:[.,]\d+)?\s*(?:%|g|mg|kg|mm|cm|s|sec|hours?|days?)?(?:\s|$))/i.exec(body);
         if (numeric && numeric.index > 1 && numeric.index <= 70) cut = numeric.index;
       }
       if (cut < 0) {
@@ -1502,6 +1502,13 @@ function refineCSRows(sourceRows){
     if (parts.length < 2) return null;
     parts.preamble = preamble;
     return parts;
+  };
+
+  const pushParent = (label, b = '') => {
+    const previous = out.length ? out[out.length - 1] : null;
+    if (previous && previous.kind === 'section' &&
+        normWs(previous.a).toLowerCase() === normWs(label).toLowerCase()) return;
+    out.push({ kind: 'parent', a: label, b, c: '' });
   };
 
   const addRequirement = (row, label) => {
@@ -1539,7 +1546,7 @@ function refineCSRows(sourceRows){
         end++;
       }
       if (end - i >= 2) {
-        out.push({ kind: 'parent', a: first.parent, b: '', c: '' });
+        pushParent(first.parent);
         for (let j = i; j < end; j++) {
           addRequirement(rows[j], splitParent(rows[j].a).child);
         }
@@ -1558,7 +1565,7 @@ function refineCSRows(sourceRows){
 
     const lettered = splitLetteredParameters(row.b);
     if (lettered) {
-      out.push({ kind: 'parent', a: normWs(row.a) || 'Parameters', b: '', c: '' });
+      pushParent(normWs(row.a) || 'Parameters');
       addRequirement(row, '');
       i++;
       continue;
