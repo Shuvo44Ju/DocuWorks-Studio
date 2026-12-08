@@ -462,7 +462,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
    setStatus(20,'Checking table rows and text alignment…');
    const localReference=preflight||await parsePdf(sourceFile,true);
    referenceRows=(localReference.sheets||[]).flatMap(sh=>(sh.rows||[]).map(row=>({
-    type:row.type, title:row.title, req:row.req, desc:row.desc, parent:row.parent,
+    type:row.type, title:row.title, req:row.req, desc:row.desc, raw:row.raw, parent:row.parent,
     group:row.group, label:row.label, loc:row.loc, conf:row.conf, minConf:row.minConf
    }))).slice(0,350);
    const referenceStructure={
@@ -500,7 +500,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
  if(!healthResponse.ok||!healthData?.configured){
   throw new Error('The Cloudflare Worker responded, but its AI binding is not ready. HTTP '+healthResponse.status+'. '+String(healthData?.error||'AI binding status is false or missing.'));
  }
- const expectedWorkerBuild='cs-evidence-audit-and-continuity-20261208-v3';
+ const expectedWorkerBuild='cs-evidence-audit-and-continuity-20261208-v4';
  const liveWorkerBuild=String(healthData?.diagnostic?.build||'');
  if(liveWorkerBuild!==expectedWorkerBuild){
   throw new Error('The AI service has not received the latest CS extraction update. Live Worker build: '+(liveWorkerBuild||'unknown')+'. Required build: '+expectedWorkerBuild+'. No workbook was generated. The Cloudflare Worker must be deployed from the latest GitHub main branch before conversion can continue.');
@@ -551,7 +551,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
     // full-document OCR text or future-page rows to an earlier AI batch.
     const batchPageNumbers=new Set(batchPages.map(page=>Number(page.page)).filter(Number.isInteger));
     const batchReferenceRows=referenceRows.filter(row=>{
-     const match=String(row.loc||'').match(/Source page\(s\):\s*([\d,\s]+)/i);
+     const match=String(row.loc||'').match(/(?:Source page\(s\)\s*:\s*|page\s+)([\d,\s]+)/i);
      if(!match)return false;
      return match[1].split(',').map(value=>Number(value.trim())).some(page=>batchPageNumbers.has(page));
     });
