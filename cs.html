@@ -500,7 +500,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
  if(!healthResponse.ok||!healthData?.configured){
   throw new Error('The Cloudflare Worker responded, but its AI binding is not ready. HTTP '+healthResponse.status+'. '+String(healthData?.error||'AI binding status is false or missing.'));
  }
- const expectedWorkerBuild='cs-evidence-audit-and-continuity-20261208-v4';
+ const expectedWorkerBuild='cs-evidence-audit-and-continuity-20261208-v5';
  const liveWorkerBuild=String(healthData?.diagnostic?.build||'');
  if(liveWorkerBuild!==expectedWorkerBuild){
   throw new Error('The AI service has not received the latest CS extraction update. Live Worker build: '+(liveWorkerBuild||'unknown')+'. Required build: '+expectedWorkerBuild+'. No workbook was generated. The Cloudflare Worker must be deployed from the latest GitHub main branch before conversion can continue.');
@@ -538,7 +538,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
    // exceeding the Worker inference window. Results are still merged in source order.
    const batchSize=1;
    const totalBatches=Math.ceil(pdfPages.length/batchSize);
-   const combined={sections:[],warnings:[],layout:'equipment'};
+   const combined={sections:[],warnings:[],pageDiagnostics:[],layout:'equipment'};
    let continuationContext='';
    for(let batchIndex=0;batchIndex<totalBatches;batchIndex++){
     const batchPages=pdfPages.slice(batchIndex*batchSize,(batchIndex+1)*batchSize);
@@ -572,8 +572,19 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
      throw new Error('Cloudflare AI returned an invalid section structure for PDF batch '+(batchIndex+1)+' of '+totalBatches+'. No Excel file was generated.');
     }
     const batchRowCount=batchData.sections.reduce((count,section)=>count+(Array.isArray(section?.requirements)?section.requirements.length:0),0);
+    const batchDiagnostics=batchData.diagnostics&&typeof batchData.diagnostics==='object'?batchData.diagnostics:{};
+    combined.pageDiagnostics.push({
+     page:batchPages[0].page,
+     rows:batchRowCount,
+     pageTextChars:Number(batchDiagnostics.pageTextChars||0),
+     localReferenceCandidateCount:Number(batchDiagnostics.localReferenceCandidateCount||0),
+     usedLocalReferenceFallback:Boolean(batchDiagnostics.usedLocalReferenceFallback),
+     evidenceAudit:batchDiagnostics.evidenceAudit||null
+    });
     if(batchRowCount===0){
-     combined.warnings.push('No requirement rows were detected on source PDF page '+batchPages[0].page+'; this page was skipped. Check whether it is a cover, contents, or heading-only page.');
+     combined.warnings.push('No requirement rows were detected on source PDF page '+batchPages[0].page+
+      ' (text chars: '+Number(batchDiagnostics.pageTextChars||0)+
+      '; local table candidates: '+Number(batchDiagnostics.localReferenceCandidateCount||0)+').');
     }
     if(batchIndex===0){
      for(const key of ['equipmentName','ursNumber','referenceDocumentNumber','version','department','title','layout','model','provider'])if(batchData[key])combined[key]=batchData[key];
@@ -624,7 +635,13 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
      continuationContext=[recentSections.join('\n\n'),previousTail,activeTableHint].filter(Boolean).join('\n\n').slice(-10000);
    }
    const mergedRowCount=combined.sections.reduce((count,section)=>count+(Array.isArray(section.requirements)?section.requirements.length:0),0);
-   if(mergedRowCount<1)throw new Error('No requirement/specification rows were extracted from any PDF page. Check that the PDF contains readable requirement tables or text. No Excel file was generated.');
+   if(mergedRowCount<1){
+    const pageDetails=combined.pageDiagnostics.map(item=>'p.'+item.page+': rows='+item.rows+
+     ', text='+item.pageTextChars+', local candidates='+item.localReferenceCandidateCount+
+     ', fallback='+item.usedLocalReferenceFallback).join(' | ');
+    throw new Error('No requirement/specification rows were extracted from any PDF page. Page diagnostics: '+
+     (pageDetails||'unavailable')+'. Check the PDF page text/table structure. No Excel file was generated.');
+   }
    response=new Response(JSON.stringify(combined),{status:200,headers:{'Content-Type':'application/json'}});
   }else{
    setStatus(25,'Uploading the DOCX document to Cloudflare Workers AI…');
