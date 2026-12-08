@@ -242,6 +242,7 @@ const ITEM_ALIAS = [
   [/^topic$/, 'Training'],
   [/^duration$/, 'Training'],
   [/^certificate requirement$/, 'Training'],
+  [/^calibration\s*&\s*maintenance/, 'Maintenance & Calibration Support'],
   [/^maintenance & calibration/, 'Maintenance & Calibration Support'],
 ];
 
@@ -655,7 +656,7 @@ function isKnownRequirementHeading(value){
 
 function sectionInfo(sl, req, desc){
   // Section headings can be split between the first two columns by OCR.
-  // Ignore only tiny punctuation/digit artefacts in the description column.
+  // Ignore tiny punctuation/digit artefacts in the description column.
   const description = normWs(desc);
   if (description.length > 2 && !/^[\d\s|.,:;_~\-–—=]+$/.test(description)) return null;
   const text = normWs((sl || '') + ' ' + (req || '')).toLowerCase();
@@ -668,6 +669,17 @@ function sectionInfo(sl, req, desc){
   if (/validation\s+aspects/.test(text))
     return { number: '4', title: 'Validation Aspects / Regulatory Requirements' };
   if (/yearly\s+calibration/.test(text))
+    return { number: '5', title: 'Maintenance / Yearly Calibration' };
+  return null;
+}
+
+function inferredSectionForRequirement(value){
+  const compact = normWs(value).toLowerCase().replace(/[\s/._&-]+/g, '');
+  // These standard URS requirements belong to Validation / Regulatory
+  // Requirements, even when the scanned section-band heading is unreadable.
+  if (/^(?:qualificationdocuments|cleaningrequirements|complies21cfr|documentlanguage)/.test(compact))
+    return { number: '4', title: 'Validation Aspects / Regulatory Requirements' };
+  if (/^(?:calibrationmaintenance|maintenancecalibration|maintenancesupport)/.test(compact))
     return { number: '5', title: 'Maintenance / Yearly Calibration' };
   return null;
 }
@@ -693,7 +705,7 @@ function pageRows(pg, cols, carry){
   // vertical position. The table on these URS templates begins below the
   // equipment / URS metadata block.
   const lines = headerY === null
-    ? allLines.filter(l => l.y <= (pg.height ? pg.height * 0.79 : pg.width * 1.1))
+    ? allLines.filter(l => l.y <= (pg.height ? pg.height * 0.765 : pg.width * 1.08))
     : allLines.filter(l => {
         if (l.y >= headerY - 1) return false;
         const t = l.items.map(i => i.str).join(' ');
@@ -900,6 +912,12 @@ function buildRows(meta, items){
     // Once inside a section, preserve every parsed requirement row. OCR
     // serials are advisory only: a missed/garbled decimal point must not make
     // an otherwise readable row disappear.
+    const inferredSection = inferredSectionForRequirement(it.req);
+    if (inferredSection && (!curSec || !curSec.startsWith(inferredSection.number + '.'))) {
+      flush();
+      curSec = inferredSection.number + '. ' + inferredSection.title;
+      rows.push({ kind: 'section', a: curSec, b: '', c: '' });
+    }
     if ((it.req || '').trim() || (it.desc || '').trim()) curItems.push(it);
   }
   flush();
