@@ -1,1138 +1,1197 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>URS → CS Maker | DocuWorks Studio</title>
-<style>body{padding-top:0!important}.dw-header{width:100%;background:linear-gradient(120deg,#101c32,#1e3e70);color:#fff;padding:20px max(16px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:26px}.dw-brand{font-weight:800;font-size:19px;letter-spacing:-.02em}.dw-home{color:#fff;text-decoration:none;border:1px solid #ffffff55;border-radius:9px;padding:8px 13px;font-weight:650;font-size:14px}.dw-home:hover{background:#ffffff18}
-/* Shared DocuWorks Studio header across all tools */
-.dw-unified-header{min-height:76px;width:100%;padding:12px clamp(16px,calc((100vw - 1080px)/2),40px);display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border-bottom:1px solid #e3e9e6;box-shadow:0 3px 14px #18372b08;position:sticky;top:0;z-index:1000;box-sizing:border-box}
-.dw-unified-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#182622;font:800 19px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:-.5px;white-space:nowrap}
-.dw-unified-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#176b55;color:#fff;font-size:21px}
-.dw-unified-brand em{font-style:normal;color:#176b55}
-.dw-unified-right{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
-.dw-feature-name{font:700 13px/1.2 system-ui,sans-serif;color:#65736c;padding-right:7px}
-.dw-unified-home{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;background:#176b55;color:#fff!important;text-decoration:none;border-radius:10px;padding:10px 15px;font:800 13px/1.2 system-ui,sans-serif;border:1px solid #176b55}
-.dw-unified-home:hover{background:#105541}
-@media(max-width:560px){.dw-unified-header{align-items:flex-start;flex-wrap:wrap;min-height:0;padding:12px 14px}.dw-unified-brand{font-size:17px}.dw-unified-right{width:100%;justify-content:space-between}.dw-feature-name{padding-left:2px}}
- .dw-unified-home{position:fixed!important;top:14px!important;left:14px!important;z-index:2147483647!important}
-/* Home is part of the header layout, never floating over page content */
-.dw-unified-header{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:16px!important;flex-wrap:nowrap!important;min-height:68px!important;height:auto!important;padding:12px clamp(12px,calc((100vw - 1080px)/2),32px)!important}
-.dw-unified-home{position:static!important;inset:auto!important;transform:none!important;flex:0 0 auto!important;z-index:auto!important;margin:0!important;padding:10px 14px!important;border:1px solid #176b55!important;box-shadow:none!important}
-.dw-unified-brand{flex:0 1 auto!important;margin:0!important}
-.dw-unified-right{position:static!important;inset:auto!important;transform:none!important;margin-left:auto!important;flex:0 0 auto!important}
-@media(max-width:560px){.dw-unified-header{gap:9px!important;padding:10px 12px!important;flex-wrap:wrap!important}.dw-unified-home{order:0!important;padding:9px 11px!important}.dw-unified-brand{order:1!important;font-size:16px!important}.dw-unified-right{order:2!important;width:100%!important;margin-left:0!important;justify-content:flex-end!important}}
-</style>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<meta name="description" content="Convert text-based URS PDFs and Word documents into a formatted CS file directly in your browser.">
 <style>
-/* Reference-style shared header: Home button on far left, brand aligned to tool content */
-.dw-unified-header{height:68px;min-height:68px;width:100%;padding:0 max(16px,calc((100vw - 760px)/2));display:flex;align-items:center;justify-content:flex-start;gap:0;background:#fff;border-bottom:1px solid #e4eae6;box-shadow:none;position:sticky;top:0;z-index:1000;box-sizing:border-box}
-.dw-unified-brand{display:flex;align-items:center;gap:9px;margin-left:0;text-decoration:none;color:#182622;font:800 20px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:-.7px;white-space:nowrap}
-.dw-unified-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#176b55;color:#fff;font-size:22px}
-.dw-unified-brand em{font-style:normal;color:#176b55}
-.dw-unified-right{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-.dw-feature-name{display:none}
-.dw-unified-home{position:fixed;left:14px;top:14px;z-index:1100;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;background:#176b55;color:#fff!important;text-decoration:none;border-radius:10px;padding:11px 16px;font:800 14px/1.2 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 3px 12px #0003}
-.dw-unified-home:hover{background:#105541}
-@media(max-width:560px){.dw-unified-header{height:68px;min-height:68px;padding:0 14px 0 118px}.dw-unified-brand{font-size:17px}.dw-unified-mark{width:32px;height:32px}.dw-unified-right{right:8px}.dw-unified-home{left:10px;top:14px;padding:10px 12px}}
-</style><style>
-.dw-progress-fill{position:relative;background:linear-gradient(90deg,#2563eb,#0ea5e9);overflow:hidden}
-.dw-progress-fill::after{content:"";position:absolute;inset:0;width:45%;background:linear-gradient(90deg,transparent,#ffffff75,transparent);animation:dw-progress-shimmer 1.5s ease-in-out infinite}
-@keyframes dw-progress-shimmer{from{transform:translateX(-120%)}to{transform:translateX(260%)}}
-@media(prefers-reduced-motion:reduce){.dw-progress-fill::after{animation:none}}
+  :root{
+    --ink:#0d1b2a; --ink-2:#1b2f45; --muted:#5b6b7c; --line:#e2e8ef;
+    --bg:#f4f6f9; --card:#ffffff;
+    --teal:#0f766e; --teal-soft:#d7efec;
+    --amber:#b45309; --amber-soft:#fdf0dc;
+    --blue:#1d4ed8; --blue-soft:#e0e9fd;
+    --red:#b91c1c; --red-soft:#fbe3e3;
+    --green:#15803d; --green-soft:#dcf3e3;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 22px 80px}
+
+  header{background:var(--ink);color:#fff;padding:48px 0 42px;margin-bottom:32px;border-bottom:4px solid var(--teal)}
+  header .wrap{padding-bottom:0}
+  .eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#7fd1c8;font-weight:700;margin-bottom:14px}
+  h1{font-size:clamp(26px,4vw,40px);line-height:1.12;font-weight:800;letter-spacing:-.02em}
+  h1 span{color:#7fd1c8}
+  .sub{margin-top:14px;color:#b9c6d4;font-size:15.5px;max-width:780px}
+
+  /* ---------- upload ---------- */
+  .drop{
+    background:var(--card);border:2px dashed #c3cfdd;border-radius:14px;
+    padding:44px 28px;text-align:center;transition:.18s;cursor:pointer;
+  }
+  .drop:hover,.drop.over{border-color:var(--teal);background:#fbfefd}
+  .drop .ico{width:52px;height:52px;margin:0 auto 16px;border-radius:12px;background:var(--teal-soft);
+    display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:24px;font-weight:800}
+  .drop h3{font-size:18px;font-weight:800;margin-bottom:6px}
+  .drop p{color:var(--muted);font-size:14px}
+  .drop .hint{margin-top:14px;font-size:12.5px;color:#8a99a8}
+  .drop input{display:none}
+
+  .filecard{
+    display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:16px 18px;margin-top:14px;
+  }
+  .filecard .fi{width:40px;height:40px;border-radius:9px;background:var(--teal-soft);color:var(--teal);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex:0 0 auto}
+  .filecard .fn{font-weight:700;font-size:14.5px;word-break:break-all}
+  .filecard .fm{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .filecard .fx{margin-left:auto;background:none;border:1px solid var(--line);border-radius:7px;
+    padding:6px 12px;font-size:12.5px;color:var(--muted);cursor:pointer;font-weight:600}
+  .filecard .fx:hover{border-color:var(--red);color:var(--red)}
+
+  .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+  .btn{
+    border:none;border-radius:9px;padding:12px 22px;font-size:14.5px;font-weight:700;
+    cursor:pointer;transition:.15s;font-family:inherit;
+  }
+  .btn.primary{background:var(--teal);color:#fff}
+  .btn.primary:hover{background:#0b5f59}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .btn.ghost:hover{border-color:var(--teal);color:var(--teal)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .status{margin-top:18px;font-size:14px;padding:13px 16px;border-radius:9px;display:none}
+  .status.show{display:block}
+  .status.info{background:var(--blue-soft);color:#1e3a8a}
+  .status.ok{background:var(--green-soft);color:#14532d}
+  .status.err{background:var(--red-soft);color:#7f1d1d}
+  .status.warn{background:var(--amber-soft);color:#78350f}
+
+  /* ---------- result ---------- */
+  #result{display:none}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:16px 18px;position:relative;overflow:hidden}
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--teal)}
+  .kpi.b::before{background:var(--blue)}
+  .kpi.a::before{background:var(--amber)}
+  .kpi.g::before{background:var(--green)}
+  .kpi .label{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
+  .kpi .val{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:6px;line-height:1.1}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .panel-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .panel-head h2{font-size:16px;font-weight:800}
+  .panel-head .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    background:var(--teal-soft);color:var(--teal);padding:3px 9px;border-radius:5px}
+
+  .tblwrap{max-height:620px;overflow:auto}
+  table.cs{width:100%;border-collapse:collapse;font-size:13px}
+  table.cs tr.hrow td{
+    background:#1f4e78;color:#fff;font-weight:700;text-align:left;padding:10px 12px;
+    position:sticky;top:0;z-index:2;font-size:12px;letter-spacing:.03em;border-color:#1f4e78;
+  }
+  table.cs td{border:1px solid #dbe3ec;padding:8px 12px;vertical-align:top;line-height:1.45}
+  table.cs td.req{width:30%;font-weight:600;color:var(--ink-2)}
+  table.cs td.spec{width:52%}
+  table.cs td.rem{width:18%;color:#9aa8b6}
+  table.cs tr.sec td{background:#d9e1f2;font-weight:800;color:#1f4e78;font-size:12.5px}
+  table.cs tr.title td{background:#1f4e78;color:#fff;font-weight:800;font-size:14px;text-align:center}
+  table.cs tr:hover:not(.sec):not(.title) td{background:#f8fbfd}
+
+  .foot{margin-top:26px;color:var(--muted);font-size:12.5px;line-height:1.7}
+  .foot b{color:var(--ink-2)}
+
+  /* ---------- print ---------- */
+  @media print{
+    @page{size:A4 landscape;margin:10mm}
+    body{background:#fff}
+    header,.drop,.actions,.status,.filecard,.kpis,.panel-head,.foot,#uploadCard{display:none!important}
+    .wrap{max-width:none;padding:0}
+    #result{display:block!important}
+    .panel{border:none;border-radius:0}
+    .tblwrap{max-height:none;overflow:visible}
+    table.cs{font-size:8.5pt}
+    table.cs tr.hrow td{position:static;background:#1f4e78!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    table.cs tbody{display:table-row-group}
+    table.cs tr.sec td{background:#d9e1f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    table.cs tr.title td{background:#1f4e78!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    table.cs tr{page-break-inside:avoid}
+    table.cs thead{display:table-header-group}
+  }
+  @media(max-width:760px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    table.cs td.req{width:38%}
+    table.cs td.spec{width:44%}
+    table.cs td.rem{width:18%}
+  }
 </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col items-center p-4">
-<header class="dw-unified-header"><a class="dw-unified-home" href="./index.html">← Home</a><a class="dw-unified-brand" href="./index.html"><span class="dw-unified-mark">▤</span><span>DocuWorks <em>Studio</em></span></a><div class="dw-unified-right"></div></header>
-<main class="w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-xl p-6 md:p-8 space-y-6">
-<div class="text-center space-y-2"><div class="inline-flex items-center justify-center w-12 h-12 bg-blue-100 text-blue-600 rounded-xl font-bold text-xl mb-2">▤</div><h1 class="text-2xl font-extrabold text-slate-900">URS to CS Converter</h1><p class="text-sm text-slate-500">Upload a URS PDF or Word document and convert its requirements into your original CS Excel template.</p><p class="text-xs font-semibold text-blue-700">Template-preserving conversion engine</p></div>
-<div id="drop-zone" tabindex="0" role="button" aria-label="Choose or drop a URS file" class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-8 text-center bg-slate-50 hover:bg-blue-50/50 transition-all cursor-pointer group"><input type="file" id="urs-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden"><div class="space-y-3 pointer-events-none"><svg class="mx-auto h-12 w-12 text-slate-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a4 4 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg><p class="text-base font-semibold text-slate-700">Drop your URS PDF or DOCX here</p><p class="text-xs text-slate-400 mt-1">or click to browse</p></div></div>
-<div id="file-info" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-4 items-center justify-between"><div class="min-w-0"><p id="file-name" class="text-sm font-semibold truncate"></p><p id="file-size" class="text-xs text-slate-400"></p></div><button id="remove-file-btn" class="text-xs text-slate-500 hover:text-red-600 p-2">Remove</button></div>
-<section id="batch-panel" class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
- <div class="flex items-center justify-between gap-3 flex-wrap">
-  <div><h2 class="text-sm font-bold text-slate-800">Batch Conversion</h2><p class="text-xs text-slate-500 mt-1">Select multiple URS PDFs or DOCX files. Each document is converted separately.</p></div>
-  <span class="rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700">Sequential processing</span>
- </div>
- <input type="file" id="batch-urs-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple class="hidden">
- <div class="flex flex-wrap gap-2">
-  <button type="button" id="batch-pick-btn" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-700">Choose multiple URS files</button>
-  <button type="button" id="batch-clear-btn" disabled class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-400 disabled:cursor-not-allowed">Clear</button>
- </div>
- <div id="batch-selection" class="hidden rounded-lg border border-slate-200 bg-white p-3 space-y-2">
-  <p id="batch-selection-count" class="text-xs font-semibold text-slate-700"></p>
-  <ul id="batch-selection-list" class="max-h-36 space-y-1 overflow-y-auto text-xs text-slate-500"></ul>
-  <button type="button" id="batch-convert-btn" disabled class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">Convert Selected Files</button>
- </div>
- <div id="batch-progress" class="hidden rounded-lg border border-blue-100 bg-blue-50 p-3">
-  <p id="batch-progress-text" class="text-xs font-semibold text-blue-800" aria-live="polite"></p>
- </div>
- <div id="batch-results" class="hidden space-y-2">
-  <div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-slate-800">Individual Excel Downloads</h3><span id="batch-results-summary" class="text-xs text-slate-500"></span></div>
-  <div id="batch-results-list" class="space-y-2"></div>
-  <p class="text-[11px] text-slate-500">Each successful file has its own Download Excel button. No combined archive is created.</p>
- </div>
-</section>
-<section id="row-review-panel" class="hidden rounded-xl border border-slate-200 bg-white p-4 space-y-3">
- <div><h2 id="row-review-title" class="text-sm font-bold text-slate-800">Detected requirements</h2><p id="row-review-summary" class="text-xs text-slate-600 mt-1"></p></div>
- <div id="row-review-content" class="space-y-3 max-h-[520px] overflow-y-auto"></div>
- <p id="row-review-note" class="text-xs text-slate-500 whitespace-pre-line"></p>
-</section>
-<div id="progress-container" class="hidden rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-3">
- <div class="flex items-center justify-between gap-3"><span class="text-sm font-semibold text-slate-700">Conversion progress</span><strong id="progress-percent" class="text-sm font-bold text-blue-700 tabular-nums">0%</strong></div>
- <div class="w-full bg-blue-100 rounded-full h-3 overflow-hidden"><div id="progress-bar" role="progressbar" aria-label="Estimated conversion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="dw-progress-fill h-3 w-0 rounded-full transition-[width] duration-700 ease-out"></div></div>
- <div class="flex items-center justify-between gap-3"><p id="status-text" class="text-xs text-slate-600" aria-live="polite">Processing…</p><span id="elapsed-text" class="shrink-0 text-xs font-medium text-slate-500 tabular-nums"></span></div>
- <p class="text-[11px] text-slate-400">Progress is an estimate while the AI is analyzing your document.</p>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Document Conversion</div>
+    <h1>URS / PDF <span>→ Excel</span></h1>
+    <p class="sub">Upload a User Requirement Specification (PDF or Word). The page reads the requirement table, rebuilds it in the CS-file layout, and gives you a formatted .xlsx to download.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div id="uploadCard">
+    <div class="drop" id="drop">
+      <div class="ico">↑</div>
+      <h3>Drop your URS document here</h3>
+      <p>or click to choose a file</p>
+      <div class="hint">PDF or .docx &nbsp;·&nbsp; processed entirely in your browser — nothing is uploaded</div>
+      <input type="file" id="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    </div>
+    <div id="fileCard"></div>
+    <div class="actions">
+      <button class="btn primary" id="convert" disabled>Convert to Excel</button>
+      <button class="btn ghost" id="reset" style="display:none">Start over</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div id="result">
+    <div class="kpis">
+      <div class="kpi"><div class="label">Requirements</div><div class="val" id="kReq">—</div></div>
+      <div class="kpi b"><div class="label">Sections</div><div class="val" id="kSec">—</div></div>
+      <div class="kpi a"><div class="label">Source pages</div><div class="val" id="kPage">—</div></div>
+      <div class="kpi g"><div class="label">Rows in sheet</div><div class="val" id="kRow">—</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2 id="sheetTitle">CS File</h2>
+        <span class="tag">Preview</span>
+        <div style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn primary" id="dl">Download .xlsx</button>
+          <button class="btn ghost" id="print">Print / PDF</button>
+        </div>
+      </div>
+      <div class="tblwrap">
+        <table class="cs" id="tbl">
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="foot" id="foot"></div>
+  </div>
+
 </div>
-<p id="error-text" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></p>
-<button id="convert-btn" disabled class="w-full bg-slate-200 text-slate-400 font-bold py-3 px-4 rounded-xl cursor-not-allowed transition-all">Upload a URS file first</button>
-<p class="text-xs text-center text-slate-400">AI-assisted extraction sends your URS to the configured secure AI service. Vendor response fields stay blank; review the generated CS against the source before official use.</p>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-<script src="./file-reader.js?v=resilient-urs-file-read-20261116-v1"></script><script src="./core.js?v=cs-partial-scan-block-columns-20261206-v4"></script><script src="./builder.js?v=cs-urs-hierarchy-cleanup-20261208-v1"></script><script src="./ai-config.js?v=cloudflare-endpoint-20261112"></script>
 <script>
-'use strict';
-pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-// Prefer the real PDF.js Web Worker so parsing and page rendering do not block the UI.
-// Keep a main-thread fallback for browsers/CDN environments where worker loading fails.
-async function openPdfDocument(source){
- const bytes=source instanceof Uint8Array?source:new Uint8Array(source);
- try{return await pdfjsLib.getDocument({data:bytes.slice(),disableWorker:false}).promise;}
- catch(workerError){
-  console.warn('PDF.js worker unavailable; using the compatibility fallback:',workerError);
-  return await pdfjsLib.getDocument({data:bytes.slice(),disableWorker:true}).promise;
- }
-}
-// GitHub Pages can occasionally fail to resolve the external PDF worker. The converter
-// therefore runs PDF.js in the main thread for reliability; this avoids worker-file
-// lookup errors while keeping the document fully local in the browser.
-const $=id=>document.getElementById(id), zone=$('drop-zone'), input=$('urs-input'), info=$('file-info'), btn=$('convert-btn'), err=$('error-text'), prog=$('progress-container'), bar=$('progress-bar'), status=$('status-text'), pct=$('progress-percent'), elapsedLabel=$('elapsed-text'), rowReviewPanel=$('row-review-panel'), rowReviewTitle=$('row-review-title'), rowReviewSummary=$('row-review-summary'), rowReviewContent=$('row-review-content'), rowReviewNote=$('row-review-note');
-let file=null, progressValue=0, conversionStage='Waiting to start';
-let batchFiles=[], batchResults=[], batchObjectUrls=[], batchBusy=false;
-let workflowStep='inspect', sourcePreflight=null, sourceMeta={equipmentName:'',ursNumber:'',referenceDocumentNumber:'',version:'',department:''}, pendingParsed=null;
-function error(m){err.textContent=m;err.classList.remove('hidden')}
-function clearError(){err.textContent='';err.classList.add('hidden')}
-function setStatus(p,m){progressValue=Math.max(progressValue,Math.max(0,Math.min(100,Math.round(p))));prog.classList.remove('hidden');bar.style.width=progressValue+'%';bar.setAttribute('aria-valuenow',String(progressValue));pct.textContent=progressValue+'%';status.textContent=m}
-function setReady(v){btn.disabled=!v;btn.className='w-full font-bold py-3 px-4 rounded-xl transition-all '+(v?'bg-blue-600 hover:bg-blue-700 text-white':'bg-slate-200 text-slate-400 cursor-not-allowed');btn.textContent=v?'Convert & Review Rows':'Upload a URS file first'}
-function formatFileSize(bytes){
- const size=Number(bytes);
- if(!Number.isFinite(size)||size<0)return 'Size unavailable';
- if(size===0)return '0 bytes';
- if(size<1024)return size+' bytes';
- if(size<1024*1024)return (size/1024).toFixed(2)+' KB';
- return (size/(1024*1024)).toFixed(2)+' MB';
-}
-async function choose(selectedFile){
- clearError();
- resetReviewWorkflow();
- if(!selectedFile)return;
- const original=selectedFile;
- const ext=String(original.name||'').toLowerCase().split('.').pop();
- if(!['pdf','docx'].includes(ext)){error('Please choose a PDF or DOCX file.');return}
- if(typeof original.size==='number'&&original.size>50*1024*1024){error('File exceeds 50 MB.');return}
- // Snapshot the bytes immediately while the browser's file handle is still valid.
- // Some drag/drop, cloud-drive and temporary file providers invalidate the original
- // File reference before the user presses Convert, causing a delayed NotFoundError.
- let bytes;
- try{
-  if(typeof CSFileReader!=='undefined'&&typeof CSFileReader.readBytes==='function'){
-   bytes=await CSFileReader.readBytes(original);
-  }else if(typeof original.arrayBuffer==='function'){
-   bytes=await original.arrayBuffer();
-  }else{
-   throw new Error('This browser did not provide a readable file interface.');
+/* ============================================================
+   URS / PDF → Excel
+   Everything runs locally. No network calls, no uploads.
+   ============================================================ */
+
+/* ---------- small helpers ---------- */
+const normWs = s => (s || '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim();
+const tidy = s => normWs(s)
+  .replace(/\s*\/\s*/g, ' / ')
+  .replace(/\s*&\s*/g, ' & ')
+  .replace(/\s+-\s+/g, ' - ')
+  .replace(/\s*×\s*/g, '×');
+
+const SMALL = new Set(['and','or','of','the','to','in','for','with','a','an','per','be','is','by','on','at','as']);
+function titlecase(s){
+  s = tidy(s);
+  const out = [];
+  for (const w of s.split(' ')) {
+    if (!w) continue;
+    if (/^[A-Z0-9&/\-\.\(\)×]+$/.test(w) && w.length > 1) out.push(w);
+    else if (SMALL.has(w.toLowerCase())) out.push(out.length ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1));
+    else out.push(w.charAt(0).toUpperCase() + w.slice(1));
   }
- }catch(readError){
-  console.error('Could not snapshot selected URS file with browser read fallbacks:',readError);
-  // Clear the input so selecting the same file again fires a fresh change event.
-  input.value='';
-  error('The browser could not access this file. Please select it again using Browse or drag it into the upload area. You do not need to move it to another folder. Details: '+(readError.message||readError));
-  return;
- }
- if(!bytes||bytes.byteLength===0){input.value='';error('The selected file appears to be empty. Please select the document again.');return}
- if(bytes.byteLength>50*1024*1024){error('File exceeds 50 MB.');return}
- // Store a new in-memory File, not the original temporary file handle.
- let f;
- try{
-  f=new File([bytes],original.name,{type:original.type||'',lastModified:original.lastModified||Date.now()});
- }catch(snapshotError){
-  console.error('Could not create stable in-memory file:',snapshotError);
-  error('The selected file could not be prepared for conversion. Please try Browse again. Details: '+(snapshotError.message||snapshotError));
-  return;
- }
- file=f;
- $('file-name').textContent=f.name;
- $('file-size').textContent=formatFileSize(bytes.byteLength);
- zone.classList.add('hidden');
- info.classList.remove('hidden');
- info.classList.add('flex');
- prog.classList.add('hidden');
- setReady(true);
+  const r = out.join(' ');
+  return r ? r.charAt(0).toUpperCase() + r.slice(1) : r;
 }
-zone.addEventListener('click',()=>input.click());
-zone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}});
-input.addEventListener('change',()=>choose(input.files&&input.files[0]));
-['dragenter','dragover'].forEach(n=>zone.addEventListener(n,e=>{e.preventDefault();e.stopPropagation();zone.classList.add('border-blue-500','bg-blue-50/50')}));
-['dragleave','drop'].forEach(n=>zone.addEventListener(n,e=>{e.preventDefault();e.stopPropagation();zone.classList.remove('border-blue-500','bg-blue-50/50')}));
-zone.addEventListener('drop',e=>{
- const transfer=e.dataTransfer;
- let droppedFile=transfer&&transfer.files&&transfer.files[0];
- if(!droppedFile&&transfer&&transfer.items){
-  for(const item of transfer.items){
-   if(item.kind==='file'){droppedFile=item.getAsFile();if(droppedFile)break;}
-  }
- }
- if(!droppedFile){error('No file was received. Please drop a PDF or DOCX file directly into the upload area.');return}
- choose(droppedFile);
-});
-$('remove-file-btn').addEventListener('click',()=>{file=null;input.value='';resetReviewWorkflow();info.classList.add('hidden');info.classList.remove('flex');zone.classList.remove('hidden');prog.classList.add('hidden');clearError();setReady(false)});
-function titleFromText(t){
- const meta=CSCore.extractMeta(t);
- const candidate=String(meta.equipment||'').replace(/\s+/g,' ').trim();
- return /^(?:urs|user requirements?|user requirement specification|document|cs)$/i.test(candidate)?'':candidate;
+
+/* ---------- label dictionaries ---------- */
+const ITEM_ALIAS = [
+  [/^design parameters/, 'Design'],
+  [/^reporting requirements/, 'Reporting / Print Out'],
+  [/^complies 21 cfr/, '21 CFR Part 11'],
+  [/^material of construction/, 'Material of Construction'],
+  [/^controlling system/, 'Controlling System'],
+  [/^measuring\s*\/\s*calibration/, 'Measuring / Calibration'],
+  [/^main services/, 'Main Services / Utilities'],
+  [/^qualification documents/, 'Qualification Documents'],
+  [/^electrical requirements/, 'Electrical Requirements'],
+  [/^cleaning requirements/, 'Cleaning Requirements'],
+  [/^document language/, 'Document Language'],
+  [/^power failure/, 'Power Failure & Recovery'],
+  [/^safety & alarms/, 'Safety & Alarms'],
+  [/^utilization/, 'Utilization'],
+  [/^room condition/, 'Room Condition'],
+  [/^capacity\s*\/\s*memory/, 'Capacity / Memory'],
+  [/^description/, 'Description'],
+  [/^documentation$/, 'Documentation'],
+  [/^drawing$/, 'Drawing'],
+  [/^certificates$/, 'Certificates'],
+  [/^topic$/, 'Training'],
+  [/^duration$/, 'Training'],
+  [/^certificate requirement$/, 'Training'],
+  [/^maintenance & calibration/, 'Maintenance & Calibration Support'],
+];
+
+function itemLabel(raw){
+  const s = tidy(normWs((raw || '').replace(/\n/g, ' ')).replace(/\.+$/, ''));
+  const low = s.toLowerCase();
+  for (const [pat, lab] of ITEM_ALIAS) if (pat.test(low)) return lab;
+  return titlecase(s);
 }
-function detectTableColumnRules(canvas) {
- try {
-  const ctx=canvas.getContext('2d',{willReadFrequently:true}),w=canvas.width,h=canvas.height;
-  if(!ctx||w<300||h<300)return null;
-  const data=ctx.getImageData(0,0,w,h).data;
-  const y0=Math.floor(h*0.14),y1=Math.floor(h*0.91),scores=new Uint32Array(w);
-  const minX=Math.floor(w*0.10),maxX=Math.floor(w*0.72);
-  for(let y=y0;y<y1;y++){
-   const row=y*w*4;
-   for(let x=minX;x<maxX;x++){
-    const p=row+x*4;
-    if((data[p]*.299+data[p+1]*.587+data[p+2]*.114)<215)scores[x]++;
-   }
+
+const SUB_RULES = [
+  [/^sampling capacity/, 'Sampling Capacity'],
+  [/^flow rate/, 'Flow Rate'],
+  [/^memory\b/, 'Memory'],
+  [/^\d+\s+hours?\s+per\s+day/, 'Hours per day'],
+  [/^\d+\s+days?\s+per\s+week/, 'Days per week'],
+  [/^room temperature/, 'Room Temperature'],
+  [/^relative humidity/, 'Relative Humidity'],
+  [/^zoning/, 'Zoning'],
+  [/^pressure/, 'Pressure'],
+  [/^design\b/, 'Design'],
+  [/^aspirating head/, 'Aspirating Head'],
+  [/^external surface/, 'External Surface'],
+  [/^exterior surface/, 'Exterior Surface'],
+  [/^battery charger/, 'Battery Charger'],
+  [/^sample volume/, 'Sample Volume'],
+  [/^plate compat/, 'Plate Compatibility'],
+  [/^data management/, 'Data Management'],
+  [/^battery back/, 'Battery Back-Up'],
+  [/^configuration/, 'Configuration'],
+  [/^weight/, 'Weight'],
+  [/^dimensions/, 'Dimensions (L×W×H)'],
+  [/touch screen|push button operated/, 'Operation'],
+  [/on\s*\/\s*off/, 'ON/OFF'],
+  [/^calibration parameter/, 'Calibration Parameter'],
+  [/reminder/, 'Reminder'],
+  [/^volts/, 'Volts'],
+  [/^phase/, 'Phase'],
+  [/^electrical\b/, 'Electrical'],
+  [/coordination to be done/, 'Integration'],
+  [/installation layout/, 'Installation Layout'],
+  [/utility requirement information/, 'Utility Information'],
+  [/backup facility/, 'Backup'],
+  [/equipment commissioning/, 'Commissioning'],
+  [/^iq\s*-?\s*oq/, 'IQ-OQ'],
+  [/computer system validation \(csv\) documents/, 'CSV Documents'],
+  [/list of components/, 'Component List'],
+  [/qualification will be performed/, 'Qualified Personnel'],
+  [/^finishing/, 'Finishing'],
+  [/ss welding/, 'SS Welding'],
+  [/21 cfr part 11-compliant firmware/, 'Firmware and Software'],
+  [/will comply with 21 cfr/, 'Compliance'],
+  [/detailed user requirements specification/, 'Application Software URS'],
+  [/^operation and cleaning procedure/, 'Topic'],
+  [/^troubleshooting/, 'Topic'],
+  [/^as per supplier recommendation/, 'Duration'],
+  [/certified trainer/, 'Certificate Requirement'],
+  [/^documents shall be in english/, 'Document Language'],
+  [/^technical support/, 'Technical Support'],
+  [/calibration facility/, 'Calibration'],
+  [/spare parts/, 'Spare Parts'],
+  [/^iq and oq documents/, 'Documentation'],
+  [/mechanical drawings/, 'Drawing'],
+  [/qualification certificates/, 'Certificates'],
+];
+
+const BARE_ITEMS = new Set(['Room Condition', 'Environment', 'General']);
+
+function subLabel(text){
+  const t = normWs(text).toLowerCase();
+  for (const [pat, lab] of SUB_RULES) if (pat.test(t)) return lab;
+  const m = normWs(text).match(/^([A-Za-z][A-Za-z0-9 /&\-\.\(\)×]{1,45}?):\s/);
+  if (m) return titlecase(m[1]);
+  return null;
+}
+
+/* ---------- sentence splitting ---------- */
+const ABBREV = ['Ref.','No.','Nos.','etc.','e.g.','i.e.','Fig.','Figs.','vs.','approx.',
+  'Co.','Ltd.','Inc.','Sr.','Jr.','Dr.','Mr.','Ms.','Ph.','Art.','Sec.','Para.','Cl.',
+  'Rev.','Ver.','Max.','Min.','Std.'];
+const CONTINUATION = ['the urs is','this urs is','the same ','said ','the above ',
+  'the aforementioned','the attached','the said'];
+
+function splitSentences(text){
+  let t = normWs(text);
+  const guards = [];
+  ABBREV.forEach((a, i) => {
+    const key = '\u0001' + i + '\u0001';
+    guards.push([key, a]);
+    t = t.split(a).join(key);
+  });
+  let parts = t.split(/(?<=[.;])\s+(?=[A-Z0-9])/);
+  for (const [k, a] of guards) parts = parts.map(x => x.split(k).join(a));
+  parts = parts.map(normWs).filter(Boolean);
+  const merged = [];
+  for (const s of parts) {
+    const low = s.toLowerCase();
+    if (merged.length && CONTINUATION.some(c => low.startsWith(c))) merged[merged.length - 1] += ' ' + s;
+    else merged.push(s);
   }
-  const peak=(lo,hi)=>{
-   let bestX=-1,bestScore=0;
-   for(let x=Math.floor(w*lo);x<=Math.floor(w*hi);x++){
-    let score=0;for(let d=-2;d<=2;d++)if(x+d>=0&&x+d<w)score+=scores[x+d];
-    if(score>bestScore){bestScore=score;bestX=x;}
-   }
-   return {x:bestX,score:bestScore};
+  return merged;
+}
+
+/* ---------- split a description into sub-items ---------- */
+function splitSubs(desc){
+  const raw = (desc || '').replace(/\r/g, '');
+  const lines = raw.split('\n').map(normWs).filter(Boolean);
+  if (!lines.length) return [];
+  const groups = [];
+  let cur = null;
+  for (const l of lines) {
+    const isMarker = /^\([a-z0-9]{1,3}\)\s/.test(l);
+    const isLabelled = /^[A-Z][A-Za-z0-9 /&\-\.\(\)×]{1,45}:\s/.test(l);
+    if (isMarker || isLabelled || cur === null) {
+      if (cur !== null) groups.push(cur);
+      cur = [l];
+    } else cur.push(l);
+  }
+  if (cur) groups.push(cur);
+
+  let out = groups.map(g => normWs(g.join(' ').replace(/^\([a-z0-9]{1,3}\)\s*/, ''))).filter(Boolean);
+  if (out.length > 1 && out[0].endsWith(':')) out = out.slice(1);
+  if (out.length === 1) out = splitSentences(out[0]);
+  return out;
+}
+
+function dedupe(subs){
+  const out = [];
+  for (const s of subs) {
+    let dup = false;
+    for (const o of out) if (similarity(s.toLowerCase(), o.toLowerCase()) > 0.90) { dup = true; break; }
+    if (!dup) out.push(s);
+  }
+  return out;
+}
+function similarity(a, b){
+  if (a === b) return 1;
+  const la = a.length, lb = b.length;
+  if (!la || !lb) return 0;
+  const prev = new Array(lb + 1);
+  for (let j = 0; j <= lb; j++) prev[j] = j;
+  for (let i = 1; i <= la; i++) {
+    let diag = prev[0]; prev[0] = i;
+    for (let j = 1; j <= lb; j++) {
+      const tmp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp;
+    }
+  }
+  return 1 - prev[lb] / Math.max(la, lb);
+}
+
+/* ---------- strip duplicated prefixes ---------- */
+function stripLabelPrefix(text, label){
+  if (!label) return text;
+  const t = normWs(text);
+  const m = t.match(/^([^:]{1,60}):\s+([\s\S]*)$/);
+  if (!m) return text;
+  if (tidy(m[1]).toLowerCase() === tidy(label).toLowerCase()) {
+    let rest = normWs(m[2]);
+    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : rest;
+  }
+  return text;
+}
+// Only these sub-labels read as a bare attribute, where the source sentence
+// repeats the subject ("Exterior surface shall be X" -> "X"). For a
+// requirement-style label the subject is part of the requirement and is kept.
+const ATTRIBUTE_LABELS = new Set(['Exterior Surface', 'Finishing', 'SS Welding']);
+
+function stripSubjectPrefix(text, label){
+  if (!label) return text;
+  const t = normWs(text);
+  const subject = label.split('\u2013').pop().trim();
+  if (!subject || !ATTRIBUTE_LABELS.has(subject)) return text;
+  const words = subject.split(' ');
+  for (let n = words.length; n >= 1; n--) {
+    const cand = words.slice(-n).join(' ');
+    // Only strip when the subject is the whole opening phrase, so
+    // "Aspirating head shall be X" keeps its subject when the label is
+    // "Aspirating Head" but the sentence is the requirement itself.
+    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+shall\\s+(?:be|have|not)\\s+([\\s\\S]*)$', 'i');
+    const m = t.match(re);
+    if (m) {
+      const rest = normWs(m[1]);
+      return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : rest;
+    }
+  }
+  return text;
+}
+
+/* ============================================================
+   PDF reading — rebuild the requirement table from text positions
+   ============================================================ */
+async function readPdf(file){
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const pages = [];
+
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const tc = await page.getTextContent();
+    const items = tc.items
+      .filter(it => it.str && it.str.trim())
+      .map(it => ({
+        str: it.str,
+        x: it.transform[4],
+        y: it.transform[5],
+        w: it.width || 0,
+        h: it.height || Math.abs(it.transform[3]) || 10,
+      }));
+    pages.push({ num: p, items, width: page.view[2] - page.view[0] });
+  }
+  return pages;
+}
+
+/* group text items into visual lines */
+function toLines(items, tol = 3.2){
+  const sorted = items.slice().sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  const lines = [];
+  for (const it of sorted) {
+    let line = lines.find(l => Math.abs(l.y - it.y) <= tol);
+    if (!line) { line = { y: it.y, items: [] }; lines.push(line); }
+    line.items.push(it);
+  }
+  lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
+  lines.sort((a, b) => b.y - a.y);
+  return lines;
+}
+
+/* find the three column left-edges from the header row.
+   The header is often split over two lines ("Sl. No. | Requirements" then
+   "Descriptions (..."), so scan a window of lines and take the x of each label. */
+function findColumns(pages){
+  for (const pg of pages) {
+    const lines = toLines(pg.items);
+    for (let i = 0; i < lines.length; i++) {
+      const win = lines.slice(i, i + 4);
+      const flat = win.flatMap(l => l.items);
+      const sl = flat.find(it => /^Sl\.?$/i.test(it.str) || /^Sl\.?\s*No\.?$/i.test(it.str));
+      const rq = flat.find(it => /^Requirements?$/i.test(it.str));
+      const ds = flat.find(it => /^Descriptions?/i.test(it.str));
+      if (sl && rq && ds) {
+        // The header label "Descriptions" is indented further right than the
+        // body text below it, so take the most common left edge of the body.
+        const hist = {};
+        for (const page of pages) {
+          for (const it of page.items) {
+            if (it.x > rq.x + 40) {
+              const k = Math.round(it.x);
+              hist[k] = (hist[k] || 0) + 1;
+            }
+          }
+        }
+        // Take the LEFTMOST x that is a strong peak: that is the true body
+        // margin. A taller peak further right is usually a wrapped indent.
+        const keys = Object.keys(hist).map(Number).sort((a, b) => a - b);
+        const maxCount = Math.max(...keys.map(k => hist[k]));
+        let c2 = ds.x;
+        for (const k of keys) {
+          if (hist[k] >= maxCount * 0.35) { c2 = k; break; }
+        }
+        return { c1: rq.x, c2, width: pg.width };
+      }
+    }
+  }
+  return null;
+}
+
+/* Turn one page's lines into table rows [sl, req, desc].
+   A new row starts when the Sl.No. column has content; every other line is a
+   continuation of the row above it, appended to whichever column it sits in. */
+function pageRows(pg, cols, carry){
+  const allLines = toLines(pg.items);
+  const c1 = cols ? cols.c1 : pg.width * 0.211;
+  const c2 = cols ? cols.c2 : pg.width * 0.391;
+  const rows = [];
+  if (carry) rows.push(carry);
+
+  // Everything above the "Sl. No. | Requirements" header is the page banner
+  // (document title, equipment name, URS no., page x of y) — not table data.
+  let headerY = null;
+  for (const l of allLines) {
+    const t = l.items.map(i => i.str).join(' ');
+    if (/Sl\.?\s*No\.?/i.test(t) && /Requirements?/i.test(t)) { headerY = l.y; break; }
+  }
+  // The header itself can wrap onto a second line ("mitigation plan)"), so
+  // also drop any line that is part of the header block.
+  const lines = headerY === null ? allLines : allLines.filter(l => {
+    if (l.y >= headerY - 1) return false;
+    const t = l.items.map(i => i.str).join(' ');
+    if (/^mitigation plan\)?$/i.test(t)) return false;
+    if (/^Descriptions?\b/i.test(t)) return false;
+    return true;
+  });
+
+  for (const l of lines) {
+    const cells = ['', '', ''];
+    for (const it of l.items) {
+      let ci;
+      if (it.x < c1 - 8) ci = 0;
+      else if (it.x < c2 - 8) ci = 1;
+      else ci = 2;
+      cells[ci] = cells[ci] ? cells[ci] + ' ' + it.str : it.str;
+    }
+    const [sl, req, desc] = cells.map(normWs);
+
+    const startsRow = sl !== '';
+    if (startsRow || !rows.length) {
+      rows.push([sl, req, desc]);
+    } else {
+      const last = rows[rows.length - 1];
+      if (req) last[1] = last[1] ? last[1] + ' ' + req : req;
+      if (desc) last[2] = last[2] ? last[2] + '\n' + desc : desc;
+    }
+  }
+  return rows;
+}
+
+/* page-1 metadata */
+function readMeta(pg){
+  const meta = {};
+  const lines = toLines(pg.items);
+  for (let i = 0; i < lines.length; i++) {
+    const txt = lines[i].items.map(x => x.str).join(' ');
+    if (/Facility\/Utility\/Equipment\s*Name/i.test(txt)) {
+      const next = lines[i + 1];
+      if (next) {
+        const left = next.items.filter(x => x.x < pg.width * 0.55).map(x => x.str).join(' ');
+        const right = next.items.filter(x => x.x >= pg.width * 0.55).map(x => x.str).join(' ');
+        if (left) meta.equipment = normWs(left);
+        if (right) meta.dept = normWs(right);
+      }
+    }
+    let m = txt.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
+    if (m && !meta.ursno) meta.ursno = m[1];
+    m = txt.match(/Version\s*No\.?\s*:?\s*([A-Za-z0-9\.]+)/i);
+    if (m && !meta.version) meta.version = m[1];
+  }
+  return meta;
+}
+
+/* collect requirement items from all pages */
+function collectItems(pages, cols){
+  const items = [];
+  let carry = null;   // a row still open at the end of the previous page
+
+  for (const pg of pages) {
+    if (pg.num === 1) continue;
+    const rows = pageRows(pg, cols, carry);
+    carry = null;
+
+    for (let ri = 0; ri < rows.length; ri++) {
+      const cells = rows[ri];
+      const isLast = ri === rows.length - 1;
+      const [sl, req, desc] = cells;
+      if (!sl && !req && !desc) continue;
+      if (/USER REQUIREMENT/i.test(sl)) continue;
+      if (/^URS\s*No/i.test(sl)) continue;
+      if (/Facility\/Utility/i.test(sl)) continue;
+      if (/^Sl\.?\s*No\.?$/i.test(sl) || /^Requirements?$/i.test(req)) continue;
+      if (/^Revision history$/i.test(sl) || /^Version No:?$/i.test(sl)) continue;
+      if (/^(Revision history|Reason for revision|Revision date)$/i.test(req)) continue;
+      if (/^Revision history$/i.test(desc)) continue;
+      if (/^\d{2}$/.test(sl) && /initial creation/i.test(desc)) continue;
+      if (/^initial creation/i.test(desc)) continue;
+      if (/^Format No/i.test(sl)) continue;
+      if (/^\d{2}$/.test(sl) && /Initial creation/i.test(req)) continue;
+      if (/^Page \d+ of \d+$/i.test(sl)) continue;
+
+      if (!sl && items.length && desc) {
+        items[items.length - 1].desc += '\n' + desc;
+        continue;
+      }
+      const item = { page: pg.num, sl, req, desc };
+      items.push(item);
+      // The last row of a page may continue on the next one (a numbered item's
+      // sub-list can run over a page break), so always carry it forward.
+      if (isLast) carry = item;
+    }
+  }
+  return items;
+}
+
+/* ============================================================
+   Build the CS-file rows
+   ============================================================ */
+function buildRows(meta, items){
+  const rows = [];
+  const title = 'CS File of ' + (meta.equipment || '') + ' \u2013 ' + (meta.dept || '') +
+                '  |  ' + (meta.ursno || '');
+  rows.push({ kind: 'title', a: title, b: '', c: '' });
+  rows.push({ kind: 'head', a: 'Requirement', b: 'Incepta Specification / Description', c: 'Vendor Remarks' });
+  rows.push({ kind: 'section', a: 'Vendor / Product Information', b: '', c: '' });
+  for (const k of ['Manufacturer', 'Local Agent', 'Origin', 'Model'])
+    rows.push({ kind: 'row', a: k, b: 'NA', c: '' });
+
+  let curSec = null;
+  let curItems = [];
+
+  const flush = () => {
+    if (curSec === null) { curItems = []; return; }
+    for (const it of curItems) {
+      if (!it.desc || !it.desc.trim()) continue;
+      const ilab = itemLabel(it.req);
+      const subs = dedupe(splitSubs(it.desc));
+      if (!subs.length) continue;
+
+      if (subs.length === 1) {
+        const sl1 = subLabel(subs[0]);
+        const lab = (sl1 && ilab === 'Training') ? ilab + ' \u2013 ' + sl1 : ilab;
+        let body = (ilab === 'Training') ? stripLabelPrefix(subs[0], sl1) : stripLabelPrefix(subs[0], ilab);
+        body = stripSubjectPrefix(body, ilab);
+        rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
+      } else {
+        for (const s of subs) {
+          const sl = subLabel(s);
+          let lab;
+          if (BARE_ITEMS.has(ilab) && sl) lab = sl;
+          else if (sl) lab = ilab + ' \u2013 ' + sl;
+          else lab = ilab;
+          let body = stripLabelPrefix(s, sl || ilab);
+          body = stripSubjectPrefix(body, sl ? ilab + ' \u2013 ' + sl : ilab);
+          rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
+        }
+      }
+    }
+    curItems = [];
   };
-  // Keep the serial-number divider separate from the requirement/description divider.
-  const number=peak(.13,.30),requirement=peak(.30,.62),span=y1-y0;
-  if(number.x<0||requirement.x<0||number.score<span*.24||requirement.score<span*.24||
-     requirement.x-number.x<w*.075)return null;
-  return {numberEnd:number.x/w,requirementEnd:requirement.x/w};
- } catch(e) { console.warn('Table-rule detection skipped:',e); return null; }
-}
-function estimateSkewDegrees(canvas){
- try{
-  const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d',{willReadFrequently:true});
-  if(!ctx||w<200||h<200)return 0;
-  const pixels=ctx.getImageData(0,0,w,h).data,points=[];
-  const step=Math.max(2,Math.floor(Math.max(w,h)/900));
-  for(let y=Math.floor(h*.08);y<h*.92;y+=step){
-   for(let x=Math.floor(w*.06);x<w*.94;x+=step){
-    const p=(y*w+x)*4,gray=pixels[p]*.299+pixels[p+1]*.587+pixels[p+2]*.114;
-    if(gray<145)points.push([x,y]);
-   }
-  }
-  if(points.length<250)return 0;
-  const angleStep=.25,maxAngle=7.5,binSize=Math.max(2,Math.round(step*1.2));
-  let bestAngle=0,bestScore=0;
-  for(let angle=-maxAngle;angle<=maxAngle+1e-6;angle+=angleStep){
-   const slope=Math.tan(angle*Math.PI/180),bins=new Map();
-   for(const [x,y] of points){
-    const key=Math.round((y-slope*x)/binSize);
-    bins.set(key,(bins.get(key)||0)+1);
-   }
-   let score=0;
-   for(const count of bins.values())if(count>score)score=count;
-   if(score>bestScore){bestScore=score;bestAngle=angle;}
-  }
-  // Avoid rotating a level page because of a logo, border, or isolated line.
-  return Math.abs(bestAngle)<.25?0:bestAngle;
- }catch(e){console.warn('Deskew angle detection skipped:',e);return 0;}
-}
-function deskewCanvas(sourceCanvas){
- const angle=estimateSkewDegrees(sourceCanvas);
- if(!angle)return {canvas:sourceCanvas,angle:0};
- const canvas=document.createElement('canvas');
- canvas.width=sourceCanvas.width;canvas.height=sourceCanvas.height;
- const ctx=canvas.getContext('2d',{alpha:false});
- ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
- ctx.translate(canvas.width/2,canvas.height/2);
- ctx.rotate(-angle*Math.PI/180);
- ctx.drawImage(sourceCanvas,-sourceCanvas.width/2,-sourceCanvas.height/2);
- return {canvas,angle};
-}
-async function parsePdf(f,silentProgress){
- const data=await f.arrayBuffer(), pdf=await openPdfDocument(data), pages=[], textChunks=[];
- let textWords=0, ocrPages=[];
- const qualityScore=words=>{
-  if(!words||!words.length)return 0;
-  const t=words.map(w=>w.t||'').join(' '),chars=t.replace(/\s/g,'');
-  const alnum=(t.match(/[A-Za-z0-9]/g)||[]).length;
-  const bad=(t.match(/[\uFFFD\uE000-\uF8FF\u0000-\u0008]/g)||[]).length;
-  const valid=words.filter(w=>/[A-Za-z0-9]/.test(w.t||'')).length;
-  return .55*alnum/Math.max(1,chars.length)+.45*valid/words.length-2*bad/Math.max(1,chars.length);
- };
- const wordText=words=>words.map(w=>w.t).join(' ');
- for(let n=1;n<=pdf.numPages;n++){
-  if(!silentProgress)setStatus(5+Math.round(30*n/pdf.numPages),'Reading PDF page '+n+' of '+pdf.numPages+'…');
-  const pg=await pdf.getPage(n),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent(),words=[];
-  for(const it of tc.items){
-   if(!it.str||!it.str.trim())continue;
-   const tx=pdfjsLib.Util.transform(vp.transform,it.transform),x=tx[4],y=tx[5],h=Math.max(4,Math.hypot(tx[2],tx[3])||it.height||10),str=it.str.trim();
-   const parts=str.split(/\s+/),width=Math.max(1,it.width||str.length*h*.45),unit=width/Math.max(1,str.length);
-   let searchFrom=0;
-   for(const part of parts){
-    const idx=str.indexOf(part,searchFrom);if(idx<0)continue;searchFrom=idx+part.length;
-    words.push({t:part,x0:x+idx*unit,x1:x+(idx+part.length)*unit,y0:y-h,y1:y,conf:null});
-   }
-   textChunks.push(it.str);
-  }
-  textWords+=words.length;
-  pages.push({w:vp.width,h:vp.height,words});
-  const pgText=wordText(words);
-  if(/requirements?/i.test(pgText)&&/descriptions?/i.test(pgText)){
-   const ruleScale=1.5,ruleVp=pg.getViewport({scale:ruleScale}),ruleCanvas=document.createElement('canvas');
-   ruleCanvas.width=Math.ceil(ruleVp.width);ruleCanvas.height=Math.ceil(ruleVp.height);
-   const ruleCtx=ruleCanvas.getContext('2d');ruleCtx.fillStyle='#fff';ruleCtx.fillRect(0,0,ruleCanvas.width,ruleCanvas.height);
-   await pg.render({canvasContext:ruleCtx,viewport:ruleVp,background:'rgb(255,255,255)'}).promise;
-   pages[pages.length-1].columns=detectTableColumnRules(ruleCanvas);
-   ruleCanvas.width=ruleCanvas.height=1;
-  }
-  const rowSignal=words.some(w=>/^\d{1,2}\.\d{1,2}\.?$/.test(w.t)||/^\d{1,2}\.$/.test(w.t));
-  const corruptChars=(pgText.match(/[\uFFFD\uE000-\uF8FF\u0000-\u0008]/g)||[]).length;
-  const compact=pgText.replace(/\s/g,'');
-  const alphaRatio=(pgText.match(/[A-Za-z0-9]/g)||[]).length/Math.max(1,compact.length);
-  if(words.length<35||corruptChars>0||(words.length>50&&alphaRatio<0.42))ocrPages.push(n-1);
- }
- const allText=pages.map(p=>wordText(p.words)).join(' ');
- const hasGlobalHeader=/requirements?/i.test(allText)&&/descriptions?/i.test(allText);
- if(!hasGlobalHeader){
-  // Partial/scanned URSs often start at an internal page number and have no Sl. No.
-  // Header. OCR each page for comparison; retain the embedded text when it is clearer.
-  pages.forEach((p,i)=>{if(!ocrPages.includes(i))ocrPages.push(i)});
- }
- if(ocrPages.length){
-  if(!silentProgress)setStatus(38,'Checking '+ocrPages.length+' page(s) with OCR…');
-  let worker;
-  try{
-   worker=await Tesseract.createWorker('eng',1,{logger:m=>{
-    if(!silentProgress&&m.status==='recognizing text')setStatus(38+Math.round((m.progress||0)*45),'OCR recognition '+Math.round((m.progress||0)*100)+'%');
-   }});
-   try{await worker.setParameters({tessedit_pageseg_mode:'6'})}catch(_){}
-   for(let k=0;k<ocrPages.length;k++){
-    const i=ocrPages[k],pg=await pdf.getPage(i+1),vp=pg.getViewport({scale:1}),ocrScale=2.5,ovp=pg.getViewport({scale:ocrScale}),canvas=document.createElement('canvas');
-    canvas.width=Math.ceil(ovp.width);canvas.height=Math.ceil(ovp.height);
-    await pg.render({canvasContext:canvas.getContext('2d'),viewport:ovp,background:'rgb(255,255,255)'}).promise;
-    const corrected=deskewCanvas(canvas);
-    const deskewedCanvas=corrected.canvas;
-    const ocrColumns=detectTableColumnRules(deskewedCanvas);
-    const res=await worker.recognize(deskewedCanvas);
-    const ws=(res.data.words||[]).filter(w=>w.text&&w.text.trim()).map(w=>({
-     t:w.text.trim(),x0:w.bbox.x0/ocrScale,x1:w.bbox.x1/ocrScale,
-     y0:w.bbox.y0/ocrScale,y1:w.bbox.y1/ocrScale,conf:w.confidence
-    }));
-    const oldScore=qualityScore(pages[i].words),newScore=qualityScore(ws);
-    const forceReplace=pages[i].words.length<35||/[\uFFFD\uE000-\uF8FF\u0000-\u0008]/.test(wordText(pages[i].words));
-    if(ws.length&&(forceReplace||newScore>oldScore+0.04))pages[i]={w:vp.width,h:vp.height,words:ws,columns:pages[i].columns||ocrColumns||null,deskewAngle:corrected.angle};else if(!pages[i].columns&&ocrColumns)pages[i].columns=ocrColumns;
-    if(!silentProgress)setStatus(38+Math.round(45*(k+1)/ocrPages.length),'OCR complete: '+(k+1)+' of '+ocrPages.length+' pages');
-   }
-  }catch(e){
-   console.error('OCR failed:',e);
-   throw new Error('OCR could not finish on one or more pages. Check your internet connection and retry. Details: '+(e.message||e));
-  }finally{if(worker)await worker.terminate()}
- }
- const parsed=CSCore.parsePages(pages);
- return {_pdfDocument:pdf,sheets:[{layout:'equipment',rows:parsed.rows}],text:parsed.text||textChunks.join('\n'),
-  ocr:ocrPages.length>0,ocrPages:ocrPages.length,pageCount:parsed.pageCount,
-  pagesWithContent:parsed.pagesWithContent,processedPages:parsed.processedPages,textWords};
-}
-async function parseDocx(f){
- const ab=await f.arrayBuffer(),res=await mammoth.convertToHtml({arrayBuffer:ab}),doc=new DOMParser().parseFromString(res.value,'text/html');
- const bodyText=doc.body.innerText||doc.body.textContent||'';
- if(!String(res.value||'').trim()&&!String(bodyText||'').trim())throw new Error('No readable content was found in this DOCX.');
- const sheets=CSCore.parseDocxDocument(doc);
- // A partial DOCX may start on an inner URS page and contain no repeated table
- // header. Keep its HTML and text for AI vision instead of aborting the workflow.
- return {sheets:sheets.length?sheets:[{layout:'equipment',rows:[]}],text:bodyText};
-}
-function getAIEndpoint(){
- const configured=String(window.DOCUWORKS_AI_ENDPOINT||'').trim();
- if(configured)return configured;
- const host=location.hostname.toLowerCase();
- if(host.endsWith('.pages.dev')||host.endsWith('.workers.dev')||host==='localhost'||host==='127.0.0.1')return new URL('./api/convert',location.href).href;
- return '';
-}
-async function renderPdfPagesForAI(sourceFile,existingPdf){
- conversionStage='Opening the PDF and preparing pages';
- if(!window.pdfjsLib)throw new Error('The PDF reader did not load. Refresh the page and retry.');
- conversionStage='Reading the selected PDF file';
- const bytes=await sourceFile.arrayBuffer();
- if(!bytes||bytes.byteLength<100)throw new Error('The selected PDF could not be read or is empty. Re-select the file from a local folder and retry.');
- conversionStage='Opening the PDF with the PDF reader';
- const pdf=existingPdf||await openPdfDocument(new Uint8Array(bytes));
- if(pdf.numPages>30)throw new Error('The free AI converter currently supports up to 30 PDF pages per file. Split this document into smaller parts and retry.');
- const pages=[];
- for(let n=1;n<=pdf.numPages;n++){
-  setStatus(8+Math.round((n/pdf.numPages)*12),'Preparing PDF page '+n+' of '+pdf.numPages+' for AI vision…');
-  conversionStage='Rendering PDF page '+n+' of '+pdf.numPages;
-  const page=await pdf.getPage(n);
-  // Keep the PDF's embedded text layer as a second, searchable source of truth.
-  // Coordinates help the model associate text with the correct table columns.
-  const textContent=await page.getTextContent();
-  const positioned=(textContent.items||[]).filter(item=>item.str&&item.str.trim()).map(item=>{
-   const tx=pdfjsLib.Util.transform(page.getViewport({scale:1}).transform,item.transform);
-   return {text:item.str.trim(),x:Math.round(tx[4]),y:Math.round(tx[5])};
-  }).sort((a,b)=>Math.abs(b.y-a.y)>3?b.y-a.y:a.x-b.x);
-  const textLines=[];
-  for(const item of positioned){
-   let line=textLines.find(row=>Math.abs(row.y-item.y)<=3);
-   if(!line){line={y:item.y,items:[]};textLines.push(line);}
-   line.items.push(item);
-  }
-  const pageText=textLines.sort((a,b)=>b.y-a.y).map(line=>
-   line.items.sort((a,b)=>a.x-b.x).map(item=>'['+item.x+'] '+item.text).join(' | ')
-  ).join('\n').slice(0,18000);
-  // Render at higher resolution and JPEG quality so small table text, units,
-  // decimal points and tolerance symbols remain legible to the vision model.
-  const viewport=page.getViewport({scale:1.5});
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});
-  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-  await page.render({canvasContext:ctx,viewport,background:'rgb(255,255,255)'}).promise;
-  const corrected=deskewCanvas(canvas);
-  const image=corrected.canvas.toDataURL('image/jpeg',0.82);
-  pages.push({page:n,image,text:pageText,deskewDegrees:corrected.angle});
-  canvas.width=1;canvas.height=1;
-  if(corrected.canvas!==canvas){corrected.canvas.width=1;corrected.canvas.height=1;}
-  page.cleanup();
- }
- return pages;
-}
-async function extractLocallyWhenQuotaIsExhausted(sourceFile){
- const ext=sourceFile.name.toLowerCase().split('.').pop();
- setStatus(32,'Cloudflare AI daily limit reached. Switching to local document extraction…');
- let parsed;
- if(ext==='pdf') parsed=await parsePdf(sourceFile);
- else if(ext==='docx') parsed=await parseDocx(sourceFile);
- else throw new Error('Local fallback supports PDF and DOCX files only.');
- const sheets=(parsed.sheets||[]).filter(sh=>Array.isArray(sh.rows)&&sh.rows.length);
- const rows=sheets.flatMap(sh=>sh.rows);
- const count=rows.filter(row=>row&&row.type==='row').length;
- if(!count) throw new Error('Cloudflare AI daily limit is exhausted, and local extraction could not identify any requirement rows in this document. Try a text-based PDF or a DOCX with a clear Requirement/Description table. No workbook was generated.');
- for(const row of rows){
-  if(row&&row.type==='row'){
-   row.review=true;
-   row.reviewReason='Extracted locally because the Cloudflare AI free daily allowance is exhausted. Verify this row against the original URS before approval.';
-   row.minConf=Number.isFinite(Number(row.minConf))?Math.min(Number(row.minConf),60):null;
-  }
- }
- const extractedText=String(parsed.text||'');
- return {
-  sheets,text:extractedText,
-  equipmentName:titleFromText(extractedText,sourceFile.name),
-  warnings:['Cloudflare AI daily allowance was exhausted. This workbook was created using local text/table extraction, not AI interpretation. Review every requirement and specification against the source before use.'],
-  rowCount:count,ai:false,model:'Local extraction fallback',
-  diagnostics:{fallback:'local-parser',cloudflareQuotaExhausted:true}
- };
-}
-async function extractWithAI(sourceFile,preflight,metadataOverrides){
- conversionStage='Connecting to the document extraction service';
- const endpoint=getAIEndpoint();
- if(!endpoint)throw new Error('AI document understanding is not connected to the Cloudflare Worker. See AI_BACKEND_SETUP.md.');
- conversionStage='Preparing the source document';
- setStatus(5,'Preparing the source document…');
- const preparationStarted=performance.now();
- const diagnostics={};
- const ext=sourceFile.name.toLowerCase().split('.').pop(),form=new FormData();
- let pdfPages=null,referenceRows=[];
- form.append('fileName',sourceFile.name);
- form.append('equipmentNameOverride',String(metadataOverrides?.equipmentName||''));
- form.append('ursNumberOverride',String(metadataOverrides?.ursNumber||''));
- if(ext==='pdf'){
-  conversionStage='Preparing PDF pages for analysis';
-  const pages=await renderPdfPagesForAI(sourceFile,preflight?._pdfDocument);
-  pdfPages=pages;
-  // Supply row/column-aware local extraction as a second reference. The AI must
-  // verify these candidates against the page images rather than copying them blindly.
-  try{
-   conversionStage='Checking PDF table structure and OCR';
-   setStatus(20,'Checking table rows and text alignment…');
-   const localReference=preflight||await parsePdf(sourceFile,true);
-   referenceRows=(localReference.sheets||[]).flatMap(sh=>(sh.rows||[]).map(row=>({
-    type:row.type, title:row.title, req:row.req, desc:row.desc, raw:row.raw, parent:row.parent,
-    group:row.group, label:row.label, loc:row.loc, conf:row.conf, minConf:row.minConf
-   }))).slice(0,350);
-   const referenceStructure={
-    rows:referenceRows,
-    ocrUsed:Boolean(localReference.ocr),
-    ocrPages:Number(localReference.ocrPages||0),
-    pageCount:Number(localReference.pageCount||pages.length)
-   };
-   setStatus(21,'PDF table structure prepared. Starting AI review…');
-   diagnostics.localOcrPages=referenceStructure.ocrPages;
-   diagnostics.localCandidateRows=referenceRows.filter(row=>row.type==='row').length;
-  }catch(referenceError){
-   console.warn('Supplemental PDF OCR/table extraction was unavailable; continuing with page images and embedded text.',referenceError);
-   diagnostics.localReferenceUnavailable=true;
-  }
- }else if(ext==='docx'){
-  if(!window.mammoth)throw new Error('The DOCX reader did not load. Refresh and retry.');
-  const res=await mammoth.convertToHtml({arrayBuffer:await sourceFile.arrayBuffer()});
-  if(!res.value||!res.value.trim())throw new Error('No readable content was found in the DOCX.');
-  form.append('documentHtml',res.value);
- }else throw new Error('Please upload a PDF or DOCX file.');
- diagnostics.documentPreparationMs=Math.round(performance.now()-preparationStarted);
 
- // Verify the endpoint from this page's actual origin before uploading a document.
- // Opening the Worker URL directly in a new tab does not test cross-origin CORS.
- conversionStage='Checking the Cloudflare AI connection';
- setStatus(22,'Checking the Cloudflare AI connection…');
- let healthResponse,healthData;
- try{
-  healthResponse=await fetch(endpoint,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store'});
-  healthData=await healthResponse.json();
- }catch(healthError){
-  throw new Error('The CS Converter cannot reach the Cloudflare Worker from this page. '+(healthError?.name||'NetworkError')+': '+(healthError?.message||healthError)+' Endpoint: '+endpoint);
- }
- if(!healthResponse.ok||!healthData?.configured){
-  throw new Error('The Cloudflare Worker responded, but its AI binding is not ready. HTTP '+healthResponse.status+'. '+String(healthData?.error||'AI binding status is false or missing.'));
- }
- const expectedWorkerBuild='cs-zero-row-text-recovery-20261208-v8';
- const liveWorkerBuild=String(healthData?.diagnostic?.build||'');
- if(liveWorkerBuild!==expectedWorkerBuild){
-  throw new Error('The AI service has not received the latest CS extraction update. Live Worker build: '+(liveWorkerBuild||'unknown')+'. Required build: '+expectedWorkerBuild+'. No workbook was generated. The Cloudflare Worker must be deployed from the latest GitHub main branch before conversion can continue.');
- }
- conversionStage='Sending the prepared document to Cloudflare AI';
- setStatus(25,'Uploading source pages to Cloudflare Workers AI…');
- let response;
- const requestRoundTripStarted=performance.now();
- const requestTimeoutMs=180000;
- const postOnce=async(body,label)=>{
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),requestTimeoutMs);
-  const started=performance.now();
-  try{
-   let result;
-   try{
-    result=await fetch(endpoint,{method:'POST',body,signal:controller.signal,cache:'no-store'});
-   }catch(firstFetchError){
-    if(firstFetchError&&firstFetchError.name==='NotFoundError'){
-     const retryUrl=new URL(endpoint);
-     retryUrl.searchParams.set('_dw_retry',String(Date.now()));
-     result=await fetch(retryUrl.href,{method:'POST',body,signal:controller.signal,cache:'no-store'});
-    }else throw firstFetchError;
-   }
-   diagnostics.requestRoundTripMs=(diagnostics.requestRoundTripMs||0)+Math.round(performance.now()-started);
-   return result;
-  }catch(e){
-   if(e&&e.name==='AbortError')throw new Error(label+' did not finish within 3 minutes. The converter stopped this batch safely; no partial Excel workbook was generated.');
-   throw e;
-  }finally{clearTimeout(timeout);}
- };
- try{
-  if(ext==='pdf'){
-   // One source page per AI request prevents dense/scanned four-page batches from
-   // exceeding the Worker inference window. Results are still merged in source order.
-   const batchSize=1;
-   const totalBatches=Math.ceil(pdfPages.length/batchSize);
-   const combined={sections:[],warnings:[],pageDiagnostics:[],layout:'equipment'};
-   let continuationContext='';
-   for(let batchIndex=0;batchIndex<totalBatches;batchIndex++){
-    const batchPages=pdfPages.slice(batchIndex*batchSize,(batchIndex+1)*batchSize);
-    const batchForm=new FormData();
-    batchForm.append('fileName',sourceFile.name);
-    batchForm.append('equipmentNameOverride',String(metadataOverrides?.equipmentName||''));
-    batchForm.append('ursNumberOverride',String(metadataOverrides?.ursNumber||''));
-    batchForm.append('pageImages',JSON.stringify(batchPages));
-    // Keep the supplemental OCR/table candidates page-scoped. Never send the
-    // full-document OCR text or future-page rows to an earlier AI batch.
-    const batchPageNumbers=new Set(batchPages.map(page=>Number(page.page)).filter(Number.isInteger));
-    const batchReferenceRows=referenceRows.filter(row=>{
-     const match=String(row.loc||'').match(/(?:Source page\(s\)\s*:\s*|page\s+)([\d,\s]+)/i);
-     if(!match)return false;
-     return match[1].split(',').map(value=>Number(value.trim())).some(page=>batchPageNumbers.has(page));
-    });
-    if(batchReferenceRows.length){
-     batchForm.append('referenceStructure',JSON.stringify({rows:batchReferenceRows.slice(0,180),pageCount:batchPages.length}));
+  for (const it of items) {
+    const sl = it.sl || '';
+    // A section heading is "N. Title". The title can be split across the
+    // Sl.No. and Requirements columns by the PDF's own line wrapping, so join
+    // them and require that there is no real description.
+    const descTxt = (it.desc || '').trim();
+    const looksSection = /^\d+\.\s*\S/.test(sl) && (!descTxt || /^[\.\s]*$/.test(descTxt));
+    if (looksSection) {
+      flush();
+      const num = sl.match(/^(\d+)\./)[1];
+      const joined = (sl + ' ' + (it.req || '')).replace(/\s+/g, ' ').trim();
+      let body = joined.replace(/^\d+\.\s*/, '').replace(/[:\.]+$/, '');
+      // "Ope rational" -> "Operational": a word split by the PDF's line wrap.
+      body = body.replace(/\b([A-Z][a-z]{1,3}) ([a-z]{3,})/g, (m, a, b) => a + b);
+      curSec = num + '. ' + titlecase(body);
+      rows.push({ kind: 'section', a: curSec, b: '', c: '' });
+      continue;
     }
-    if(continuationContext)batchForm.append('continuationContext',continuationContext);
-    const pct=25+(batchIndex/totalBatches)*58;
-    setStatus(pct,'Cloudflare AI is analyzing PDF batch '+(batchIndex+1)+' of '+totalBatches+' (source pages '+batchPages[0].page+'–'+batchPages[batchPages.length-1].page+')…');
-    elapsedLabel.textContent='Batch '+(batchIndex+1)+' of '+totalBatches;
-    const batchResponse=await postOnce(batchForm,'PDF batch '+(batchIndex+1)+' of '+totalBatches);
-    const batchData=await batchResponse.json().catch(()=>({}));
-    if(!batchResponse.ok){
-     const detail=String(batchData.error||('AI extraction failed (HTTP '+batchResponse.status+').'));
-     throw new Error('PDF batch '+(batchIndex+1)+' of '+totalBatches+' failed: '+detail+' No Excel file was generated.');
+    if (/^\d+\.\d+$/.test(sl)) { curItems.push(it); continue; }
+    if (!sl && curItems.length && (it.desc || '').trim()) {
+      curItems[curItems.length - 1].desc += '\n' + it.desc;
+      continue;
     }
-    if(!Array.isArray(batchData.sections)){
-     throw new Error('Cloudflare AI returned an invalid section structure for PDF batch '+(batchIndex+1)+' of '+totalBatches+'. No Excel file was generated.');
-    }
-    const batchRowCount=batchData.sections.reduce((count,section)=>count+(Array.isArray(section?.requirements)?section.requirements.length:0),0);
-    const batchDiagnostics=batchData.diagnostics&&typeof batchData.diagnostics==='object'?batchData.diagnostics:{};
-    combined.pageDiagnostics.push({
-     page:batchPages[0].page,
-     rows:batchRowCount,
-     pageTextChars:Number(batchDiagnostics.pageTextChars||0),
-     localReferenceCandidateCount:Number(batchDiagnostics.localReferenceCandidateCount||0),
-     usedLocalReferenceFallback:Boolean(batchDiagnostics.usedLocalReferenceFallback),
-     evidenceAudit:batchDiagnostics.evidenceAudit||null
-    });
-    if(batchRowCount===0){
-     combined.warnings.push('No requirement rows were detected on source PDF page '+batchPages[0].page+
-      ' (text chars: '+Number(batchDiagnostics.pageTextChars||0)+
-      '; local table candidates: '+Number(batchDiagnostics.localReferenceCandidateCount||0)+').');
-    }
-    if(batchIndex===0){
-     for(const key of ['equipmentName','ursNumber','referenceDocumentNumber','version','department','title','layout','model','provider'])if(batchData[key])combined[key]=batchData[key];
-     combined.layout=batchData.layout||'equipment';
-    }
-    if(Array.isArray(batchData.warnings))combined.warnings.push(...batchData.warnings);
-    for(const section of batchData.sections){
-     const title=String(section?.title||'').trim();
-     const previous=combined.sections[combined.sections.length-1];
-     if(previous&&title&&String(previous.title||'').trim().toLocaleLowerCase()===title.toLocaleLowerCase()){
-      previous.requirements.push(...(Array.isArray(section.requirements)?section.requirements:[]));
-     }else{
-      combined.sections.push({title,requirements:Array.isArray(section.requirements)?section.requirements.slice():[]});
-     }
-    }
-    const recentSections=combined.sections.slice(-5).map(section=>{
-     const recentRows=(section.requirements||[]).slice(-4).map(row=>{
-      const path=Array.isArray(row.parentPath)?row.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[];
-      const parent=path.length?path.join(' / '):String(row.parentRequirement||'').trim();
-      const label=String(row.requirement||'').trim();
-      return [parent,label].filter(Boolean).join(' / ');
-     }).filter(Boolean);
-     return section.title+(recentRows.length?'\nRecent hierarchy/leaf labels: '+recentRows.join('; '):'');
-    });
-         const previousRows=combined.sections.slice(-3).flatMap(section=>
-      (section.requirements||[]).slice(-8).map(row=>({
-       section:String(section.title||''),
-       path:Array.isArray(row.parentPath)?row.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[],
-       requirement:String(row.requirement||'').trim(),
-       specification:String(row.specification||'').trim().slice(0,180)
-      }))
-     ).slice(-14);
-     const lastSection=combined.sections.slice().reverse().find(section=>Array.isArray(section.requirements)&&section.requirements.length);
-     const lastRow=lastSection?lastSection.requirements[lastSection.requirements.length-1]:null;
-     const lastPath=Array.isArray(lastRow?.parentPath)?lastRow.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[];
-     const numberedParent=[...previousRows].reverse().map(row=>
-      row.path.find(value=>/^\s*\d{1,2}\.\d+(?:\.\d+)?\b/.test(value))||
-      (/^\s*\d{1,2}\.\d+(?:\.\d+)?\b/.test(row.requirement)?row.requirement:'')
-     ).find(Boolean)||'';
-     const previousTail=previousRows.map(row=>
-      [row.section,row.path.join(' / '),row.requirement,row.specification].filter(Boolean).join(' | ')
-     ).join('\n');
-     const activeTableHint=lastSection?'CROSS-PAGE TABLE CONTINUATION: Previous page ended in section "'+
-      String(lastSection.title||'')+'". Last extracted row: "'+String(lastRow?.requirement||'')+
-      '". Its parent path: "'+(lastPath.join(' / ')||'not identified')+'".'+
-      (numberedParent?' Latest numbered parent requirement visible in the preceding rows: "'+numberedParent+'".':'')+
-      ' If this page begins with blank Sl. No. and Requirements cells, keep all continuation description bullets under that latest numbered requirement until a new numbered table row appears. Do not attach (j), (k), (l) continuation points to the last leaf parameter and do not promote them to a new section.':'';
-     continuationContext=[recentSections.join('\n\n'),previousTail,activeTableHint].filter(Boolean).join('\n\n').slice(-10000);
-   }
-   const mergedRowCount=combined.sections.reduce((count,section)=>count+(Array.isArray(section.requirements)?section.requirements.length:0),0);
-   if(mergedRowCount<1){
-    const pageDetails=combined.pageDiagnostics.map(item=>'p.'+item.page+': rows='+item.rows+
-     ', text='+item.pageTextChars+', local candidates='+item.localReferenceCandidateCount+
-     ', fallback='+item.usedLocalReferenceFallback).join(' | ');
-    throw new Error('No requirement/specification rows were extracted from any PDF page. Page diagnostics: '+
-     (pageDetails||'unavailable')+'. Check the PDF page text/table structure. No Excel file was generated.');
-   }
-   response=new Response(JSON.stringify(combined),{status:200,headers:{'Content-Type':'application/json'}});
-  }else{
-   setStatus(25,'Uploading the DOCX document to Cloudflare Workers AI…');
-   const controller=new AbortController();
-   const timeout=setTimeout(()=>controller.abort(),requestTimeoutMs);
-   try{
-    response=await fetch(endpoint,{method:'POST',body:form,signal:controller.signal,cache:'no-store'});
-   }catch(e){
-    if(e&&e.name==='AbortError')throw new Error('Cloudflare AI did not finish within 3 minutes. No Excel file was generated.');
-    throw e;
-   }finally{clearTimeout(timeout);}
-   diagnostics.requestRoundTripMs=Math.round(performance.now()-requestRoundTripStarted);
   }
- }catch(e){
-  const requestErrorName=String(e?.name||'NetworkError');
-  const requestErrorMessage=String(e?.message||e||'Unknown request error');
-  console.error('Cloudflare Worker POST request failed after health check:',{endpoint,origin:location.origin,name:requestErrorName,message:requestErrorMessage,stack:e?.stack||''});
-  throw new Error(requestErrorMessage.includes('No Excel file was generated.')?requestErrorMessage:'The Cloudflare Worker health check passed, but document analysis failed. '+requestErrorName+': '+requestErrorMessage+' No Excel file was generated.');
- }
- diagnostics.requestRoundTripMs=diagnostics.requestRoundTripMs||Math.round(performance.now()-requestRoundTripStarted);
- setStatus(87,'AI analysis finished. Validating extracted requirement/specification pairs…');
- const responseParseStarted=performance.now();
- const data=await response.json().catch(()=>({}));
- diagnostics.responseJsonMs=Math.round(performance.now()-responseParseStarted);
- if(data.diagnostics&&typeof data.diagnostics==='object'){
-  diagnostics.workerTotalMs=data.diagnostics.workerTotalMs;
-  diagnostics.formParseMs=data.diagnostics.formParseMs;
-  diagnostics.inputPreparationMs=data.diagnostics.inputPreparationMs;
-  diagnostics.inferenceMs=data.diagnostics.inferenceMs;
-  diagnostics.validationMs=data.diagnostics.validationMs;
-  diagnostics.networkAndTransferMs=Number.isFinite(diagnostics.requestRoundTripMs)&&Number.isFinite(diagnostics.workerTotalMs)
-   ?Math.max(0,diagnostics.requestRoundTripMs-diagnostics.workerTotalMs):null;
- }
- if(!response.ok){
-  const quotaMessage=String(data.error||'');
-  if(response.status===429 && /daily free allocation|daily allowance|quota|neurons/i.test(quotaMessage)){
-   throw new Error('Cloudflare AI daily quota is exhausted. The converter did not create a low-accuracy local-parser workbook. Retry after the quota resets, then convert again.');
-  }
-  if(response.status===502 && /model.*could not be found|not.?found|unknown model/i.test(quotaMessage)){
-   throw new Error('Cloudflare is not running the configured AI model. No workbook was generated because the local OCR parser would not meet the required extraction accuracy. '+quotaMessage);
-  }
-  throw new Error(quotaMessage||('AI extraction failed (HTTP '+response.status+'). No workbook was generated.'));
- }
- if(!Array.isArray(data.sections)||!data.sections.length)throw new Error('The AI returned no usable requirement sections. No Excel file was generated.');
- diagnostics.aiExtractionConfirmed=true;
- diagnostics.localFallbackUsed=false;
- diagnostics.workerBuild=expectedWorkerBuild;
- const rows=[];
- for(const section of data.sections){
-  const sectionTitle=String(section.title||'').trim();
-  if(sectionTitle)rows.push({type:'section',title:sectionTitle});
-  const sectionItems=Array.isArray(section.requirements)?section.requirements:[];
-  for(const item of sectionItems){
-   const req=String(item.requirement||'').trim();
-   const desc=String(item.specification||'').trim();
-   if(!req&&!desc)continue;
-   const confidence=Number.isFinite(Number(item.confidence))?Math.max(0,Math.min(1,Number(item.confidence))):0;
-   const pages=Array.isArray(item.sourcePages)?item.sourcePages.filter(n=>Number.isInteger(n)&&n>0):[];
-   rows.push({
-    type:'row',req,desc,
-    parentRequirement:String(item.parentRequirement||(Array.isArray(item.parentPath)?item.parentPath.join(' / '):'')||'').trim(),
-     parentPath:Array.isArray(item.parentPath)?item.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[],
-    requirementId:String(item.requirementId||'').trim(),
-    priority:item.priority==null?'':String(item.priority).trim(),
-    loc:pages.length?'Source page(s): '+pages.join(', '):'Source location not identified',
-    raw:String(item.sourceQuote||''),
-    minConf:Math.round(confidence*100),conf:Math.round(confidence*100),
-    review:Boolean(item.reviewRequired)||confidence<0.8||!req,
-    reviewReason:String(item.reviewReason||'')
-   });
-  }
- }
- const actual=rows.filter(r=>r.type==='row').length;
- if(actual<1)throw new Error('AI extraction returned no requirement rows. No Excel file was generated.');
- const resolvedEquipmentName=validEquipmentName(data.equipmentName)||String(sourceMeta.equipmentName||'').trim()||validEquipmentName(data.title);
- const metadata=[
-  resolvedEquipmentName ? 'Equipment Name: '+resolvedEquipmentName : '',
-  data.ursNumber ? 'URS No: '+data.ursNumber : '',
-  data.referenceDocumentNumber ? 'Ref. Doc No: '+data.referenceDocumentNumber : '',
-  data.version ? 'Version: '+data.version : '',
-  data.department ? 'User Department: '+data.department : ''
- ].filter(Boolean).join('\n');
- diagnostics.responseProcessingMs=Math.round(performance.now()-responseParseStarted-diagnostics.responseJsonMs);
- console.info('DocuWorks conversion timing (ms)',diagnostics);
- return {
-  sheets:[{layout:data.layout||'equipment',rows}],text:metadata,diagnostics,
-  equipmentName:resolvedEquipmentName,
-  ursNumber:String(data.ursNumber||sourceMeta.ursNumber||'').trim(),
-  referenceDocumentNumber:String(data.referenceDocumentNumber||'').trim(),
-  version:String(data.version||sourceMeta.version||'').trim(),
-  department:String(data.department||sourceMeta.department||'').trim(),
-  layout:String(data.layout||'equipment'),
-  warnings:Array.isArray(data.warnings)?data.warnings:[],
-  rowCount:actual,ai:true,model:data.model||''
- };
-}
-function resetReviewWorkflow(){
- workflowStep='inspect';sourcePreflight=null;sourceMeta={equipmentName:'',ursNumber:'',referenceDocumentNumber:'',version:'',department:''};
- pendingParsed=null;
- rowReviewPanel.classList.add('hidden');rowReviewContent.innerHTML='';rowReviewNote.textContent='';
- setReady(true);
-}
-function groupsFromParsed(parsed){
- const groups=[];let current=null;
- for(const sheet of (parsed?.sheets||[])){
-  for(const row of (sheet.rows||[])){
-   if(row.type==='section'){
-    current={title:String(row.title||'URS section'),rows:[]};groups.push(current);
-   }else if(row.type==='row'||row.type==='sw'){
-    if(!current){current={title:'Detected requirements',rows:[]};groups.push(current);}
-    current.rows.push(row);
-   }
-  }
- }
- return groups.filter(group=>group.rows.length);
-}
-function escapeReviewText(value){
- return String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-function renderRowsReview(parsed,kind){
- const groups=groupsFromParsed(parsed);
- const allRows=groups.flatMap(group=>group.rows);
- const total=allRows.length;
- const reviewRows=allRows.filter(row=>row.review);
- const software=String(parsed?.layout||parsed?.sheets?.[0]?.layout||'').toLowerCase()==='software';
- const blankSpecRows=software?[]:allRows.filter(row=>String(row.req||'').trim()&&!String(row.desc||'').trim());
- const warnings=Array.isArray(parsed?.warnings)?parsed.warnings.map(x=>String(x||'').trim()).filter(Boolean):[];
- rowReviewTitle.textContent=kind==='ai'?'Extracted rows by URS section':'Preliminary OCR rows by URS section';
- rowReviewSummary.textContent=total+' row(s) found in '+groups.length+' section(s)'+(reviewRows.length?' · '+reviewRows.length+' flagged for review':'')+(blankSpecRows.length?' · '+blankSpecRows.length+' blank specification cell(s) to check':'')+'.';
- if(kind==='ai'){
-  const findings=[];
-  if(warnings.length)findings.push('Source findings: '+warnings.join(' | '));
-  if(reviewRows.length){
-   findings.push('Unreadable / uncertain cells to check: '+reviewRows.map(row=>{
-    const label=row.requirementId||row.req||row.id||'Unlabelled point';
-    const location=row.loc?' ('+row.loc+')':'';
-    const reason=row.reviewReason?': '+row.reviewReason:'';
-    return label+location+reason;
-   }).join(' ; '));
-  }else{
-   findings.push('No unreadable or uncertain cell was flagged by the extractor. This does not replace checking the original URS.');
-  }
-  rowReviewNote.textContent='Review the section counts and source points before creating the workbook. Vendor columns will remain blank.\n\n'+findings.join('\n\n');
- }else{
-  rowReviewNote.textContent='Preliminary OCR count only. OCR candidates are not used as final CS output; the AI will verify the source and produce the final row list.';
- }
- if(!total){
-  rowReviewContent.innerHTML='<p class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">No structured rows were detected by local OCR. The AI will still inspect the page images and embedded text.</p>';
- }else{
-  rowReviewContent.innerHTML=groups.map((group,i)=>{
-   const items=group.rows.map(row=>{
-    const software=String(parsed?.layout||parsed?.sheets?.[0]?.layout||'').toLowerCase()==='software';
-    const label=row.requirementId||row.req||row.id||'Unlabelled point';
-    const parentPath=Array.isArray(row.parentPath)?row.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[];
-     const parentText=parentPath.length?parentPath.join(' / '):String(row.parentRequirement||'').trim();
-     const parent=parentText?' <span class="text-slate-500">· '+escapeReviewText(parentText)+'</span>':'';
-    const preview=software?[row.req,row.desc].filter(Boolean).join('\n'):(row.desc||'');
-    const priority=row.priority?' <span class="text-slate-500">[Priority '+escapeReviewText(row.priority)+']</span>':'';
-    const review=row.review?' <span class="font-bold text-amber-700">· Review</span>':'';
-    const blankSpec=!software&&String(row.req||'').trim()&&!String(row.desc||'').trim()?' <span class="font-semibold text-amber-700">· Blank specification — verify source</span>':'';
-    return '<li class="py-1 text-xs text-slate-700"><div class="font-semibold">'+escapeReviewText(label)+priority+review+blankSpec+parent+'</div><div class="whitespace-pre-wrap text-slate-600">'+escapeReviewText(preview)+'</div></li>';
-   }).join('');
-   return '<details '+(i<6?'open':'')+' class="overflow-hidden rounded-lg border border-slate-200"><summary class="cursor-pointer bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800">'+escapeReviewText(group.title)+' <span class="font-semibold text-slate-500">('+group.rows.length+' rows)</span></summary><ol class="list-decimal space-y-1 py-2 pl-8 pr-3">'+items+'</ol></details>';
-  }).join('');
- }
- rowReviewPanel.classList.remove('hidden');
-}
-function validEquipmentName(value){
- const candidate=String(value||'').trim().split(' ').filter(Boolean).join(' ');
- const key=candidate.replace(/[:：]+$/,'').toLocaleLowerCase();
- const invalidLabels=['user department/ section','user department/section','facility/utility/equipment name','equipment name','user requirement specification','user requirement specification (urs)','urs','document','cs','version no.','urs no.'];
- if(!key||invalidLabels.includes(key))return '';
- if(['user department','facility/utility','version no','urs no'].some(prefix=>key.startsWith(prefix)))return '';
- return candidate;
-}
-function metadataFromParsed(parsed){
- const found=CSCore.extractMeta(String(parsed?.text||''));
- sourceMeta={
-  equipmentName:String(found.equipment||'').trim(),
-  ursNumber:String(found.ursNo||'').trim(),
-  referenceDocumentNumber:String(found.refNo||'').trim(),
-  version:String(found.version||'').trim(),
-  department:String(found.department||'').trim()
- };
-}
-async function inspectSourceBeforeAI(){
- if(sourcePreflight)return sourcePreflight;
- setStatus(4,'Reading the URS content and identifying requirement rows…');
-  conversionStage='Reading the URS content and requirement rows';
- const ext=file.name.toLowerCase().split('.').pop();
- sourcePreflight=ext==='pdf'?await parsePdf(file,true):await parseDocx(file);
- metadataFromParsed(sourcePreflight);
- renderRowsReview(sourcePreflight,'ocr');
- return sourcePreflight;
-}
-async function runAIExtraction(){
- setReady(false);clearError();
- try{
-  if(!sourcePreflight)await inspectSourceBeforeAI();
-  const overrides={
-    equipmentName:sourceMeta.equipmentName,
-    ursNumber:sourceMeta.ursNumber
-   };
-  conversionStage='Extracting requirements with AI';
-  pendingParsed=await extractWithAI(file,sourcePreflight,overrides);
-  // Use only metadata explicitly detected in the URS. Leave unavailable fields blank.
-  pendingParsed.equipmentName=String(pendingParsed.equipmentName||sourceMeta.equipmentName||'').trim();
-   pendingParsed.ursNumber=String(pendingParsed.ursNumber||sourceMeta.ursNumber||'').trim();
-  pendingParsed.referenceDocumentNumber=pendingParsed.referenceDocumentNumber||sourceMeta.referenceDocumentNumber;
-  pendingParsed.version=pendingParsed.version||sourceMeta.version;
-  pendingParsed.department=pendingParsed.department||sourceMeta.department;
-renderRowsReview(pendingParsed,'ai');
-  workflowStep='build';
-  setReady(true);
-  btn.textContent='Confirm Rows & Create CS Excel';
-  setStatus(90,pendingParsed.rowCount+' AI-extracted row(s) found. Review the section list, then create the workbook.');
- }catch(e){
-  console.error('URS preflight / AI extraction failed:',conversionStage,e);
-  error('Failed during: '+conversionStage+'. '+(e&&e.message?e.message:String(e))+' No Excel file was generated.');
-  workflowStep='extract';
-  btn.textContent='Retry AI Extraction';
-  setReady(true);
-  prog.classList.add('hidden');
- }
-}
-async function createCsWorkbook(){
- if(!pendingParsed)throw new Error('There is no reviewed extraction ready to export.');
- setReady(false);
- const model={
-  equipmentName:pendingParsed.equipmentName,
-  ursNumber:pendingParsed.ursNumber,
-  referenceDocumentNumber:pendingParsed.referenceDocumentNumber,
-  version:pendingParsed.version,
-  department:pendingParsed.department,
-  layout:pendingParsed.layout||'equipment',
-  sheets:pendingParsed.sheets
- };
- const built=CSBuilder.createWorkbook(model);
- const out=await built.workbook.xlsx.writeBuffer();
- const blob=new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
- const url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download=CSBuilder.getFilename(model);
- document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
- const total=(pendingParsed.sheets||[]).flatMap(s=>s.rows||[]).filter(r=>r.type==='row').length;
- const exportedRows=(pendingParsed.sheets||[]).flatMap(s=>s.rows||[]).filter(r=>r.type==='row');
- const reviewRows=exportedRows.filter(r=>r.review);
- const warnings=Array.isArray(pendingParsed.warnings)?pendingParsed.warnings.map(x=>String(x||'').trim()).filter(Boolean):[];
- const findings=[];
- if(warnings.length)findings.push('Source findings: '+warnings.join(' | '));
- if(reviewRows.length)findings.push('Unreadable / uncertain cells: '+reviewRows.map(r=>(r.req||r.requirementId||'Unlabelled point')+(r.loc?' ('+r.loc+')':'')+(r.reviewReason?': '+r.reviewReason:' — verify against the source')).join('; '));
- if(!findings.length)findings.push('No OCR correction, missing page or unreadable cell was reported by the extractor.');
- rowReviewNote.textContent='After-export source check:\n'+findings.join('\n');
- setStatus(100,'Downloaded '+CSBuilder.getFilename(model)+'. '+total+' requirement row(s); '+reviewRows.length+' flagged for review. See the source findings below the section list.');
- workflowStep='done';
- btn.textContent='Create Another CS File';
- setReady(true);
+  flush();
+  return rows;
 }
 
-function renderBatchSelection(){
- const selection=$('batch-selection'), list=$('batch-selection-list'), count=$('batch-selection-count');
- list.replaceChildren();
- count.textContent=batchFiles.length+' file(s) selected';
- for(const item of batchFiles){
-  const li=document.createElement('li');
-  li.className='truncate';
-  li.textContent=item.name+' · '+formatFileSize(item.size);
-  list.appendChild(li);
- }
- selection.classList.toggle('hidden',batchFiles.length===0);
- $('batch-clear-btn').disabled=batchBusy||(!batchFiles.length&&!batchResults.length);
- $('batch-clear-btn').className='rounded-lg border px-4 py-2 text-sm font-semibold '+(batchBusy||(!batchFiles.length&&!batchResults.length)?'border-slate-200 bg-white text-slate-400 cursor-not-allowed':'border-slate-300 bg-white text-slate-700 hover:border-red-300 hover:text-red-700');
- $('batch-convert-btn').disabled=batchBusy||batchFiles.length===0;
-}
-function clearBatchResults(){
- for(const url of batchObjectUrls)URL.revokeObjectURL(url);
- batchObjectUrls=[];
- batchResults=[];
- $('batch-results-list').replaceChildren();
- $('batch-results').classList.add('hidden');
- $('batch-results-summary').textContent='';
-}
-function renderBatchResults(){
- const root=$('batch-results-list');
- root.replaceChildren();
- const successCount=batchResults.filter(item=>item.status==='success').length;
- const failedCount=batchResults.filter(item=>item.status==='failed').length;
- const skippedCount=batchResults.filter(item=>item.status==='skipped').length;
- $('batch-results-summary').textContent=successCount+' ready · '+failedCount+' failed'+(skippedCount?' · '+skippedCount+' skipped':'');
- $('batch-results').classList.remove('hidden');
- for(const item of batchResults){
-  const card=document.createElement('div');
-  card.className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3';
-  const details=document.createElement('div');
-  details.className='min-w-0 flex-1';
-  const name=document.createElement('p');
-  name.className='truncate text-xs font-semibold text-slate-800';
-  name.textContent=item.name;
-  const meta=document.createElement('p');
-  meta.className='mt-1 text-[11px] '+(item.status==='success'?'text-emerald-700':item.status==='failed'?'text-red-700':'text-slate-500');
-  meta.textContent=item.status==='success'
-   ? item.rowCount+' requirement row(s) · '+(item.ai===false?'Local extraction — review carefully':'AI extraction ready')
-   : item.status==='skipped'?'Not processed: '+item.message:item.message;
-  details.append(name,meta);
-  card.appendChild(details);
-  if(item.status==='success'&&item.blob){
-   const link=document.createElement('a');
-   link.className='inline-flex shrink-0 items-center justify-center rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700';
-   link.href=item.url;
-   link.download=item.downloadName;
-   link.textContent='Download Excel';
-   link.setAttribute('aria-label','Download Excel for '+item.name);
-   card.appendChild(link);
-  }else{
-   const state=document.createElement('span');
-   state.className='shrink-0 text-xs font-bold '+(item.status==='failed'?'text-red-700':item.status==='processing'?'text-blue-700':'text-slate-500');
-   state.textContent=item.status==='failed'?'Failed':item.status==='processing'?'Processing':'Skipped';
-   card.appendChild(state);
-  }
-  root.appendChild(card);
- }
-}
-async function snapshotBatchFile(original){
- const ext=String(original.name||'').toLowerCase().split('.').pop();
- if(!['pdf','docx'].includes(ext))throw new Error('Only PDF and DOCX files are supported.');
- if(Number(original.size)>50*1024*1024)throw new Error('File exceeds the 50 MB per-file limit.');
- let bytes;
- if(typeof CSFileReader!=='undefined'&&typeof CSFileReader.readBytes==='function')bytes=await CSFileReader.readBytes(original);
- else if(typeof original.arrayBuffer==='function')bytes=await original.arrayBuffer();
- else throw new Error('This browser could not read the selected file.');
- if(!bytes||!bytes.byteLength)throw new Error('The selected file is empty or could not be read.');
- if(bytes.byteLength>50*1024*1024)throw new Error('File exceeds the 50 MB per-file limit.');
- return new File([bytes],original.name,{type:original.type||'',lastModified:original.lastModified||Date.now()});
-}
-async function buildBatchWorkbook(parsed){
- const model={
-  equipmentName:parsed.equipmentName,
-  ursNumber:parsed.ursNumber,
-  referenceDocumentNumber:parsed.referenceDocumentNumber,
-  version:parsed.version,
-  department:parsed.department,
-  layout:parsed.layout||'equipment',
-  sheets:parsed.sheets
- };
- const built=CSBuilder.createWorkbook(model);
- const bytes=await built.workbook.xlsx.writeBuffer();
- return {
-  blob:new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),
-  downloadName:CSBuilder.getFilename(model),
-  rowCount:(parsed.sheets||[]).flatMap(sheet=>sheet.rows||[]).filter(row=>row.type==='row').length
- };
-}
-function uniqueBatchDownloadName(name,usedNames){
- const raw=String(name||'CS File.xlsx');
- const dot=raw.toLowerCase().endsWith('.xlsx')?raw.slice(0,-5):raw;
- let candidate=dot+'.xlsx',counter=2;
- while(usedNames.has(candidate.toLowerCase()))candidate=dot+' ('+(counter++)+').xlsx';
- usedNames.add(candidate.toLowerCase());
- return candidate;
-}
-async function runBatchConversion(){
- if(batchBusy||!batchFiles.length)return;
- if(!window.ExcelJS||!window.CSBuilder){error('A required workbook library did not load. Refresh the page and retry.');return;}
- clearError();
- clearBatchResults();
- batchBusy=true;
- $('batch-convert-btn').disabled=true;
- $('batch-pick-btn').disabled=true;
- $('batch-clear-btn').disabled=true;
- const originalState={file,sourcePreflight,sourceMeta:{...sourceMeta},pendingParsed,workflowStep,conversionStage,progressValue};
- const usedNames=new Set();
- let quotaReached=false;
- const selected=batchFiles.slice();
- $('batch-progress').classList.remove('hidden');
- try{
-  for(let index=0;index<selected.length;index++){
-   const original=selected[index];
-   $('batch-progress-text').textContent='Converting file '+(index+1)+' of '+selected.length+': '+original.name;
-   batchResults.push({name:original.name,status:'processing',message:'Preparing source document…'});
-   renderBatchResults();
-   const resultIndex=batchResults.length-1;
-   try{
-    file=await snapshotBatchFile(original);
-    sourcePreflight=null;
-    pendingParsed=null;
-    sourceMeta={equipmentName:'',ursNumber:'',referenceDocumentNumber:'',version:'',department:''};
-    progressValue=0;
-    bar.style.width='0%';bar.setAttribute('aria-valuenow','0');pct.textContent='0%';elapsedLabel.textContent='';
-    const ext=file.name.toLowerCase().split('.').pop();
-    conversionStage='Reading '+file.name;
-    sourcePreflight=ext==='pdf'?await parsePdf(file,true):await parseDocx(file);
-    metadataFromParsed(sourcePreflight);
-    const overrides={equipmentName:sourceMeta.equipmentName,ursNumber:sourceMeta.ursNumber};
-    conversionStage='Extracting '+file.name+' with AI';
-    const parsed=await extractWithAI(file,sourcePreflight,overrides);
-    parsed.equipmentName=String(parsed.equipmentName||sourceMeta.equipmentName||'').trim();
-    parsed.ursNumber=String(parsed.ursNumber||sourceMeta.ursNumber||'').trim();
-    parsed.referenceDocumentNumber=parsed.referenceDocumentNumber||sourceMeta.referenceDocumentNumber;
-    parsed.version=parsed.version||sourceMeta.version;
-    parsed.department=parsed.department||sourceMeta.department;
-    const built=await buildBatchWorkbook(parsed);
-    const url=URL.createObjectURL(built.blob);
-    batchObjectUrls.push(url);
-    batchResults[resultIndex]={
-     name:original.name,status:'success',message:'Ready',blob:built.blob,url,
-     downloadName:uniqueBatchDownloadName(built.downloadName,usedNames),
-     rowCount:built.rowCount,ai:parsed.ai!==false
-    };
-    renderBatchResults();
-   }catch(fileError){
-    const message=String(fileError?.message||fileError||'Unknown conversion error');
-    batchResults[resultIndex]={name:original.name,status:'failed',message};
-    renderBatchResults();
-    if(/daily quota|daily free allocation|daily allowance|quota.*exhaust|neurons/i.test(message)){
-     quotaReached=true;
-     for(let rest=index+1;rest<selected.length;rest++){
-      batchResults.push({name:selected[rest].name,status:'skipped',message:'Cloudflare AI daily allowance is exhausted.'});
-     }
-     renderBatchResults();
-     break;
-    }
-   }finally{
-    try{if(sourcePreflight?._pdfDocument&&typeof sourcePreflight._pdfDocument.destroy==='function')await sourcePreflight._pdfDocument.destroy();}catch(cleanupError){console.warn('PDF cleanup skipped:',cleanupError);}
-   }
-  }
- }finally{
-  file=originalState.file;
-  sourcePreflight=originalState.sourcePreflight;
-  sourceMeta=originalState.sourceMeta;
-  pendingParsed=originalState.pendingParsed;
-  workflowStep=originalState.workflowStep;
-  conversionStage=originalState.conversionStage;
-  progressValue=originalState.progressValue;
-  batchBusy=false;
-  $('batch-convert-btn').disabled=batchFiles.length===0;
-  $('batch-pick-btn').disabled=false;
-  $('batch-clear-btn').disabled=false;
-  $('batch-progress-text').textContent=quotaReached
-   ?'Batch stopped because the Cloudflare AI daily allowance was exhausted. Download completed files individually and retry the skipped files after the allowance resets.'
-   :'Batch complete. Use each Download Excel button to download the workbooks separately.';
-  renderBatchSelection();
-  renderBatchResults();
-  if(!file){prog.classList.add('hidden');}
- }
-}
-$('batch-pick-btn').addEventListener('click',()=>$('batch-urs-input').click());
-$('batch-urs-input').addEventListener('change',()=>{
- if(batchBusy)return;
- clearError();
- clearBatchResults();
- batchFiles=Array.from($('batch-urs-input').files||[]);
- renderBatchSelection();
- if(batchFiles.length)$('batch-progress').classList.add('hidden');
-});
-$('batch-clear-btn').addEventListener('click',()=>{
- if(batchBusy)return;
- clearBatchResults();
- batchFiles=[];
- $('batch-urs-input').value='';
- $('batch-progress').classList.add('hidden');
- renderBatchSelection();
-});
-$('batch-convert-btn').addEventListener('click',runBatchConversion);
+/* ============================================================
+   DOCX reading (bonus: URS files are often Word)
+   ============================================================ */
+async function readDocx(file){
+  const buf = await file.arrayBuffer();
+  const files = await unzip(buf);
+  const docXml = files['word/document.xml'];
+  if (!docXml) throw new Error('This .docx has no word/document.xml — it may be corrupt.');
+  const xml = new TextDecoder('utf-8').decode(docXml);
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
-btn.addEventListener('click',async()=>{
- clearError();
- if(!file)return;
- if(workflowStep==='build'){
-  try{await createCsWorkbook()}catch(e){error('Failed while creating the CS Excel workbook. '+(e?.message||e));setReady(true);}
-  return;
- }
- if(workflowStep==='done'){
-  resetReviewWorkflow();
-  btn.textContent='Convert & Review Rows';
- }
- if(!window.ExcelJS||!window.CSBuilder){error('A required workbook library did not load. Refresh the page and retry.');return;}
- setReady(false);
- progressValue=0;bar.style.width='0%';bar.setAttribute('aria-valuenow','0');pct.textContent='0%';elapsedLabel.textContent='';
- try{
-  if(!sourcePreflight)await inspectSourceBeforeAI();
-  workflowStep='extract';
-  await runAIExtraction();
- }catch(e){
-  console.error('URS preflight failed:',conversionStage,e);
-  error('Failed during: '+conversionStage+'. '+(e?.message||e)+' No Excel file was generated.');
-  workflowStep='inspect';
-  setReady(true);
-  btn.textContent='Retry URS Inspection';
- }
+  const items = [];
+  const tables = doc.getElementsByTagNameNS(W, 'tbl');
+  for (const tbl of tables) {
+    for (const tr of tbl.getElementsByTagNameNS(W, 'tr')) {
+      const cells = [];
+      for (const tc of tr.getElementsByTagNameNS(W, 'tc')) {
+        const paras = [];
+        for (const p of tc.getElementsByTagNameNS(W, 'p')) {
+          // Walk the paragraph's children so <w:br/> becomes a real newline
+          // (Word stores a soft line break that way, not as a new paragraph).
+          let txt = '';
+          const walk = node => {
+            for (const ch of node.childNodes) {
+              if (ch.nodeType !== 1) continue;
+              const ln = ch.localName;
+              if (ln === 't') txt += ch.textContent;
+              else if (ln === 'br') txt += '\n';
+              else if (ln === 'tab') txt += ' ';
+              else walk(ch);
+            }
+          };
+          walk(p);
+          if (txt.trim()) paras.push(txt.split('\n').map(normWs).filter(Boolean).join('\n'));
+        }
+        cells.push(paras.join('\n'));
+      }
+      if (cells.length >= 3) items.push({ page: 1, sl: cells[0], req: cells[1], desc: cells[2] });
+    }
+  }
+
+  // metadata from the first paragraphs
+  const meta = {};
+  const allText = Array.from(doc.getElementsByTagNameNS(W, 't')).map(t => t.textContent).join(' ');
+  let m = allText.match(/Facility\/Utility\/Equipment\s*Name\s*:?\s*([^:]{2,80}?)\s+User\s+Department/i);
+  if (m) meta.equipment = normWs(m[1]);
+  m = allText.match(/User\s+Department\s*\/?\s*Section\s*:?\s*([A-Za-z][A-Za-z0-9 ,&\/\(\)\-]{2,60}?)(?=\s*(?:URS\s*No|Version\s*No|$))/i);
+  if (m) meta.dept = normWs(m[1]);
+  m = allText.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
+  if (m) meta.ursno = m[1];
+
+  return { meta, items, pages: 1 };
+}
+
+/* ============================================================
+   Minimal ZIP reader / writer
+   ============================================================ */
+async function unzip(buf){
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  // find EOCD
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Not a valid ZIP/XLSX file.');
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const out = {};
+
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const cmtLen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nameLen));
+
+    const lNameLen = dv.getUint16(lho + 26, true);
+    const lExtraLen = dv.getUint16(lho + 28, true);
+    const dataStart = lho + 30 + lNameLen + lExtraLen;
+    const raw = u8.subarray(dataStart, dataStart + csize);
+
+    if (method === 0) out[name] = raw;
+    else if (method === 8) out[name] = await inflateRaw(raw);
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return out;
+}
+
+async function inflateRaw(bytes){
+  if (typeof DecompressionStream === 'undefined')
+    throw new Error('This browser cannot decompress files. Please use Chrome, Edge or Firefox.');
+  const ds = new DecompressionStream('deflate-raw');
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function zipStore(entries){
+  const enc = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+
+  for (const [name, data] of entries) {
+    const nameBytes = enc.encode(name);
+    const bytes = typeof data === 'string' ? enc.encode(data) : data;
+    const crc = crc32(bytes);
+
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0, true);
+    lv.setUint16(8, 0, true);          // store
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, bytes.length, true);
+    lv.setUint32(22, bytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    lh.set(nameBytes, 30);
+
+    parts.push(lh, bytes);
+
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, bytes.length, true);
+    cv.setUint32(24, bytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    central.push(ch);
+
+    offset += lh.length + bytes.length;
+  }
+
+  const cdSize = central.reduce((a, c) => a + c.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+
+  return new Blob([...parts, ...central, eocd], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/* ============================================================
+   XLSX writer — matches the expected CS-file styling
+   ============================================================ */
+const xmlEsc = s => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+function colName(i){ return String.fromCharCode(65 + i); }
+
+function buildXlsx(rows, sheetName){
+  const COLS = [42, 60, 38];
+  const sheetRows = [];
+  const merges = [];
+  let r = 0;
+
+  for (const row of rows) {
+    r++;
+    const cells = [];
+    const styleFor = row.kind === 'title' ? 1 : row.kind === 'head' ? 2 : row.kind === 'section' ? 3 : 4;
+    const vals = [row.a, row.b, row.c];
+
+    if (row.kind === 'title' || row.kind === 'section') {
+      merges.push('A' + r + ':C' + r);
+      cells.push(`<c r="A${r}" s="${styleFor}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(vals[0])}</t></is></c>`);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const v = vals[i];
+        if (v === '' || v == null) {
+          cells.push(`<c r="${colName(i)}${r}" s="${styleFor}"/>`);
+        } else {
+          cells.push(`<c r="${colName(i)}${r}" s="${styleFor}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`);
+        }
+      }
+    }
+
+    // row height
+    let ht;
+    if (row.kind === 'title') ht = 28;
+    else if (row.kind === 'head') ht = 36;
+    else if (row.kind === 'section') ht = 16;
+    else {
+      const linesA = Math.ceil((String(row.a || '').length || 1) / 40);
+      const linesB = Math.ceil((String(row.b || '').length || 1) / 58);
+      const lines = Math.max(linesA, linesB, 1);
+      ht = Math.round((14 * lines + 6) * 10) / 10;
+    }
+
+    sheetRows.push(`<row r="${r}" ht="${ht}" customHeight="1">${cells.join('')}</row>`);
+  }
+
+  const last = 'C' + r;
+  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<dimension ref="A1:${last}"/>
+<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/>
+<cols><col min="1" max="1" width="${COLS[0]}" customWidth="1"/><col min="2" max="2" width="${COLS[1]}" customWidth="1"/><col min="3" max="3" width="${COLS[2]}" customWidth="1"/></cols>
+<sheetData>${sheetRows.join('')}</sheetData>
+${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="4">
+<font><sz val="10"/><name val="Arial"/></font>
+<font><b/><sz val="13"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+<font><b/><sz val="10"/><name val="Arial"/></font>
+</fonts>
+<fills count="4">
+<fill><patternFill patternType="none"/></fill>
+<fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill>
+</fills>
+<borders count="2">
+<border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left style="thin"><color rgb="FFB4C6E7"/></left><right style="thin"><color rgb="FFB4C6E7"/></right><top style="thin"><color rgb="FFB4C6E7"/></top><bottom style="thin"><color rgb="FFB4C6E7"/></bottom><diagonal/></border>
+</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="5">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+  const safeSheet = (sheetName || 'CS File').replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31) || 'CS File';
+
+  const entries = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets><sheet name="${xmlEsc(safeSheet)}" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`],
+    ['xl/styles.xml', stylesXml],
+    ['xl/worksheets/sheet1.xml', sheetXml],
+  ];
+
+  return zipStore(entries);
+}
+
+/* ============================================================
+   UI wiring
+   ============================================================ */
+const $ = id => document.getElementById(id);
+let pickedFile = null;
+let builtRows = null;
+let builtMeta = null;
+
+const drop = $('drop'), fileInput = $('file'), fileCard = $('fileCard');
+const convertBtn = $('convert'), resetBtn = $('reset'), statusEl = $('status');
+
+function setStatus(msg, kind){
+  statusEl.className = 'status show ' + (kind || 'info');
+  statusEl.textContent = msg;
+}
+function clearStatus(){ statusEl.className = 'status'; statusEl.textContent = ''; }
+
+function humanSize(b){
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(2) + ' MB';
+}
+
+function showFile(f){
+  pickedFile = f;
+  const ext = (f.name.split('.').pop() || '').toUpperCase();
+  fileCard.innerHTML = `
+    <div class="filecard">
+      <div class="fi">${xmlEsc(ext.slice(0, 4))}</div>
+      <div>
+        <div class="fn">${xmlEsc(f.name)}</div>
+        <div class="fm">${humanSize(f.size)} · ready to convert</div>
+      </div>
+      <button class="fx" id="clearFile">Remove</button>
+    </div>`;
+  $('clearFile').onclick = e => {
+    e.stopPropagation();
+    pickedFile = null; fileCard.innerHTML = ''; convertBtn.disabled = true; clearStatus();
+  };
+  convertBtn.disabled = false;
+  clearStatus();
+}
+
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { if (e.target.files[0]) showFile(e.target.files[0]); });
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.add('over');
+}));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.remove('over');
+}));
+drop.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) showFile(f);
 });
+
+/* ---------- convert ---------- */
+convertBtn.addEventListener('click', async () => {
+  if (!pickedFile) return;
+  convertBtn.disabled = true;
+  setStatus('Reading the document…', 'info');
+
+  try {
+    const name = pickedFile.name.toLowerCase();
+    let meta, items, pageCount;
+
+    if (name.endsWith('.docx')) {
+      const res = await readDocx(pickedFile);
+      meta = res.meta; items = res.items; pageCount = res.pages;
+      if (!items.length) throw new Error('No requirement table found in this .docx. The converter looks for a table with Sl. No. / Requirements / Description columns.');
+    } else if (name.endsWith('.pdf')) {
+      setStatus('Extracting text from the PDF…', 'info');
+      const pages = await readPdf(pickedFile);
+      pageCount = pages.length;
+
+      const totalChars = pages.reduce((a, p) => a + p.items.reduce((b, i) => b + i.str.length, 0), 0);
+      if (totalChars < 200) {
+        throw new Error('This PDF has no text layer — it looks like a scan. The converter needs a text-based PDF (exported from Word or a similar tool).');
+      }
+
+      const cols = findColumns(pages);
+      meta = readMeta(pages[0]);
+      if (!meta.ursno) {
+        for (const pg of pages) {
+          const t = pg.items.map(i => i.str).join(' ');
+          const m = t.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9\/\-\.]{3,})/i);
+          if (m) { meta.ursno = m[1]; break; }
+        }
+      }
+      items = collectItems(pages, cols);
+
+      if (!items.length) {
+        throw new Error('No requirement rows found. The converter expects a table with Sl. No. / Requirements / Description columns.');
+      }
+    } else {
+      throw new Error('Please upload a .pdf or .docx file.');
+    }
+
+    setStatus('Building the CS file…', 'info');
+    const rows = buildRows(meta, items);
+    builtRows = rows;
+    builtMeta = meta;
+
+    render(rows, meta, pageCount);
+    setStatus('Done — ' + countRows(rows) + ' requirements extracted. Download the .xlsx or print it.', 'ok');
+    convertBtn.style.display = 'none';
+    resetBtn.style.display = 'inline-block';
+  } catch (err) {
+    console.error(err);
+    setStatus(err.message || String(err), 'err');
+    convertBtn.disabled = false;
+  }
+});
+
+function countRows(rows){ return rows.filter(r => r.kind === 'row').length; }
+
+function render(rows, meta, pageCount){
+  const tbody = $('tbl').querySelector('tbody');
+  tbody.innerHTML = '';
+
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    if (r.kind === 'title') {
+      tr.className = 'title';
+      tr.innerHTML = `<td colspan="3">${xmlEsc(r.a)}</td>`;
+    } else if (r.kind === 'section') {
+      tr.className = 'sec';
+      tr.innerHTML = `<td colspan="3">${xmlEsc(r.a)}</td>`;
+    } else if (r.kind === 'head') {
+      tr.className = 'hrow';
+      tr.innerHTML = `<td>${xmlEsc(r.a)}</td><td>${xmlEsc(r.b)}</td><td>${xmlEsc(r.c)}</td>`;
+    } else {
+      tr.innerHTML = `<td class="req">${xmlEsc(r.a)}</td><td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
+    }
+    tbody.appendChild(tr);
+  }
+
+  const secs = rows.filter(r => r.kind === 'section').length;
+  $('kReq').textContent = countRows(rows);
+  $('kSec').textContent = secs;
+  $('kPage').textContent = pageCount;
+  $('kRow').textContent = rows.length;
+
+  const sheetName = 'CS-' + (meta.equipment || 'Document');
+  $('sheetTitle').textContent = sheetName;
+
+  $('foot').innerHTML =
+    `<b>Source:</b> ${xmlEsc(meta.equipment || '—')} · ${xmlEsc(meta.dept || '—')} · URS ${xmlEsc(meta.ursno || '—')}` +
+    (meta.version ? ` · Version ${xmlEsc(meta.version)}` : '') +
+    `<br><b>Layout:</b> Requirement / Incepta Specification / Vendor Remarks — the same three columns as the CS file, with section bands and a merged title row.` +
+    `<br><b>Note:</b> the Vendor Remarks column is left blank for the supplier to complete.`;
+
+  $('result').style.display = 'block';
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ---------- download ---------- */
+$('dl').addEventListener('click', async () => {
+  if (!builtRows) return;
+  const sheetName = 'CS-' + (builtMeta.equipment || 'Document');
+  const blob = buildXlsx(builtRows, sheetName);
+  const base = (builtMeta.equipment || 'URS').replace(/[^A-Za-z0-9 \-_]/g, '').trim() || 'URS';
+  const fname = 'CS_' + base + '.xlsx';
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
+
+$('print').addEventListener('click', () => window.print());
+
+resetBtn.addEventListener('click', () => {
+  pickedFile = null; builtRows = null; builtMeta = null;
+  fileCard.innerHTML = ''; fileInput.value = '';
+  $('result').style.display = 'none';
+  convertBtn.style.display = 'inline-block';
+  convertBtn.disabled = true;
+  resetBtn.style.display = 'none';
+  clearStatus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+/* pdf.js worker */
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
 </script>
-<script src="./theme.js?v=2" defer></script>
-
-<script type="module" src="./ai-assistant.js"></script>
-</body></html>
+</body>
+</html>
