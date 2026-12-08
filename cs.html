@@ -1443,33 +1443,35 @@ function refineCSRows(sourceRows){
     return parent && child ? { parent, child } : null;
   };
 
-  // Detect multiple lettered parameters in any requirement's specification cell.
-  // No fixed section names are used: this applies to every row in every section.
+  // Detect lettered sub-items in every requirement/specification cell.
+  // No section names are hard-coded, so this applies to Design, Performance,
+  // Safety, Calibration, Documentation, and any other section.
   const splitLetteredParameters = value => {
     const source = String(value || '').replace(/\r/g, ' ').replace(/\n/g, ' ');
     const markerRe = /(?:^|[\s(])([a-z])\)\s*/gi;
     const markers = [];
     let match;
     while ((match = markerRe.exec(source))) {
-      const markerStart = match.index + (/^[\\s(]/.test(match[0]) ? 1 : 0);
+      const markerStart = match.index + (/^[\s(]/.test(match[0]) ? 1 : 0);
       markers.push({ letter: match[1].toLowerCase(), start: markerStart, contentStart: markerRe.lastIndex });
     }
     if (markers.length < 2) return null;
 
-    // Avoid treating arbitrary prose such as "a) ..." as a list unless markers
-    // progress alphabetically. Gaps (a,b,d,e) are valid and retained.
+    // Accept alphabetically ordered markers, including gaps such as a,b,d,e.
     const sequence = markers.map(m => m.letter.charCodeAt(0));
     if (sequence.some((n, i) => i && n <= sequence[i - 1])) return null;
 
+    const preamble = normWs(source.slice(0, markers[0].start)).replace(/[:\-–—]\s*$/, '');
     const parts = [];
     for (let n = 0; n < markers.length; n++) {
       const marker = markers[n];
       const nextMarker = markers[n + 1];
       const bodyEnd = nextMarker ? nextMarker.start : source.length;
-      let body = normWs(source.slice(marker.contentStart, bodyEnd));
-      if (n === 0) body = body.replace(/^parameters?\s*:?\s*/i, '');
+      const body = normWs(source.slice(marker.contentStart, bodyEnd));
       if (!body) continue;
 
+      // Split a short parameter name from its value only when a clear boundary
+      // is present. Otherwise keep the complete text in the specification cell.
       let cut = -1;
       const qualifier = /\s+(?=(?:NMT|NLT|NOT MORE THAN|NOT LESS THAN|MAX(?:IMUM)?|MIN(?:IMUM)?)\b)/i.exec(body);
       if (qualifier && qualifier.index > 1 && qualifier.index <= 70) cut = qualifier.index;
@@ -1491,29 +1493,34 @@ function refineCSRows(sourceRows){
         if (capitalValue && capitalValue[1].split(/\s+/).length >= 2) cut = capitalValue[1].length;
       }
 
-      const label = cut > 0 ? normWs(body.slice(0, cut)) : body;
-      const spec = cut > 0 ? normWs(body.slice(cut)) : '';
-      parts.push({ letter: marker.letter, label, spec });
+      parts.push({
+        letter: marker.letter,
+        label: cut > 0 ? normWs(body.slice(0, cut)) : '',
+        spec: cut > 0 ? normWs(body.slice(cut)) : body
+      });
     }
-    return parts.length >= 2 ? parts : null;
+    if (parts.length < 2) return null;
+    parts.preamble = preamble;
+    return parts;
   };
 
-  const addRequirement = (row, label, parentAlreadyAdded = false) => {
+  const addRequirement = (row, label) => {
     const lettered = splitLetteredParameters(row.b);
     if (!lettered) {
-      out.push({ ...row, kind: parentAlreadyAdded ? 'subrow' : (row.kind || 'row'), a: label });
+      out.push({ ...row, kind: 'subrow', a: label });
       return;
     }
 
-    // If the row itself is a child of a dash-separated heading, retain that
-    // child heading as its own row before its lettered sub-items.
-    if (label) out.push({ ...row, kind: 'subrow', a: label, b: '', c: '' });
+    // Keep any introductory word (e.g. "Parameters") instead of dropping it.
+    if (label) out.push({ ...row, kind: 'subrow', a: label, b: lettered.preamble, c: '' });
+    else if (lettered.preamble) out.push({ kind: 'subrow', a: '', b: lettered.preamble, c: '' });
+
     for (const part of lettered) {
       out.push({
         ...row,
         kind: 'subrow',
-        a: part.letter + ') ' + part.label,
-        b: part.spec,
+        a: part.label ? part.letter + ') ' + part.label : part.letter + ')',
+        b: part.spec
       });
     }
   };
@@ -1522,9 +1529,7 @@ function refineCSRows(sourceRows){
     const row = rows[i];
     if (row.kind !== 'row') { out.push(row); i++; continue; }
 
-    // First group any repeated "Parent – Child" headings. This runs before
-    // lettered-parameter splitting so headings such as "Design – Capacity"
-    // are grouped under "Design" regardless of the section name.
+    // Group consecutive Parent – Child headings for any parent name.
     const first = splitParent(row.a);
     if (first) {
       let end = i + 1;
@@ -1536,19 +1541,16 @@ function refineCSRows(sourceRows){
       if (end - i >= 2) {
         out.push({ kind: 'parent', a: first.parent, b: '', c: '' });
         for (let j = i; j < end; j++) {
-          const parsed = splitParent(rows[j].a);
-          addRequirement(rows[j], parsed.child, true);
+          addRequirement(rows[j], splitParent(rows[j].a).child);
         }
         i = end;
         continue;
       }
-      // Even a single "Parent – Child" row can contain a lettered list.
-      // Keep the parent visible and refine the child list without requiring
-      // a second sibling heading.
-      const lettered = splitLetteredParameters(row.b);
-      if (lettered) {
+
+      // A single Parent – Child row may still contain several lettered items.
+      if (splitLetteredParameters(row.b)) {
         out.push({ kind: 'parent', a: first.parent, b: '', c: '' });
-        addRequirement(row, first.child, true);
+        addRequirement(row, first.child);
         i++;
         continue;
       }
@@ -1556,8 +1558,8 @@ function refineCSRows(sourceRows){
 
     const lettered = splitLetteredParameters(row.b);
     if (lettered) {
-      out.push({ kind: 'parent', a: normWs(row.a) || 'Parameters', b: '', c: '' });
-      addRequirement(row, '', true);
+      out.push({ kind: 'parent', a: normWs(row.a) || 'Parameters', b: lettered.preamble, c: '' });
+      addRequirement(row, '');
       i++;
       continue;
     }
