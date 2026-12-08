@@ -8,7 +8,6 @@ on:
       - wrangler.jsonc
       - .assetsignore
       - functions/api/assistant.js
-      - functions/api/convert.js
       - .github/workflows/deploy-cloudflare-worker.yml
   workflow_dispatch:
 
@@ -50,92 +49,13 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify deployed URS-to-CS converter build
-        id: verify-converter
-        env:
-          DEPLOYED_BY_GITHUB_ACTIONS: ${{ steps.cloudflare-credentials.outputs.available }}
-        run: |
-          set -euo pipefail
-          EXPECTED_BUILD="$(node - <<'NODE'
-          const fs = require('node:fs');
-          const source = fs.readFileSync('functions/api/convert.js', 'utf8');
-          const marker = 'build:"';
-          const start = source.indexOf(marker);
-          const end = start < 0 ? -1 : source.indexOf('"', start + marker.length);
-          if (start < 0 || end < 0) {
-            console.error('Could not identify the converter build identifier in functions/api/convert.js');
-            process.exit(1);
-          }
-          process.stdout.write(source.slice(start + marker.length, end));
-          NODE
-          )"
-          HEALTH_URL="https://docuworks-studio.shuvokh97.workers.dev/api/convert"
-          echo "Expected converter build: ${EXPECTED_BUILD}"
-          echo "Checking live Worker: ${HEALTH_URL}"
-
-          verified=false
-          for attempt in $(seq 1 6); do
-            if response="$(curl --silent --show-error --fail --max-time 8 "${HEALTH_URL}")"; then
-              if RESPONSE_JSON="${response}" EXPECTED_BUILD="${EXPECTED_BUILD}" node - <<'NODE'
-          let data;
-          try {
-            data = JSON.parse(process.env.RESPONSE_JSON || '');
-          } catch {
-            console.error('Worker health endpoint did not return valid JSON.');
-            process.exit(1);
-          }
-          const expected = process.env.EXPECTED_BUILD;
-          const actual = data?.diagnostic?.build || 'missing';
-          const ok = data?.status === 'ok' &&
-            data?.configured === true &&
-            data?.diagnostic?.workersAIBindingPresent === true &&
-            actual === expected;
-          console.log(JSON.stringify({
-            status: data?.status,
-            configured: data?.configured,
-            workersAIBindingPresent: data?.diagnostic?.workersAIBindingPresent,
-            expectedBuild: expected,
-            liveBuild: actual,
-            verified: ok
-          }, null, 2));
-          process.exit(ok ? 0 : 1);
-          NODE
-              then
-                verified=true
-                break
-              fi
-            fi
-            echo "Attempt ${attempt}/6: the live Worker is not yet reporting the expected build. Retrying in 3 seconds..."
-            sleep 3
-          done
-
-          if [ "${verified}" != "true" ]; then
-            echo "::error::Deployment verification failed. The live Worker did not report the source build and active AI binding. The deployment must not be considered successful."
-            exit 1
-          fi
-
-          {
-            echo "## Cloudflare Worker deployment verified"
-            echo ""
-            echo "- **Worker:** docuworks-studio"
-            echo "- **Converter build:** ${EXPECTED_BUILD}"
-            echo "- **AI binding:** active"
-            echo "- **Health endpoint:** ${HEALTH_URL}"
-            echo "- **Source commit:** ${GITHUB_SHA}"
-            if [ "${DEPLOYED_BY_GITHUB_ACTIONS}" = "true" ]; then
-              echo "- **Deployment method:** deployed by this GitHub Actions workflow"
-            else
-              echo "- **Deployment method:** existing Cloudflare deployment (read-only verification; no deployment token configured)"
-            fi
-            echo "- **Result:** live Worker matches the build in this commit"
-          } >> "${GITHUB_STEP_SUMMARY}"
-
       - name: Verify deployed AI Agent backend
         run: |
           set -euo pipefail
           response="$(curl --fail --silent --show-error https://docuworks-studio.shuvokh97.workers.dev/api/assistant)"
           echo "$response"
           echo "$response" | grep -q '"agentMode":true'
+          echo "$response" | grep -q '"bindingConfigured":true'
           echo "$response" | grep -q '"agentBuild":"2026-11-16-agent-v1"'
 
       - name: Verify download proxy route
@@ -154,17 +74,7 @@ jobs:
           set -euo pipefail
           if [ "${JOB_STATUS}" = "success" ]; then
             STATE="success"
-            BUILD="$(node - <<'NODE'
-          const fs = require('node:fs');
-          const source = fs.readFileSync('functions/api/convert.js', 'utf8');
-          const marker = 'build:"';
-          const start = source.indexOf(marker);
-          const end = start < 0 ? -1 : source.indexOf('"', start + marker.length);
-          if (start < 0 || end < 0) process.exit(1);
-          process.stdout.write(source.slice(start + marker.length, end));
-          NODE
-          )"
-            DESCRIPTION="Live Worker verified: ${BUILD}"
+            DESCRIPTION="Live Worker verified: DocuWorks AI Agent and download proxy"
           else
             STATE="failure"
             DESCRIPTION="Cloudflare deployment or live Worker verification failed"
