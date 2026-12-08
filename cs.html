@@ -1464,9 +1464,14 @@ function refineCSRows(sourceRows){
       if (!body) continue;
 
       let cut = -1;
+      // Keep acceptance qualifiers (NMT/NLT etc.) with the specification, not its heading.
+      const qualifier = /\s+(?=(?:NMT|NLT|NOT MORE THAN|NOT LESS THAN|MAX(?:IMUM)?|MIN(?:IMUM)?)\b)/i.exec(body);
+      if (qualifier && qualifier.index > 1 && qualifier.index <= 60) cut = qualifier.index;
       // Strong, low-risk boundaries: numeric values and sentence-style descriptions.
-      const numeric = /\s+(?=\d+(?:[.,]\d+)?\s*(?:%|g|mg|kg|mm|cm|s|sec|hours?|days?)?(?:\s|$))/i.exec(body);
-      if (numeric && numeric.index > 1 && numeric.index <= 60) cut = numeric.index;
+      if (cut < 0) {
+        const numeric = /\s+(?=\d+(?:[.,]\d+)?\s*(?:%|g|mg|kg|mm|cm|s|sec|hours?|days?)?(?:\s|$))/i.exec(body);
+        if (numeric && numeric.index > 1 && numeric.index <= 60) cut = numeric.index;
+      }
 
       if (cut < 0) {
         const sentence = /\s+(?=(?:The|It|Shall|Should|Must|Can|Will|Is|Are|Has|Have)\b)/.exec(body);
