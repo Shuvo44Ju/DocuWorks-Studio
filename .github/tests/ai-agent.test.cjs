@@ -217,13 +217,13 @@ test("Project 360 uses the same agent while preserving its separate Apply-to-mod
 
 
 test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs", () => {
-  assert.match(csPage, /tesseract\\.js@5\\/dist\\/tesseract\\.min\\.js/);
-  assert.match(csPage, /Tesseract\\.createWorker\\('eng', 1/);
-  assert.match(csPage, /page\\.render\\(\\{ canvasContext: context, viewport \\}\\)/);
-  assert.match(csPage, /viewport\\.convertToPdfPoint/);
-  assert.match(csPage, /async function readPdf\\(file, statusCb, forceOcr = false\\)/);
-  assert.match(csPage, /Retrying all pages with OCR/);
-  assert.doesNotMatch(csPage, /This PDF has no text layer/);
+  assert.ok(csPage.includes("tesseract.js@5/dist/tesseract.min.js"));
+  assert.ok(csPage.includes("Tesseract.createWorker('eng', 1"));
+  assert.ok(csPage.includes("page.render({ canvasContext: context, viewport }).promise"));
+  assert.ok(csPage.includes("viewport.convertToPdfPoint"));
+  assert.ok(csPage.includes("async function readPdf(file, statusCb, forceOcr = false)"));
+  assert.ok(csPage.includes("Retrying all pages with OCR"));
+  assert.ok(!csPage.includes("This PDF has no text layer"));
 });
 
 test("offline app cache includes the imported agent tools module", () => {
