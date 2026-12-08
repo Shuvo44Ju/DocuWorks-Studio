@@ -715,6 +715,10 @@ function pageRows(pg, cols, carry){
       });
 
   for (const l of lines) {
+    const lineText = normWs(l.items.map(i => i.str).join(' '));
+    // Do not let page footers or revision-history tables become part of the
+    // final requirement when OCR has missed their cell boundaries.
+    if (/revision history|reason for revision|revision date|version no\.?|format no\.?/i.test(lineText)) continue;
     const cells = ['', '', ''];
     for (const it of l.items) {
       const token = normWs(it.str);
