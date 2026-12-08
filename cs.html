@@ -50,6 +50,30 @@
 <div class="text-center space-y-2"><div class="inline-flex items-center justify-center w-12 h-12 bg-blue-100 text-blue-600 rounded-xl font-bold text-xl mb-2">▤</div><h1 class="text-2xl font-extrabold text-slate-900">URS to CS Converter</h1><p class="text-sm text-slate-500">Upload a URS PDF or Word document and convert its requirements into your original CS Excel template.</p><p class="text-xs font-semibold text-blue-700">Template-preserving conversion engine</p></div>
 <div id="drop-zone" tabindex="0" role="button" aria-label="Choose or drop a URS file" class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-8 text-center bg-slate-50 hover:bg-blue-50/50 transition-all cursor-pointer group"><input type="file" id="urs-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden"><div class="space-y-3 pointer-events-none"><svg class="mx-auto h-12 w-12 text-slate-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a4 4 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg><p class="text-base font-semibold text-slate-700">Drop your URS PDF or DOCX here</p><p class="text-xs text-slate-400 mt-1">or click to browse</p></div></div>
 <div id="file-info" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-4 items-center justify-between"><div class="min-w-0"><p id="file-name" class="text-sm font-semibold truncate"></p><p id="file-size" class="text-xs text-slate-400"></p></div><button id="remove-file-btn" class="text-xs text-slate-500 hover:text-red-600 p-2">Remove</button></div>
+<section id="batch-panel" class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+ <div class="flex items-center justify-between gap-3 flex-wrap">
+  <div><h2 class="text-sm font-bold text-slate-800">Batch Conversion</h2><p class="text-xs text-slate-500 mt-1">Select multiple URS PDFs or DOCX files. Each document is converted separately.</p></div>
+  <span class="rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700">Sequential processing</span>
+ </div>
+ <input type="file" id="batch-urs-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple class="hidden">
+ <div class="flex flex-wrap gap-2">
+  <button type="button" id="batch-pick-btn" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-700">Choose multiple URS files</button>
+  <button type="button" id="batch-clear-btn" disabled class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-400 disabled:cursor-not-allowed">Clear</button>
+ </div>
+ <div id="batch-selection" class="hidden rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+  <p id="batch-selection-count" class="text-xs font-semibold text-slate-700"></p>
+  <ul id="batch-selection-list" class="max-h-36 space-y-1 overflow-y-auto text-xs text-slate-500"></ul>
+  <button type="button" id="batch-convert-btn" disabled class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">Convert Selected Files</button>
+ </div>
+ <div id="batch-progress" class="hidden rounded-lg border border-blue-100 bg-blue-50 p-3">
+  <p id="batch-progress-text" class="text-xs font-semibold text-blue-800" aria-live="polite"></p>
+ </div>
+ <div id="batch-results" class="hidden space-y-2">
+  <div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-slate-800">Individual Excel Downloads</h3><span id="batch-results-summary" class="text-xs text-slate-500"></span></div>
+  <div id="batch-results-list" class="space-y-2"></div>
+  <p class="text-[11px] text-slate-500">Each successful file has its own Download Excel button. No combined archive is created.</p>
+ </div>
+</section>
 <section id="row-review-panel" class="hidden rounded-xl border border-slate-200 bg-white p-4 space-y-3">
  <div><h2 id="row-review-title" class="text-sm font-bold text-slate-800">Detected requirements</h2><p id="row-review-summary" class="text-xs text-slate-600 mt-1"></p></div>
  <div id="row-review-content" class="space-y-3 max-h-[520px] overflow-y-auto"></div>
@@ -69,7 +93,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-<script src="./file-reader.js?v=resilient-urs-file-read-20261116-v1"></script><script src="./core.js?v=cs-partial-scan-block-columns-20261206-v4"></script><script src="./builder.js?v=cs-urs-hierarchy-cleanup-20261207-v2"></script><script src="./ai-config.js?v=cloudflare-endpoint-20261112"></script>
+<script src="./file-reader.js?v=resilient-urs-file-read-20261116-v1"></script><script src="./core.js?v=cs-partial-scan-block-columns-20261206-v4"></script><script src="./builder.js?v=cs-urs-hierarchy-cleanup-20261208-v1"></script><script src="./ai-config.js?v=cloudflare-endpoint-20261112"></script>
 <script>
 'use strict';
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -88,6 +112,7 @@ async function openPdfDocument(source){
 // lookup errors while keeping the document fully local in the browser.
 const $=id=>document.getElementById(id), zone=$('drop-zone'), input=$('urs-input'), info=$('file-info'), btn=$('convert-btn'), err=$('error-text'), prog=$('progress-container'), bar=$('progress-bar'), status=$('status-text'), pct=$('progress-percent'), elapsedLabel=$('elapsed-text'), rowReviewPanel=$('row-review-panel'), rowReviewTitle=$('row-review-title'), rowReviewSummary=$('row-review-summary'), rowReviewContent=$('row-review-content'), rowReviewNote=$('row-review-note');
 let file=null, progressValue=0, conversionStage='Waiting to start';
+let batchFiles=[], batchResults=[], batchObjectUrls=[], batchBusy=false;
 let workflowStep='inspect', sourcePreflight=null, sourceMeta={equipmentName:'',ursNumber:'',referenceDocumentNumber:'',version:'',department:''}, pendingParsed=null;
 function error(m){err.textContent=m;err.classList.remove('hidden')}
 function clearError(){err.textContent='';err.classList.add('hidden')}
@@ -839,6 +864,212 @@ async function createCsWorkbook(){
  btn.textContent='Create Another CS File';
  setReady(true);
 }
+
+function renderBatchSelection(){
+ const selection=$('batch-selection'), list=$('batch-selection-list'), count=$('batch-selection-count');
+ list.replaceChildren();
+ count.textContent=batchFiles.length+' file(s) selected';
+ for(const item of batchFiles){
+  const li=document.createElement('li');
+  li.className='truncate';
+  li.textContent=item.name+' · '+formatFileSize(item.size);
+  list.appendChild(li);
+ }
+ selection.classList.toggle('hidden',batchFiles.length===0);
+ $('batch-clear-btn').disabled=batchBusy||(!batchFiles.length&&!batchResults.length);
+ $('batch-clear-btn').className='rounded-lg border px-4 py-2 text-sm font-semibold '+(batchBusy||(!batchFiles.length&&!batchResults.length)?'border-slate-200 bg-white text-slate-400 cursor-not-allowed':'border-slate-300 bg-white text-slate-700 hover:border-red-300 hover:text-red-700');
+ $('batch-convert-btn').disabled=batchBusy||batchFiles.length===0;
+}
+function clearBatchResults(){
+ for(const url of batchObjectUrls)URL.revokeObjectURL(url);
+ batchObjectUrls=[];
+ batchResults=[];
+ $('batch-results-list').replaceChildren();
+ $('batch-results').classList.add('hidden');
+ $('batch-results-summary').textContent='';
+}
+function renderBatchResults(){
+ const root=$('batch-results-list');
+ root.replaceChildren();
+ const successCount=batchResults.filter(item=>item.status==='success').length;
+ const failedCount=batchResults.filter(item=>item.status==='failed').length;
+ const skippedCount=batchResults.filter(item=>item.status==='skipped').length;
+ $('batch-results-summary').textContent=successCount+' ready · '+failedCount+' failed'+(skippedCount?' · '+skippedCount+' skipped':'');
+ $('batch-results').classList.remove('hidden');
+ for(const item of batchResults){
+  const card=document.createElement('div');
+  card.className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3';
+  const details=document.createElement('div');
+  details.className='min-w-0 flex-1';
+  const name=document.createElement('p');
+  name.className='truncate text-xs font-semibold text-slate-800';
+  name.textContent=item.name;
+  const meta=document.createElement('p');
+  meta.className='mt-1 text-[11px] '+(item.status==='success'?'text-emerald-700':item.status==='failed'?'text-red-700':'text-slate-500');
+  meta.textContent=item.status==='success'
+   ? item.rowCount+' requirement row(s) · '+(item.ai===false?'Local extraction — review carefully':'AI extraction ready')
+   : item.status==='skipped'?'Not processed: '+item.message:item.message;
+  details.append(name,meta);
+  card.appendChild(details);
+  if(item.status==='success'&&item.blob){
+   const link=document.createElement('a');
+   link.className='inline-flex shrink-0 items-center justify-center rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700';
+   link.href=item.url;
+   link.download=item.downloadName;
+   link.textContent='Download Excel';
+   link.setAttribute('aria-label','Download Excel for '+item.name);
+   card.appendChild(link);
+  }else{
+   const state=document.createElement('span');
+   state.className='shrink-0 text-xs font-bold '+(item.status==='failed'?'text-red-700':'text-slate-500');
+   state.textContent=item.status==='failed'?'Failed':'Skipped';
+   card.appendChild(state);
+  }
+  root.appendChild(card);
+ }
+}
+async function snapshotBatchFile(original){
+ const ext=String(original.name||'').toLowerCase().split('.').pop();
+ if(!['pdf','docx'].includes(ext))throw new Error('Only PDF and DOCX files are supported.');
+ if(Number(original.size)>50*1024*1024)throw new Error('File exceeds the 50 MB per-file limit.');
+ let bytes;
+ if(typeof CSFileReader!=='undefined'&&typeof CSFileReader.readBytes==='function')bytes=await CSFileReader.readBytes(original);
+ else if(typeof original.arrayBuffer==='function')bytes=await original.arrayBuffer();
+ else throw new Error('This browser could not read the selected file.');
+ if(!bytes||!bytes.byteLength)throw new Error('The selected file is empty or could not be read.');
+ if(bytes.byteLength>50*1024*1024)throw new Error('File exceeds the 50 MB per-file limit.');
+ return new File([bytes],original.name,{type:original.type||'',lastModified:original.lastModified||Date.now()});
+}
+async function buildBatchWorkbook(parsed){
+ const model={
+  equipmentName:parsed.equipmentName,
+  ursNumber:parsed.ursNumber,
+  referenceDocumentNumber:parsed.referenceDocumentNumber,
+  version:parsed.version,
+  department:parsed.department,
+  layout:parsed.layout||'equipment',
+  sheets:parsed.sheets
+ };
+ const built=CSBuilder.createWorkbook(model);
+ const bytes=await built.workbook.xlsx.writeBuffer();
+ return {
+  blob:new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),
+  downloadName:CSBuilder.getFilename(model),
+  rowCount:(parsed.sheets||[]).flatMap(sheet=>sheet.rows||[]).filter(row=>row.type==='row').length
+ };
+}
+function uniqueBatchDownloadName(name,usedNames){
+ const raw=String(name||'CS File.xlsx');
+ const dot=raw.toLowerCase().endsWith('.xlsx')?raw.slice(0,-5):raw;
+ let candidate=dot+'.xlsx',counter=2;
+ while(usedNames.has(candidate.toLowerCase()))candidate=dot+' ('+(counter++)+').xlsx';
+ usedNames.add(candidate.toLowerCase());
+ return candidate;
+}
+async function runBatchConversion(){
+ if(batchBusy||!batchFiles.length)return;
+ if(!window.ExcelJS||!window.CSBuilder){error('A required workbook library did not load. Refresh the page and retry.');return;}
+ clearError();
+ clearBatchResults();
+ batchBusy=true;
+ $('batch-convert-btn').disabled=true;
+ $('batch-pick-btn').disabled=true;
+ $('batch-clear-btn').disabled=true;
+ const originalState={file,sourcePreflight,sourceMeta:{...sourceMeta},pendingParsed,workflowStep,conversionStage,progressValue};
+ const usedNames=new Set();
+ let quotaReached=false;
+ const selected=batchFiles.slice();
+ $('batch-progress').classList.remove('hidden');
+ try{
+  for(let index=0;index<selected.length;index++){
+   const original=selected[index];
+   $('batch-progress-text').textContent='Converting file '+(index+1)+' of '+selected.length+': '+original.name;
+   batchResults.push({name:original.name,status:'processing',message:'Preparing source document…'});
+   renderBatchResults();
+   const resultIndex=batchResults.length-1;
+   try{
+    file=await snapshotBatchFile(original);
+    sourcePreflight=null;
+    pendingParsed=null;
+    sourceMeta={equipmentName:'',ursNumber:'',referenceDocumentNumber:'',version:'',department:''};
+    progressValue=0;
+    bar.style.width='0%';bar.setAttribute('aria-valuenow','0');pct.textContent='0%';elapsedLabel.textContent='';
+    const ext=file.name.toLowerCase().split('.').pop();
+    conversionStage='Reading '+file.name;
+    sourcePreflight=ext==='pdf'?await parsePdf(file,true):await parseDocx(file);
+    metadataFromParsed(sourcePreflight);
+    const overrides={equipmentName:sourceMeta.equipmentName,ursNumber:sourceMeta.ursNumber};
+    conversionStage='Extracting '+file.name+' with AI';
+    const parsed=await extractWithAI(file,sourcePreflight,overrides);
+    parsed.equipmentName=String(parsed.equipmentName||sourceMeta.equipmentName||'').trim();
+    parsed.ursNumber=String(parsed.ursNumber||sourceMeta.ursNumber||'').trim();
+    parsed.referenceDocumentNumber=parsed.referenceDocumentNumber||sourceMeta.referenceDocumentNumber;
+    parsed.version=parsed.version||sourceMeta.version;
+    parsed.department=parsed.department||sourceMeta.department;
+    const built=await buildBatchWorkbook(parsed);
+    const url=URL.createObjectURL(built.blob);
+    batchObjectUrls.push(url);
+    batchResults[resultIndex]={
+     name:original.name,status:'success',message:'Ready',blob:built.blob,url,
+     downloadName:uniqueBatchDownloadName(built.downloadName,usedNames),
+     rowCount:built.rowCount,ai:parsed.ai!==false
+    };
+    renderBatchResults();
+   }catch(fileError){
+    const message=String(fileError?.message||fileError||'Unknown conversion error');
+    batchResults[resultIndex]={name:original.name,status:'failed',message};
+    renderBatchResults();
+    if(/daily quota|daily free allocation|daily allowance|quota.*exhaust|neurons/i.test(message)){
+     quotaReached=true;
+     for(let rest=index+1;rest<selected.length;rest++){
+      batchResults.push({name:selected[rest].name,status:'skipped',message:'Cloudflare AI daily allowance is exhausted.'});
+     }
+     renderBatchResults();
+     break;
+    }
+   }finally{
+    try{if(sourcePreflight?._pdfDocument&&typeof sourcePreflight._pdfDocument.destroy==='function')await sourcePreflight._pdfDocument.destroy();}catch(cleanupError){console.warn('PDF cleanup skipped:',cleanupError);}
+   }
+  }
+ }finally{
+  file=originalState.file;
+  sourcePreflight=originalState.sourcePreflight;
+  sourceMeta=originalState.sourceMeta;
+  pendingParsed=originalState.pendingParsed;
+  workflowStep=originalState.workflowStep;
+  conversionStage=originalState.conversionStage;
+  progressValue=originalState.progressValue;
+  batchBusy=false;
+  $('batch-convert-btn').disabled=batchFiles.length===0;
+  $('batch-pick-btn').disabled=false;
+  $('batch-clear-btn').disabled=false;
+  $('batch-progress-text').textContent=quotaReached
+   ?'Batch stopped because the Cloudflare AI daily allowance was exhausted. Download completed files individually and retry the skipped files after the allowance resets.'
+   :'Batch complete. Use each Download Excel button to download the workbooks separately.';
+  renderBatchSelection();
+  renderBatchResults();
+  if(!file){prog.classList.add('hidden');}
+ }
+}
+$('batch-pick-btn').addEventListener('click',()=>$('batch-urs-input').click());
+$('batch-urs-input').addEventListener('change',()=>{
+ if(batchBusy)return;
+ clearError();
+ clearBatchResults();
+ batchFiles=Array.from($('batch-urs-input').files||[]);
+ renderBatchSelection();
+ if(batchFiles.length)$('batch-progress').classList.add('hidden');
+});
+$('batch-clear-btn').addEventListener('click',()=>{
+ if(batchBusy)return;
+ clearBatchResults();
+ batchFiles=[];
+ $('batch-urs-input').value='';
+ $('batch-progress').classList.add('hidden');
+ renderBatchSelection();
+});
+$('batch-convert-btn').addEventListener('click',runBatchConversion);
+
 btn.addEventListener('click',async()=>{
  clearError();
  if(!file)return;
