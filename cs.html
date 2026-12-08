@@ -785,7 +785,9 @@ function collectItems(pages, cols){
       if (/^\d{2}$/.test(sl) && /Initial creation/i.test(req)) continue;
       if (/^Page \d+ of \d+$/i.test(sl)) continue;
 
-      if (!sl && items.length && desc) {
+      if (!sl && !req && items.length && desc) {
+        // A blank left and middle cell is a true continuation line. A row
+        // with a requirement label but a missing serial number is still real.
         items[items.length - 1].desc += '\n' + desc;
         continue;
       }
