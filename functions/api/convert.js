@@ -194,7 +194,7 @@ function evidenceTokens(value) {
   return String(value || "")
     .normalize("NFKC")
     .replace(/\u00ad/g, "")
-    .replace(/-\s*\n\s*/g, "")
+    .replace(/\[\s*-?\d+\s*\]/g, " ")\n    .replace(/-\s*\n\s*/g, "")
     .toLocaleLowerCase()
     .match(/\d+(?:[.,]\d+)?|[\p{L}]+/gu) || [];
 }
@@ -745,7 +745,7 @@ async function handlePost({ request, env }) {
       error:"This AI request supports up to " + MAX_PAGE_COUNT + " PDF pages per batch. The converter should split larger PDFs automatically."
     },413,origin);
     sourceEvidencePages = pageImages.map(page => ({ page: Number(page?.page), text: String(page?.text || "") })).filter(page => Number.isInteger(page.page) && page.page > 0);
-    sourceEvidenceText = sourceEvidencePages.map(page => page.text).filter(Boolean).join("\n");
+    sourceEvidenceText = sourceEvidencePages.map(page => page.text.replace(/\[\s*-?\d+\s*\]/g, " ")).filter(Boolean).join("\n");
     for (let i=0;i<pageImages.length;i++) {
       const page = pageImages[i];
       if (!page || !Number.isInteger(page.page) || page.page < 1 ||
@@ -910,7 +910,7 @@ export async function onRequestGet({request,env}) {
     architecture:"Mixture of Experts (4B active parameters)",
     reasoningEffort:"medium",
     diagnostic:{
-      build:"cs-evidence-audit-and-continuity-20261208-v1",
+      build:"cs-evidence-audit-and-continuity-20261208-v2",
       workersAIBindingPresent:bindingPresent,
       assetsBindingPresent:Boolean(env?.ASSETS),
       anthropicApiKeyRequired:false
