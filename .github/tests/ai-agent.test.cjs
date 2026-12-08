@@ -238,6 +238,61 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(csPage.includes(String.raw`[/^troubleshooting\b/, 'Troubleshooting']`));
   assert.ok(csPage.includes(String.raw`replace(/^[»›•▪◦·]+\s*/u`));
 
+  assert.ok(csPage.includes("if (pg.num === 1) {"));
+  assert.ok(csPage.includes("if (!hasRequirementsTable) continue;"));
+  assert.ok(csPage.includes("function isNumberedRowMarker(value)"));
+  assert.ok(csPage.includes("function inferredSectionForRequirement(value)"));
+  assert.ok(csPage.includes("pg.height * 0.765"));
+  assert.ok(csPage.includes("const bodyReqLeft = requirementStarts.length"));
+  assert.ok(csPage.includes("revision history|reason for revision|revision date|version no"));
+  assert.ok(csPage.includes("Equipment\\s*Name"));
+
+  // Exercise the actual parser helpers against a compact scanned-URS layout:
+  // first uploaded page contains requirements, a serial is OCR-misread, and
+  // the last specification continues at the top of the next page.
+  const parserStart = csPage.indexOf("/* ---------- small helpers ---------- */");
+  const parserEnd = csPage.indexOf("/* ============================================================\n   DOCX reading");
+  assert.ok(parserStart >= 0 && parserEnd > parserStart, "CS parser helper region should be found");
+  const parserSandbox = {};
+  vm.runInNewContext(
+    csPage.slice(parserStart, parserEnd) +
+      "\nglobalThis.__csParser = { collectItems, buildRows };",
+    parserSandbox
+  );
+  const word = (str, x, y) => ({str, x, y, w:20, h:8});
+  const page = (num, items) => ({num, width:595, height:842, ocr:true, pageChars:0, items});
+  const sourcePages = [
+    page(1, [
+      word("1.",70,640), word("General",124,640), word("Information.",180,640),
+      word("14",70,620), word("Description",124,620), word("First page requirement.",245,620),
+      word("2.",70,600), word("Functional",124,600), word("/ Operational Requirements",175,600),
+      word("121",70,580), word("Design parameters",124,580), word("Technical Data:",245,580),
+      word("(a) First half of design specification,",245,565)
+    ]),
+    page(2, [
+      word("Descriptions",245,650),
+      word("second half of design specification.",245,638),
+      word("2.2",70,620), word("Controlling system",124,620), word("(a) Touch screen operated.",245,620),
+      word("Qualification documents",124,600), word("(a) Equipment commissioning.",245,600),
+      word("Calibration & Maintenance support",124,580), word("(a) Technical support for one year.",245,580)
+    ])
+  ];
+  const parsedItems = parserSandbox.__csParser.collectItems(sourcePages, null);
+  const designItem = parsedItems.find(item => /Design parameters/i.test(item.req));
+  assert.ok(designItem, "design requirement on the first uploaded page should be retained");
+  assert.match(designItem.desc, /First half of design specification/);
+  assert.match(designItem.desc, /second half of design specification/);
+  const built = parserSandbox.__csParser.buildRows(
+    {equipment:"Precision Balance",ursno:"IPL/URS/MBD/085"},
+    parsedItems
+  );
+  const builtSections = built.filter(row => row.kind === "section").map(row => row.a);
+  assert.ok(builtSections.includes("1. General Information"));
+  assert.ok(builtSections.includes("2. Functional / Operational Requirements"));
+  assert.ok(builtSections.includes("4. Validation Aspects / Regulatory Requirements"));
+  assert.ok(builtSections.includes("5. Maintenance / Yearly Calibration"));
+  assert.ok(built.some(row => row.kind === "row" && row.a === "Description" && /First page requirement/.test(row.b)));
+
   const inlineScripts = [...csPage.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).filter(script => script.trim());
   assert.ok(inlineScripts.length > 0, "CS Maker inline script should be present");
