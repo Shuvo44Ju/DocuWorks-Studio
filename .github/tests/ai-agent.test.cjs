@@ -229,6 +229,10 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(csPage.includes("if (carriedItem && ri === 0)"));
   assert.ok(csPage.includes("carriedItem.desc = desc || ''"));
   assert.ok(csPage.includes("if (!forceOcr && pages[i].pageChars >= 120) continue;"));
+  assert.ok(csPage.includes("Training topics are explicit sub-headings"));
+  assert.ok(csPage.includes("const headingText = normWs(text)"));
+  assert.ok(csPage.includes("keep"));
+
   const inlineScripts = [...csPage.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).filter(script => script.trim());
   assert.ok(inlineScripts.length > 0, "CS Maker inline script should be present");
