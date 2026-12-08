@@ -224,6 +224,10 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(csPage.includes("async function readPdf(file, statusCb, forceOcr = false)"));
   assert.ok(csPage.includes("Retrying all pages with OCR"));
   assert.ok(!csPage.includes("This PDF has no text layer"));
+  assert.ok(csPage.includes("rows.push([carry.sl || '', carry.req || '', carry.desc || ''])"));
+  assert.ok(csPage.includes("if (carriedItem && ri === 0)"));
+  assert.ok(csPage.includes("carriedItem.desc = desc || ''"));
+  assert.ok(csPage.includes("if (!forceOcr && pages[i].pageChars >= 120) continue;"));
 });
 
 test("offline app cache includes the imported agent tools module", () => {
