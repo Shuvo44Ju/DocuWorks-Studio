@@ -928,20 +928,15 @@ async function handlePost({ request, env }) {
     const outputRowCount = data.sections.reduce((count, section) =>
       count + (Array.isArray(section.requirements) ? section.requirements.length : 0), 0);
     if (allowEmptyPdfPage && outputRowCount === 0) {
-      const recoveredRows = localReferenceRowsAsFallback(referenceStructureRaw, sourceEvidencePages);
-      if (recoveredRows.length) {
-        const pageNumbers = sourceEvidencePages.map(page => page.page).filter(Number.isInteger);
-        data.sections = [{
-          title: "Recovered local PDF table candidates — review required",
-          requirements: recoveredRows
-        }];
-        data.rowCount = recoveredRows.length;
-        data.warnings = Array.isArray(data.warnings) ? data.warnings : [];
-        data.warnings.push("AI extraction returned no usable rows for PDF page(s) " +
-          (pageNumbers.join(", ") || "unknown") +
-          ". Local PDF table candidates were inserted as a review-only fallback; verify every row against the source.");
-        usedLocalReferenceFallback = true;
-      }
+      // Do not turn rough local OCR candidates into CS requirements. The local
+      // parser can fragment table cells, mix columns, and include page furniture.
+      // Empty PDF pages are valid (cover/continuation pages); if every page is
+      // empty, the browser must stop rather than export a misleading workbook.
+      const pageNumbers = sourceEvidencePages.map(page => page.page).filter(Number.isInteger);
+      data.warnings = Array.isArray(data.warnings) ? data.warnings : [];
+      data.warnings.push("AI extraction returned no verified requirement rows for PDF page(s) " +
+        (pageNumbers.join(", ") || "unknown") +
+        ". Local OCR candidates were deliberately not exported because their table-cell alignment could not be verified. Retry extraction or check the source page.");
     }
     const validationMs = Date.now() - validationStartedAt;
     data.model = MODEL;
@@ -986,7 +981,7 @@ export async function onRequestGet({request,env}) {
     architecture:"Mixture of Experts (4B active parameters)",
     reasoningEffort:"medium",
     diagnostic:{
-      build:"cs-evidence-audit-and-continuity-20261208-v5",
+      build:"cs-no-unverified-ocr-fallback-20261208-v6",
       workersAIBindingPresent:bindingPresent,
       assetsBindingPresent:Boolean(env?.ASSETS),
       anthropicApiKeyRequired:false
