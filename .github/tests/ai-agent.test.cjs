@@ -1,4 +1,5 @@
 const test = require("node:test");
+const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -228,6 +229,10 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(csPage.includes("if (carriedItem && ri === 0)"));
   assert.ok(csPage.includes("carriedItem.desc = desc || ''"));
   assert.ok(csPage.includes("if (!forceOcr && pages[i].pageChars >= 120) continue;"));
+  const inlineScripts = [...csPage.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)]
+    .map(match => match[1]).filter(script => script.trim());
+  assert.ok(inlineScripts.length > 0, "CS Maker inline script should be present");
+  for (const script of inlineScripts) assert.doesNotThrow(() => new vm.Script(script));
 });
 
 test("offline app cache includes the imported agent tools module", () => {
