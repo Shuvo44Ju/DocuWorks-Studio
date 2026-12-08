@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, "../..");
 const assistant = fs.readFileSync(path.join(root, "ai-assistant.js"), "utf8");
 const backend = fs.readFileSync(path.join(root, "functions/api/assistant.js"), "utf8");
 const project360 = fs.readFileSync(path.join(root, "project360.html"), "utf8");
+const csPage = fs.readFileSync(path.join(root, "cs.html"), "utf8");
 
 test("agent navigation is restricted to real DocuWorks pages", () => {
   assert.deepEqual(AgentTools.routes, {
@@ -212,6 +213,17 @@ test("Project 360 uses the same agent while preserving its separate Apply-to-mod
   assert.match(project360, /Apply to 3D model/);
   assert.match(project360, /confirmDesignBtn/);
   assert.match(project360, /applyPendingDesign\(\)/);
+});
+
+
+test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs", () => {
+  assert.match(csPage, /tesseract\\.js@5\\/dist\\/tesseract\\.min\\.js/);
+  assert.match(csPage, /Tesseract\\.createWorker\\('eng', 1/);
+  assert.match(csPage, /page\\.render\\(\\{ canvasContext: context, viewport \\}\\)/);
+  assert.match(csPage, /viewport\\.convertToPdfPoint/);
+  assert.match(csPage, /async function readPdf\\(file, statusCb, forceOcr = false\\)/);
+  assert.match(csPage, /Retrying all pages with OCR/);
+  assert.doesNotMatch(csPage, /This PDF has no text layer/);
 });
 
 test("offline app cache includes the imported agent tools module", () => {
