@@ -528,6 +528,7 @@ async function readPdf(file, statusCb, forceOcr = false){
       num: p,
       items,
       width: page.view[2] - page.view[0],
+      height: page.view[3] - page.view[1],
       pageChars
     });
     if (statusCb) statusCb('Reading PDF page ' + p + ' of ' + pdf.numPages + '…');
@@ -566,9 +567,16 @@ function toLines(items, tol = 3.2){
   const sorted = items.slice().sort((a, b) => (b.y - a.y) || (a.x - b.x));
   const lines = [];
   for (const it of sorted) {
-    let line = lines.find(l => Math.abs(l.y - it.y) <= tol);
+    // OCR word boxes can sit on slightly different baselines on a skewed scan.
+    // Compare against the running line center, not only the first word.
+    let line = null;
+    for (const candidate of lines) {
+      const distance = Math.abs(candidate.y - it.y);
+      if (distance <= tol && (!line || distance < Math.abs(line.y - it.y))) line = candidate;
+    }
     if (!line) { line = { y: it.y, items: [] }; lines.push(line); }
     line.items.push(it);
+    line.y += (it.y - line.y) / line.items.length;
   }
   lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
   lines.sort((a, b) => b.y - a.y);
@@ -580,7 +588,7 @@ function toLines(items, tol = 3.2){
    "Descriptions (..."), so scan a window of lines and take the x of each label. */
 function findColumns(pages){
   for (const pg of pages) {
-    const lines = toLines(pg.items);
+    const lines = toLines(pg.items, pg.ocr ? 5.5 : 3.2);
     for (let i = 0; i < lines.length; i++) {
       const win = lines.slice(i, i + 4);
       const flat = win.flatMap(l => l.items);
@@ -617,8 +625,41 @@ function findColumns(pages){
 /* Turn one page's lines into table rows [sl, req, desc].
    A new row starts when the Sl.No. column has content; every other line is a
    continuation of the row above it, appended to whichever column it sits in. */
+function isNumberedRowMarker(value){
+  // OCR often loses the decimal point in serials (1.1 -> 11 / 14).
+  // A numeric first-column cell is still a row boundary; its exact number
+  // is not used to rewrite the requirement text.
+  return /^\s*\d+(?:\s*[.)]\s*\d*)?\s*$/.test(normWs(value));
+}
+
+function isKnownRequirementHeading(value){
+  const text = normWs(value).replace(/[.:]+$/, '').toLowerCase();
+  if (!text) return false;
+  return ITEM_ALIAS.some(([pattern]) => pattern.test(text)) ||
+    /^(?:calibration\s*&\s*maintenance|calibration\s+and\s+maintenance)/i.test(text);
+}
+
+function sectionInfo(sl, req, desc){
+  // Section headings can be split between the first two columns by OCR.
+  // Ignore only tiny punctuation/digit artefacts in the description column.
+  const description = normWs(desc);
+  if (description && !/^[\d\s|.,:;_~\-–—=]+$/.test(description)) return null;
+  const text = normWs((sl || '') + ' ' + (req || '')).toLowerCase();
+  if (/general\s+information/.test(text))
+    return { number: '1', title: 'General Information' };
+  if (/functional[\s/]*operational/.test(text))
+    return { number: '2', title: 'Functional / Operational Requirements' };
+  if (/utility\s+services/.test(text))
+    return { number: '3', title: 'Utility Services' };
+  if (/validation\s+aspects/.test(text))
+    return { number: '4', title: 'Validation Aspects / Regulatory Requirements' };
+  if (/yearly\s+calibration/.test(text))
+    return { number: '5', title: 'Maintenance / Yearly Calibration' };
+  return null;
+}
+
 function pageRows(pg, cols, carry){
-  const allLines = toLines(pg.items);
+  const allLines = toLines(pg.items, pg.ocr ? 5.5 : 3.2);
   const c1 = cols ? cols.c1 : pg.width * 0.211;
   const c2 = cols ? cols.c2 : pg.width * 0.391;
   const rows = [];
@@ -634,32 +675,44 @@ function pageRows(pg, cols, carry){
     const t = l.items.map(i => i.str).join(' ');
     if (/Sl\.?\s*No\.?/i.test(t) && /Requirements?/i.test(t)) { headerY = l.y; break; }
   }
-  // The header itself can wrap onto a second line ("mitigation plan)"), so
-  // also drop any line that is part of the header block.
-  const lines = headerY === null ? allLines : allLines.filter(l => {
-    if (l.y >= headerY - 1) return false;
-    const t = l.items.map(i => i.str).join(' ');
-    if (/^mitigation plan\)?$/i.test(t)) return false;
-    if (/^Descriptions?\b/i.test(t)) return false;
-    return true;
-  });
+  // If OCR misses the printed table header, exclude the page banner by its
+  // vertical position. The table on these URS templates begins below the
+  // equipment / URS metadata block.
+  const lines = headerY === null
+    ? allLines.filter(l => l.y <= (pg.height ? pg.height * 0.79 : pg.width * 1.1))
+    : allLines.filter(l => {
+        if (l.y >= headerY - 1) return false;
+        const t = l.items.map(i => i.str).join(' ');
+        if (/^mitigation plan\)?$/i.test(t)) return false;
+        if (/^Descriptions?\b/i.test(t)) return false;
+        return true;
+      });
 
   for (const l of lines) {
     const cells = ['', '', ''];
     for (const it of l.items) {
+      const token = normWs(it.str);
+      // Table borders are frequently read as vertical bars by OCR. They are
+      // layout, not cell data, and must never create a false row.
+      if (!token || /^[|\\/_~\-–—=]+$/.test(token)) continue;
       let ci;
       if (it.x < c1 - 8) ci = 0;
       else if (it.x < c2 - 8) ci = 1;
       else ci = 2;
-      cells[ci] = cells[ci] ? cells[ci] + ' ' + it.str : it.str;
+      cells[ci] = cells[ci] ? cells[ci] + ' ' + token : token;
     }
     const [sl, req, desc] = cells.map(normWs);
+    if (!sl && !req && !desc) continue;
 
-    const startsRow = sl !== '';
-    if (startsRow || !rows.length) {
+    const isSection = !!sectionInfo(sl, req, desc);
+    const hasNumber = isNumberedRowMarker(sl);
+    const hasNamedRequirement = isKnownRequirementHeading(req);
+    const startsRow = isSection || hasNumber || hasNamedRequirement || !rows.length;
+    if (startsRow) {
       rows.push([sl, req, desc]);
     } else {
       const last = rows[rows.length - 1];
+      if (sl) last[0] = last[0] ? last[0] + ' ' + sl : sl;
       if (req) last[1] = last[1] ? last[1] + ' ' + req : req;
       if (desc) last[2] = last[2] ? last[2] + '\n' + desc : desc;
     }
@@ -669,7 +722,7 @@ function pageRows(pg, cols, carry){
 /* page-1 metadata */
 function readMeta(pg){
   const meta = {};
-  const lines = toLines(pg.items);
+  const lines = toLines(pg.items, pg.ocr ? 5.5 : 3.2);
   for (let i = 0; i < lines.length; i++) {
     const txt = lines[i].items.map(x => x.str).join(' ');
     if (/Facility\/Utility\/Equipment\s*Name/i.test(txt)) {
@@ -792,27 +845,17 @@ function buildRows(meta, items){
 
   for (const it of items) {
     const sl = it.sl || '';
-    // A section heading is "N. Title". The title can be split across the
-    // Sl.No. and Requirements columns by the PDF's own line wrapping, so join
-    // them and require that there is no real description.
-    const descTxt = (it.desc || '').trim();
-    const looksSection = /^\d+\.\s*\S/.test(sl) && (!descTxt || /^[\.\s]*$/.test(descTxt));
-    if (looksSection) {
+    const detectedSection = sectionInfo(sl, it.req, it.desc);
+    if (detectedSection) {
       flush();
-      const num = sl.match(/^(\d+)\./)[1];
-      const joined = (sl + ' ' + (it.req || '')).replace(/\s+/g, ' ').trim();
-      let body = joined.replace(/^\d+\.\s*/, '').replace(/[:\.]+$/, '');
-      // "Ope rational" -> "Operational": a word split by the PDF's line wrap.
-      body = body.replace(/\b([A-Z][a-z]{1,3}) ([a-z]{3,})/g, (m, a, b) => a + b);
-      curSec = num + '. ' + titlecase(body);
+      curSec = detectedSection.number + '. ' + detectedSection.title;
       rows.push({ kind: 'section', a: curSec, b: '', c: '' });
       continue;
     }
-    if (/^\d+\.\d+$/.test(sl)) { curItems.push(it); continue; }
-    if (!sl && curItems.length && (it.desc || '').trim()) {
-      curItems[curItems.length - 1].desc += '\n' + it.desc;
-      continue;
-    }
+    // Once inside a section, preserve every parsed requirement row. OCR
+    // serials are advisory only: a missed/garbled decimal point must not make
+    // an otherwise readable row disappear.
+    if ((it.req || '').trim() || (it.desc || '').trim()) curItems.push(it);
   }
   flush();
   return rows;
