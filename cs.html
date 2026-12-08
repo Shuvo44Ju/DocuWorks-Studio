@@ -1451,7 +1451,8 @@ function refineCSRows(sourceRows){
     const markers = [];
     let match;
     while ((match = markerRe.exec(source))) {
-      markers.push({ letter: match[1].toLowerCase(), end: markerRe.lastIndex });
+      const markerStart = match.index + (/^[\\s(]/.test(match[0]) ? 1 : 0);
+      markers.push({ letter: match[1].toLowerCase(), start: markerStart, contentStart: markerRe.lastIndex });
     }
     if (markers.length < 2) return null;
 
@@ -1463,12 +1464,9 @@ function refineCSRows(sourceRows){
     const parts = [];
     for (let n = 0; n < markers.length; n++) {
       const marker = markers[n];
-      let body = normWs(source.slice(marker.end, n + 1 < markers.length ? source.search(/(?:^|[\s(])[a-z]\)\s*/i, marker.end) + marker.end : source.length));
-      // The previous slice boundary calculation is replaced below using the
-      // next marker's exact start, so no text between markers is lost.
       const nextMarker = markers[n + 1];
-      const nextStart = nextMarker ? nextMarker.end - (source.slice(0, nextMarker.end).match(/[a-z]\)\s*$/i)?.[0]?.length || 0) : source.length;
-      body = normWs(source.slice(marker.end, nextStart));
+      const bodyEnd = nextMarker ? nextMarker.start : source.length;
+      let body = normWs(source.slice(marker.contentStart, bodyEnd));
       if (n === 0) body = body.replace(/^parameters?\s*:?\s*/i, '');
       if (!body) continue;
 
