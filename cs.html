@@ -610,18 +610,18 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
      const lastRow=lastSection?lastSection.requirements[lastSection.requirements.length-1]:null;
      const lastPath=Array.isArray(lastRow?.parentPath)?lastRow.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[];
      const numberedParent=[...previousRows].reverse().map(row=>
-      row.path.find(value=>/^\\s*\\d{1,2}\\.\\d+(?:\\.\\d+)?\\b/.test(value))||
-      (/^\\s*\\d{1,2}\\.\\d+(?:\\.\\d+)?\\b/.test(row.requirement)?row.requirement:'')
+      row.path.find(value=>/^\s*\d{1,2}\.\d+(?:\.\d+)?\b/.test(value))||
+      (/^\s*\d{1,2}\.\d+(?:\.\d+)?\b/.test(row.requirement)?row.requirement:'')
      ).find(Boolean)||'';
      const previousTail=previousRows.map(row=>
       [row.section,row.path.join(' / '),row.requirement,row.specification].filter(Boolean).join(' | ')
-     ).join('\\n');
+     ).join('\n');
      const activeTableHint=lastSection?'CROSS-PAGE TABLE CONTINUATION: Previous page ended in section "'+
       String(lastSection.title||'')+'". Last extracted row: "'+String(lastRow?.requirement||'')+
       '". Its parent path: "'+(lastPath.join(' / ')||'not identified')+'".'+
       (numberedParent?' Latest numbered parent requirement visible in the preceding rows: "'+numberedParent+'".':'')+
       ' If this page begins with blank Sl. No. and Requirements cells, keep all continuation description bullets under that latest numbered requirement until a new numbered table row appears. Do not attach (j), (k), (l) continuation points to the last leaf parameter and do not promote them to a new section.':'';
-     continuationContext=[recentSections.join('\\n\\n'),previousTail,activeTableHint].filter(Boolean).join('\\n\\n').slice(-10000);
+     continuationContext=[recentSections.join('\n\n'),previousTail,activeTableHint].filter(Boolean).join('\n\n').slice(-10000);
    }
    const mergedRowCount=combined.sections.reduce((count,section)=>count+(Array.isArray(section.requirements)?section.requirements.length:0),0);
    if(mergedRowCount<1)throw new Error('No requirement/specification rows were extracted from any PDF page. Check that the PDF contains readable requirement tables or text. No Excel file was generated.');
