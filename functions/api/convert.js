@@ -934,7 +934,67 @@ async function handlePost({ request, env }) {
 
   try {
     const validationStartedAt = Date.now();
-    const extracted = extractJson(result);
+    let extracted = extractJson(result);
+    let usedTextRecovery = false;
+    const extractedRowCount = value => (Array.isArray(value?.sections) ? value.sections : [])
+      .reduce((count, section) => count + (Array.isArray(section?.requirements) ? section.requirements.length : 0), 0);
+
+    // If vision extraction returns no rows for a page that has local table
+    // candidates, make one focused text-first recovery attempt. The candidates
+    // are evidence to verify, not rows to export directly.
+    if (extension === "pdf" && extractedRowCount(extracted) === 0) {
+      let recoveryRows = [];
+      try {
+        const reference = JSON.parse(referenceStructureRaw || "{}");
+        recoveryRows = Array.isArray(reference?.rows)
+          ? reference.rows.filter(row => row?.type === "row").slice(0, 120)
+          : [];
+      } catch {}
+      if (recoveryRows.length) {
+        usedTextRecovery = true;
+        const recoveryMessages = [
+          {
+            role: "system",
+            content: "You are a precise URS table recovery engine. Extract only real requirement rows supported by the supplied PDF page text and local table candidates. The candidates may contain OCR errors or mixed columns: verify each candidate against the page text. Do not invent, complete, normalize, or guess any value. If wording or cell alignment is uncertain, retain only the clearly supported text and set reviewRequired=true with a specific reviewReason. Return one JSON object with equipmentName, ursNumber, referenceDocumentNumber, version, department, title, warnings, layout, and sections. Each section has title and requirements. Each requirement must include requirement, specification, parentPath, sourcePages, sourceQuote, confidence, reviewRequired, and reviewReason. Keep main numbered sections separate. Keep lower-level subsection labels in parentPath. Preserve exact source order and wording. If the supplied candidates contain genuine table rows, do not return an empty requirements array."
+          },
+          {
+            role: "user",
+            content: "Recover the requirement/specification rows from this PDF page. Source page text (the text layer is the authority for exact wording and values):\n" +
+              sourceEvidencePages.map(page => "PAGE " + page.page + "\n" + page.text).join("\n\n").slice(0, 60000) +
+              "\n\nLOCAL TABLE CANDIDATES (unverified; use only after checking against page text):\n" +
+              JSON.stringify(recoveryRows).slice(0, 90000) +
+              (continuationContext ? "\n\nPREVIOUS PAGE CONTEXT (hierarchy only):\n" + continuationContext : "") +
+              "\n\nReturn only the required JSON object. Every output row must cite its actual source page and include a short verbatim sourceQuote from that page. Do not return metadata, headers, signatures, page numbers, or empty section placeholders as requirements."
+          }
+        ];
+        try {
+          const recoveryResult = await env.AI.run(MODEL, {
+            messages: recoveryMessages,
+            max_tokens: 10000,
+            temperature: 0,
+            top_p: 0.9,
+            chat_template_kwargs: { enable_thinking: false }
+          });
+          const recovered = extractJson(recoveryResult);
+          if (extractedRowCount(recovered) > 0) {
+            extracted = recovered;
+            result = recoveryResult;
+            inferenceMs += Number(recoveryResult?.usage?.total_time_ms || 0);
+            console.log("Workers AI text-first recovery returned rows", {
+              pageNumbers: sourceEvidencePages.map(page => page.page),
+              rowCount: extractedRowCount(recovered)
+            });
+          } else {
+            console.warn("Workers AI text-first recovery also returned zero rows", {
+              pageNumbers: sourceEvidencePages.map(page => page.page),
+              candidateCount: recoveryRows.length
+            });
+          }
+        } catch (recoveryError) {
+          console.error("Workers AI text-first recovery failed:", recoveryError);
+        }
+      }
+    }
     // A PDF page can legitimately contain only a cover, contents, or a section heading.
     // Allow that individual page to return zero rows; the browser merges all pages and
     // still rejects the whole PDF if no requirement rows exist anywhere.
@@ -978,6 +1038,7 @@ async function handlePost({ request, env }) {
       outputRowCount: data.sections.reduce((count, section) =>
         count + (Array.isArray(section.requirements) ? section.requirements.length : 0), 0),
       usedLocalReferenceFallback,
+      usedTextRecovery,
       localReferenceCandidateCount: (() => {
         try {
           const candidates = JSON.parse(referenceStructureRaw || "{}")?.rows;
@@ -1007,7 +1068,7 @@ export async function onRequestGet({request,env}) {
     architecture:"Mixture of Experts (4B active parameters)",
     reasoningEffort:"medium",
     diagnostic:{
-      build:"cs-flat-requirement-breadcrumbs-20261208-v7",
+      build:"cs-zero-row-text-recovery-20261208-v8",
       workersAIBindingPresent:bindingPresent,
       assetsBindingPresent:Boolean(env?.ASSETS),
       anthropicApiKeyRequired:false
