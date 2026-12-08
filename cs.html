@@ -492,7 +492,7 @@ async function ocrPdfPage(page, worker, pageNumber, pageCount, statusCb){
 }
 
 /* Read embedded PDF text first; use local English OCR for scanned or sparse pages. */
-async function readPdf(file, statusCb){
+async function readPdf(file, statusCb, forceOcr = false){
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   const pages = [];
@@ -513,7 +513,7 @@ async function readPdf(file, statusCb){
         h: it.height || Math.abs(it.transform[3]) || 10,
       }));
     const pageChars = items.reduce((sum, it) => sum + it.str.length, 0);
-    if (pageChars < 120) needsOcr = true;
+    if (forceOcr || pageChars < 120) needsOcr = true;
     pages.push({
       num: p,
       items,
@@ -1170,27 +1170,40 @@ convertBtn.addEventListener('click', async () => {
       if (!items.length) throw new Error('No requirement table found in this .docx. The converter looks for a table with Sl. No. / Requirements / Description columns.');
     } else if (name.endsWith('.pdf')) {
       setStatus('Extracting text from the PDF…', 'info');
-      const pages = await readPdf(pickedFile, message => setStatus(message, 'info'));
+      const updatePdfStatus = message => setStatus(message, 'info');
+      let pages = await readPdf(pickedFile, updatePdfStatus);
       pageCount = pages.length;
 
-      const totalChars = pages.reduce((a, p) => a + p.items.reduce((b, i) => b + i.str.length, 0), 0);
-      if (totalChars < 40) {
-        throw new Error('The PDF text and OCR extraction both returned too little readable text. Check that the pages are clear, upright, and readable, then try again.');
-      }
-
-      const cols = findColumns(pages);
-      meta = readMeta(pages[0]);
-      if (!meta.ursno) {
-        for (const pg of pages) {
-          const t = pg.items.map(i => i.str).join(' ');
-          const m = t.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9\/\-\.]{3,})/i);
-          if (m) { meta.ursno = m[1]; break; }
+      const extractPdfRows = sourcePages => {
+        const columns = findColumns(sourcePages);
+        const sourceMeta = readMeta(sourcePages[0]);
+        if (!sourceMeta.ursno) {
+          for (const pg of sourcePages) {
+            const t = pg.items.map(i => i.str).join(' ');
+            const m = t.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9\/\-\.]{3,})/i);
+            if (m) { sourceMeta.ursno = m[1]; break; }
+          }
         }
+        return { meta: sourceMeta, items: collectItems(sourcePages, columns) };
+      };
+
+      let extracted = extractPdfRows(pages);
+      meta = extracted.meta;
+      items = extracted.items;
+
+      // A PDF can have a partial or badly positioned hidden text layer. If
+      // normal table parsing finds no rows, retry every page with OCR.
+      if (!items.length) {
+        updatePdfStatus('The PDF text layer did not reveal the requirement table. Retrying all pages with OCR…');
+        pages = await readPdf(pickedFile, updatePdfStatus, true);
+        pageCount = pages.length;
+        extracted = extractPdfRows(pages);
+        meta = extracted.meta;
+        items = extracted.items;
       }
-      items = collectItems(pages, cols);
 
       if (!items.length) {
-        throw new Error('No requirement rows found. The converter expects a table with Sl. No. / Requirements / Description columns.');
+        throw new Error('No requirement rows could be identified, even after OCR. Check that the PDF is clear, upright, and contains a requirement table with Sl. No. / Requirements / Description columns.');
       }
     } else {
       throw new Error('Please upload a .pdf or .docx file.');
