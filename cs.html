@@ -1369,7 +1369,7 @@ convertBtn.addEventListener('click', async () => {
   }
 });
 
-function countRows(rows){ return rows.filter(r => r.kind === 'row').length; }
+function countRows(rows){ return rows.filter(r => r.kind === 'row' || r.kind === 'subrow').length; }
 
 function render(rows, meta, pageCount){
   const tbody = $('tbl').querySelector('tbody');
