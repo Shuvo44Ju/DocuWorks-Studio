@@ -284,12 +284,14 @@ function auditExtractionEvidence(data, sourcePages, fallbackText) {
           " (source-word match " + Math.round(metric.coverage * 100) + "%; missing numeric token(s): " +
           (metric.missingNumbers.join(", ") || "none") + "). Unsupported text was withheld: " +
           original.slice(0, 420);
-        item[field] = "";
+        // Keep the model's exact text for human review. Removing both the label and
+        // specification from low-overlap cells can erase every row on a scanned PDF.
         markEvidenceReview(item, reason);
         withheldCells++;
         if (warnings.length < 30) {
-          warnings.push("Source evidence check: withheld unsupported " + field + " from '" +
-            String(item.requirement || original).slice(0, 90) + "' on " + pageLabel + ".");
+          warnings.push("Source evidence check: flagged unsupported " + field + " in '" +
+            String(item.requirement || original).slice(0, 90) + "' on " + pageLabel +
+            "; text retained and marked for review.");
         }
       }
 
@@ -379,6 +381,48 @@ function removeDuplicateAggregateRows(data) {
     data.warnings.push(...warnings);
   }
   return data;
+}
+
+function localReferenceRowsAsFallback(referenceStructureRaw, sourcePages) {
+  let parsed;
+  try { parsed = JSON.parse(String(referenceStructureRaw || "")); }
+  catch { return []; }
+  const candidates = Array.isArray(parsed?.rows) ? parsed.rows : [];
+  const currentPages = (Array.isArray(sourcePages) ? sourcePages : [])
+    .map(page => Number(page?.page)).filter(number => Number.isInteger(number) && number > 0);
+  const fallbackPage = currentPages.length === 1 ? currentPages[0] : null;
+  const rows = [];
+  for (const candidate of candidates) {
+    if (candidate?.type !== "row") continue;
+    const reqLabel = String(candidate.label || "").trim();
+    const rawReq = String(candidate.req || "").trim();
+    const specification = String(candidate.desc || "").trim();
+    if (!rawReq && !reqLabel && !specification) continue;
+    const parentPath = reqLabel
+      ? [candidate.parent, candidate.group].map(value => String(value || "").trim()).filter(Boolean)
+      : [];
+    const requirement = reqLabel || rawReq;
+    const location = String(candidate.loc || "").trim();
+    const pageMatch = location.match(/(?:source\s+page(?:\(s\))?\s*:?\s*|\bpage\s+)(\d+)/i);
+    const pageNumber = pageMatch ? Number(pageMatch[1]) : fallbackPage;
+    const confidenceValue = Number(candidate.conf);
+    const confidence = Number.isFinite(confidenceValue)
+      ? Math.max(0, Math.min(1, confidenceValue > 1 ? confidenceValue / 100 : confidenceValue))
+      : 0;
+    rows.push({
+      requirement,
+      specification,
+      parentPath,
+      parentRequirement: parentPath.join(" / "),
+      parameterized: Boolean(parentPath.length),
+      sourcePages: pageNumber ? [pageNumber] : currentPages,
+      sourceQuote: String(candidate.raw || [rawReq, specification].filter(Boolean).join(" ")).slice(0, 1200),
+      confidence,
+      reviewRequired: true,
+      reviewReason: "The AI returned no usable requirement rows for this page. This row was recovered from the local PDF table parser only to prevent data loss. Verify its requirement/specification cell alignment and exact wording against the original PDF before use."
+    });
+  }
+  return rows;
 }
 
 function sourceHasExactNumericToken(sourceText, value) {
@@ -880,6 +924,25 @@ async function handlePost({ request, env }) {
     const numericAudited = removeUnsupportedBareNumbers(deduplicated, sourceEvidenceText);
     const hierarchyAudited = normalizeExtractedHierarchy(numericAudited);
     const data = normalizeForCsTemplate(hierarchyAudited, { allowEmpty: allowEmptyPdfPage });
+    let usedLocalReferenceFallback = false;
+    const outputRowCount = data.sections.reduce((count, section) =>
+      count + (Array.isArray(section.requirements) ? section.requirements.length : 0), 0);
+    if (allowEmptyPdfPage && outputRowCount === 0) {
+      const recoveredRows = localReferenceRowsAsFallback(referenceStructureRaw, sourceEvidencePages);
+      if (recoveredRows.length) {
+        const pageNumbers = sourceEvidencePages.map(page => page.page).filter(Number.isInteger);
+        data.sections = [{
+          title: "Recovered local PDF table candidates — review required",
+          requirements: recoveredRows
+        }];
+        data.rowCount = recoveredRows.length;
+        data.warnings = Array.isArray(data.warnings) ? data.warnings : [];
+        data.warnings.push("AI extraction returned no usable rows for PDF page(s) " +
+          (pageNumbers.join(", ") || "unknown") +
+          ". Local PDF table candidates were inserted as a review-only fallback; verify every row against the source.");
+        usedLocalReferenceFallback = true;
+      }
+    }
     const validationMs = Date.now() - validationStartedAt;
     data.model = MODEL;
     data.usage = result?.usage || null;
@@ -889,6 +952,17 @@ async function handlePost({ request, env }) {
       inputPreparationMs: inputPreparedAt - formParsedAt,
       inferenceMs,
       validationMs,
+      pageTextChars: sourceEvidenceText.length,
+      evidenceAudit: data.evidenceAudit || null,
+      outputRowCount: data.sections.reduce((count, section) =>
+        count + (Array.isArray(section.requirements) ? section.requirements.length : 0), 0),
+      usedLocalReferenceFallback,
+      localReferenceCandidateCount: (() => {
+        try {
+          const candidates = JSON.parse(referenceStructureRaw || "{}")?.rows;
+          return Array.isArray(candidates) ? candidates.filter(row => row?.type === "row").length : 0;
+        } catch { return 0; }
+      })(),
       workerTotalMs: Date.now() - requestStartedAt
     };
     return jsonResponse(data,200,origin);
@@ -912,7 +986,7 @@ export async function onRequestGet({request,env}) {
     architecture:"Mixture of Experts (4B active parameters)",
     reasoningEffort:"medium",
     diagnostic:{
-      build:"cs-evidence-audit-and-continuity-20261208-v3",
+      build:"cs-evidence-audit-and-continuity-20261208-v4",
       workersAIBindingPresent:bindingPresent,
       assetsBindingPresent:Boolean(env?.ASSETS),
       anthropicApiKeyRequired:false
