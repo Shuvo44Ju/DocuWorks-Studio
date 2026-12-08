@@ -100,6 +100,8 @@
   table.cs td.spec{width:52%}
   table.cs td.rem{width:18%;color:#9aa8b6}
   table.cs tr.sec td{background:#d9e1f2;font-weight:800;color:#1f4e78;font-size:12.5px}
+  table.cs tr.parent td{background:#d9e1f2;font-weight:800;color:#1f4e78;font-size:13px}
+  table.cs tr.subrow td.req{padding-left:30px;font-weight:600;color:#334b63}
   table.cs tr.title td{background:#1f4e78;color:#fff;font-weight:800;font-size:14px;text-align:center}
   table.cs tr:hover:not(.sec):not(.title) td{background:#f8fbfd}
 
@@ -172,7 +174,10 @@
         <h2 id="sheetTitle">CS File</h2>
         <span class="tag">Preview</span>
         <div style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap">
-          <button class="btn primary" id="dl">Download .xlsx</button>
+          <button class="btn primary" id="dl">Download Original .xlsx</button>
+          <button class="btn ghost" id="refine">Refine Excel</button>
+          <button class="btn primary" id="dlRefined" style="display:none">Download Refined .xlsx</button>
+          <button class="btn ghost" id="showOriginal" style="display:none">Show Original</button>
           <button class="btn ghost" id="print">Print / PDF</button>
         </div>
       </div>
@@ -1129,7 +1134,7 @@ function buildXlsx(rows, sheetName){
   for (const row of rows) {
     r++;
     const cells = [];
-    const styleFor = row.kind === 'title' ? 1 : row.kind === 'head' ? 2 : row.kind === 'section' ? 3 : 4;
+    const styleFor = row.kind === 'title' ? 1 : row.kind === 'head' ? 2 : (row.kind === 'section' || row.kind === 'parent') ? 3 : 4;
     const vals = [row.a, row.b, row.c];
 
     if (row.kind === 'title' || row.kind === 'section') {
@@ -1150,7 +1155,7 @@ function buildXlsx(rows, sheetName){
     let ht;
     if (row.kind === 'title') ht = 28;
     else if (row.kind === 'head') ht = 36;
-    else if (row.kind === 'section') ht = 16;
+    else if (row.kind === 'section' || row.kind === 'parent') ht = 18;
     else {
       const linesA = Math.ceil((String(row.a || '').length || 1) / 40);
       const linesB = Math.ceil((String(row.b || '').length || 1) / 58);
@@ -1241,6 +1246,7 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
 const $ = id => document.getElementById(id);
 let pickedFile = null;
 let builtRows = null;
+let refinedRows = null;
 let builtMeta = null;
 
 const drop = $('drop'), fileInput = $('file'), fileCard = $('fileCard');
@@ -1379,7 +1385,11 @@ function render(rows, meta, pageCount){
     } else if (r.kind === 'head') {
       tr.className = 'hrow';
       tr.innerHTML = `<td>${xmlEsc(r.a)}</td><td>${xmlEsc(r.b)}</td><td>${xmlEsc(r.c)}</td>`;
+    } else if (r.kind === 'parent') {
+      tr.className = 'parent';
+      tr.innerHTML = `<td>${xmlEsc(r.a)}</td><td></td><td></td>`;
     } else {
+      if (r.kind === 'subrow') tr.className = 'subrow';
       tr.innerHTML = `<td class="req">${xmlEsc(r.a)}</td><td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
     }
     tbody.appendChild(tr);
@@ -1405,24 +1415,97 @@ function render(rows, meta, pageCount){
 }
 
 /* ---------- download ---------- */
-$('dl').addEventListener('click', async () => {
-  if (!builtRows) return;
+function downloadRows(rows, suffix){
+  if (!rows || !builtMeta) return;
   const sheetName = 'CS-' + (builtMeta.equipment || 'Document');
-  const blob = buildXlsx(builtRows, sheetName);
+  const blob = buildXlsx(rows, sheetName);
   const base = (builtMeta.equipment || 'URS').replace(/[^A-Za-z0-9 \-_]/g, '').trim() || 'URS';
-  const fname = 'CS_' + base + '.xlsx';
-
+  const fname = 'CS_' + base + (suffix || '') + '.xlsx';
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = fname;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+$('dl').addEventListener('click', () => downloadRows(builtRows, ''));
+$('dlRefined').addEventListener('click', () => downloadRows(refinedRows, '_Refined'));
+
+function refineCSRows(sourceRows){
+  const rows = sourceRows.map(r => ({ ...r }));
+  const out = [];
+  const splitParent = value => {
+    const m = String(value || '').match(/^\s*(.+?)\s*[–—-]\s*(.+?)\s*$/);
+    if (!m) return null;
+    const parent = normWs(m[1]), child = normWs(m[2]);
+    if (!parent || !child) return null;
+    return { parent, child };
+  };
+
+  for (let i = 0; i < rows.length;) {
+    const row = rows[i];
+    if (row.kind !== 'row') { out.push(row); i++; continue; }
+
+    const first = splitParent(row.a);
+    if (first) {
+      let end = i + 1;
+      while (end < rows.length && rows[end].kind === 'row') {
+        const next = splitParent(rows[end].a);
+        if (!next || next.parent.toLowerCase() !== first.parent.toLowerCase()) break;
+        end++;
+      }
+      if (end - i >= 2) {
+        out.push({ kind: 'parent', a: first.parent, b: '', c: '' });
+        let previousChild = '';
+        for (let j = i; j < end; j++) {
+          const parsed = splitParent(rows[j].a);
+          const child = parsed.child;
+          const duplicate = child.toLowerCase() === previousChild;
+          out.push({ ...rows[j], kind: 'subrow', a: duplicate ? '' : child });
+          previousChild = child.toLowerCase();
+        }
+        i = end;
+        continue;
+      }
+    }
+
+    // Remove only exact, consecutive repetitions in the Requirement column.
+    // The row and its specification/vendor remarks are always retained.
+    let label = normWs(row.a);
+    const previous = out.length ? out[out.length - 1] : null;
+    if (label && previous && (previous.kind === 'row' || previous.kind === 'subrow') &&
+        normWs(previous.a).toLowerCase() === label.toLowerCase()) label = '';
+    out.push({ ...row, a: label });
+    i++;
+  }
+  return out;
+}
+
+$('refine').addEventListener('click', () => {
+  if (!builtRows) return;
+  refinedRows = refineCSRows(builtRows);
+  render(refinedRows, builtMeta, Number($('kPage').textContent) || 0);
+  $('dlRefined').style.display = 'inline-block';
+  $('showOriginal').style.display = 'inline-block';
+  $('refine').style.display = 'none';
+  setStatus('Refinement ready. The original Excel remains unchanged; download either version.', 'ok');
+});
+
+$('showOriginal').addEventListener('click', () => {
+  if (!builtRows) return;
+  render(builtRows, builtMeta, Number($('kPage').textContent) || 0);
+  $('showOriginal').style.display = 'none';
+  $('refine').style.display = 'inline-block';
+  setStatus('Original CS preview restored. Your refined copy is still available to download.', 'info');
 });
 
 $('print').addEventListener('click', () => window.print());
 
 resetBtn.addEventListener('click', () => {
-  pickedFile = null; builtRows = null; builtMeta = null;
+  pickedFile = null; builtRows = null; refinedRows = null; builtMeta = null;
+  $('dlRefined').style.display = 'none';
+  $('showOriginal').style.display = 'none';
+  $('refine').style.display = 'inline-block';
   fileCard.innerHTML = ''; fileInput.value = '';
   $('result').style.display = 'none';
   convertBtn.style.display = 'inline-block';
