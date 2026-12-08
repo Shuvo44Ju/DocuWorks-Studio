@@ -299,10 +299,15 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   for (const script of inlineScripts) assert.doesNotThrow(() => new vm.Script(script));
 });
 
-  const htmlClosures = [...csPage.matchAll(/<\\/html>/gi)];
-  assert.equal(htmlClosures.length, 1, "CS Maker must have exactly one closing HTML tag");
+  const htmlClose = csPage.toLowerCase().indexOf("</html>");
+  assert.ok(htmlClose >= 0, "CS Maker closing HTML tag should exist");
   assert.equal(
-    csPage.slice(htmlClosures[0].index + htmlClosures[0][0].length).trim(),
+    csPage.toLowerCase().indexOf("</html>", htmlClose + 7),
+    -1,
+    "CS Maker must have exactly one closing HTML tag"
+  );
+  assert.equal(
+    csPage.slice(htmlClose + 7).trim(),
     "",
     "No JavaScript or other content may appear after the CS Maker closing HTML tag"
   );
