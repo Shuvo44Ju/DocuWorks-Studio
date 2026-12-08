@@ -299,6 +299,14 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   for (const script of inlineScripts) assert.doesNotThrow(() => new vm.Script(script));
 });
 
+  const htmlClosures = [...csPage.matchAll(/<\\/html>/gi)];
+  assert.equal(htmlClosures.length, 1, "CS Maker must have exactly one closing HTML tag");
+  assert.equal(
+    csPage.slice(htmlClosures[0].index + htmlClosures[0][0].length).trim(),
+    "",
+    "No JavaScript or other content may appear after the CS Maker closing HTML tag"
+  );
+
 test("offline app cache includes the imported agent tools module", () => {
   const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
   assert.match(serviceWorker, /docuworks-studio-v\d+-[a-z0-9-]+/);
