@@ -738,7 +738,7 @@ function pageRows(pg, cols, carry){
     const isSection = !!sectionInfo(sl, req, desc);
     const hasNumber = isNumberedRowMarker(sl);
     const hasNamedRequirement = isKnownRequirementHeading(req);
-    const lineText = normWs(sl + ' ' + req + ' ' + desc);
+    const cellText = normWs(sl + ' ' + req + ' ' + desc);
     const startsRow = isSection || hasNumber || hasNamedRequirement || !rows.length;
     if (startsRow) {
       rows.push([sl, req, desc]);
@@ -746,7 +746,7 @@ function pageRows(pg, cols, carry){
       const last = rows[rows.length - 1];
       // Once a section band has been recognized, short OCR specks beneath it
       // are not continuation wording. Wait for the first actual requirement.
-      if (last && sectionInfo(last[0], last[1], last[2]) && lineText.length < 16) continue;
+      if (last && sectionInfo(last[0], last[1], last[2]) && cellText.length < 16) continue;
       if (pg.ocr && !sl && !req && desc.length <= 3 && !/^NA$/i.test(desc)) continue;
       if (sl) last[0] = last[0] ? last[0] + ' ' + sl : sl;
       if (req) last[1] = last[1] ? last[1] + ' ' + req : req;
