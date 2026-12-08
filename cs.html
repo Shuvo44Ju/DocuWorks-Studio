@@ -599,11 +599,20 @@ function findColumns(pages){
         // The header label "Descriptions" is indented further right than the
         // body text below it, so take the most common left edge of the body.
         const hist = {};
+        const requirementStarts = [];
         for (const page of pages) {
           for (const it of page.items) {
+            const token = normWs(it.str);
             if (it.x > rq.x + 40) {
               const k = Math.round(it.x);
               hist[k] = (hist[k] || 0) + 1;
+            }
+            // The "Requirements" header is centered inside its cell and is
+            // often farther right than the actual body text. Use the first
+            // repeated body-text edge as the left boundary instead.
+            if (it.x > page.width * 0.17 && it.x < page.width * 0.32 &&
+                token && !/^[|\\/_~\-–—=]+$/.test(token)) {
+              requirementStarts.push(it.x);
             }
           }
         }
@@ -615,7 +624,10 @@ function findColumns(pages){
         for (const k of keys) {
           if (hist[k] >= maxCount * 0.35) { c2 = k; break; }
         }
-        return { c1: rq.x, c2, width: pg.width };
+        const bodyReqLeft = requirementStarts.length
+          ? Math.min(...requirementStarts)
+          : rq.x;
+        return { c1: Math.min(rq.x, bodyReqLeft), c2, width: pg.width };
       }
     }
   }
@@ -645,7 +657,7 @@ function sectionInfo(sl, req, desc){
   // Section headings can be split between the first two columns by OCR.
   // Ignore only tiny punctuation/digit artefacts in the description column.
   const description = normWs(desc);
-  if (description && !/^[\d\s|.,:;_~\-–—=]+$/.test(description)) return null;
+  if (description.length > 2 && !/^[\d\s|.,:;_~\-–—=]+$/.test(description)) return null;
   const text = normWs((sl || '') + ' ' + (req || '')).toLowerCase();
   if (/general\s+information/.test(text))
     return { number: '1', title: 'General Information' };
@@ -709,11 +721,16 @@ function pageRows(pg, cols, carry){
     const isSection = !!sectionInfo(sl, req, desc);
     const hasNumber = isNumberedRowMarker(sl);
     const hasNamedRequirement = isKnownRequirementHeading(req);
+    const lineText = normWs(sl + ' ' + req + ' ' + desc);
     const startsRow = isSection || hasNumber || hasNamedRequirement || !rows.length;
     if (startsRow) {
       rows.push([sl, req, desc]);
     } else {
       const last = rows[rows.length - 1];
+      // Once a section band has been recognized, short OCR specks beneath it
+      // are not continuation wording. Wait for the first actual requirement.
+      if (last && sectionInfo(last[0], last[1], last[2]) && lineText.length < 16) continue;
+      if (pg.ocr && !sl && !req && desc.length <= 3 && !/^NA$/i.test(desc)) continue;
       if (sl) last[0] = last[0] ? last[0] + ' ' + sl : sl;
       if (req) last[1] = last[1] ? last[1] + ' ' + req : req;
       if (desc) last[2] = last[2] ? last[2] + '\n' + desc : desc;
