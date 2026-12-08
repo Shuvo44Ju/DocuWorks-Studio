@@ -898,6 +898,7 @@ async function handlePost({ request, env }) {
   }
 }
 
+// Keep the Worker static-asset copy synchronized with the converter page build marker.
 // Source change intentionally triggers the deployment workflow's live build verification.
 export async function onRequestGet({request,env}) {
   const origin=request.headers.get("Origin")||"";
