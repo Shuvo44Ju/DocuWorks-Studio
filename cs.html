@@ -537,7 +537,7 @@ async function readPdf(file, statusCb, forceOcr = false){
         }
       });
       for (let i = 0; i < pages.length; i++) {
-        if (pages[i].pageChars >= 120) continue;
+        if (!forceOcr && pages[i].pageChars >= 120) continue;
         const pageItems = await ocrPdfPage(pdfPages[i], worker, i + 1, pdf.numPages, statusCb);
         if (pageItems.length) {
           pages[i].items = pageItems;
@@ -612,7 +612,10 @@ function pageRows(pg, cols, carry){
   const c1 = cols ? cols.c1 : pg.width * 0.211;
   const c2 = cols ? cols.c2 : pg.width * 0.391;
   const rows = [];
-  if (carry) rows.push(carry);
+
+  // carry is an existing requirement item object from the previous page.
+  // Convert it to the same three-cell array shape used by all parsed rows.
+  if (carry) rows.push([carry.sl || '', carry.req || '', carry.desc || '']);
 
   // Everything above the "Sl. No. | Requirements" header is the page banner
   // (document title, equipment name, URS no., page x of y) — not table data.
@@ -653,7 +656,6 @@ function pageRows(pg, cols, carry){
   }
   return rows;
 }
-
 /* page-1 metadata */
 function readMeta(pg){
   const meta = {};
@@ -680,17 +682,32 @@ function readMeta(pg){
 /* collect requirement items from all pages */
 function collectItems(pages, cols){
   const items = [];
-  let carry = null;   // a row still open at the end of the previous page
+  let carry = null;   // the last row item may continue on the following page
 
   for (const pg of pages) {
     if (pg.num === 1) continue;
-    const rows = pageRows(pg, cols, carry);
+    const carriedItem = carry;
+    const rows = pageRows(pg, cols, carriedItem);
     carry = null;
 
     for (let ri = 0; ri < rows.length; ri++) {
       const cells = rows[ri];
+      if (!Array.isArray(cells)) {
+        throw new Error('The PDF row parser returned an invalid table row on page ' + pg.num + '. Please retry the document.');
+      }
       const isLast = ri === rows.length - 1;
       const [sl, req, desc] = cells;
+
+      // The first row is the previous page's final item. Update that same
+      // object with any continuation text found here instead of duplicating it.
+      if (carriedItem && ri === 0) {
+        carriedItem.sl = sl || '';
+        carriedItem.req = req || '';
+        carriedItem.desc = desc || '';
+        if (isLast) carry = carriedItem;
+        continue;
+      }
+
       if (!sl && !req && !desc) continue;
       if (/USER REQUIREMENT/i.test(sl)) continue;
       if (/^URS\s*No/i.test(sl)) continue;
@@ -711,14 +728,12 @@ function collectItems(pages, cols){
       }
       const item = { page: pg.num, sl, req, desc };
       items.push(item);
-      // The last row of a page may continue on the next one (a numbered item's
-      // sub-list can run over a page break), so always carry it forward.
+      // Preserve the last row for continuation at the next page break.
       if (isLast) carry = item;
     }
   }
   return items;
 }
-
 /* ============================================================
    Build the CS-file rows
    ============================================================ */
