@@ -1447,11 +1447,11 @@ function refineCSRows(sourceRows){
   // This is strictly an optional post-processing step; source extraction is untouched.
   const splitLetteredParameters = value => {
     const source = String(value || '').replace(/\r/g, ' ').replace(/\n/g, ' ');
-    const markerRe = /(?:^|\s)([a-z])\)\s*/gi;
+    const markerRe = /(?:^|[\s(])([a-z])\)\s*/gi;
     const markers = [];
     let match;
     while ((match = markerRe.exec(source))) {
-      const startAt = match.index + (match[0].startsWith(' ') ? 1 : 0);
+      const startAt = match.index + (/^[\s(]/.test(match[0]) ? 1 : 0);
       markers.push({ letter: match[1].toLowerCase(), start: startAt, end: markerRe.lastIndex });
     }
     if (markers.length < 2) return null;
