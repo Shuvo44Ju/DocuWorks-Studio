@@ -500,7 +500,7 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
  if(!healthResponse.ok||!healthData?.configured){
   throw new Error('The Cloudflare Worker responded, but its AI binding is not ready. HTTP '+healthResponse.status+'. '+String(healthData?.error||'AI binding status is false or missing.'));
  }
- const expectedWorkerBuild='cs-urs-table-hierarchy-20261207-v2';
+ const expectedWorkerBuild='cs-evidence-audit-and-continuity-20261208-v1';
  const liveWorkerBuild=String(healthData?.diagnostic?.build||'');
  if(liveWorkerBuild!==expectedWorkerBuild){
   throw new Error('The AI service has not received the latest CS extraction update. Live Worker build: '+(liveWorkerBuild||'unknown')+'. Required build: '+expectedWorkerBuild+'. No workbook was generated. The Cloudflare Worker must be deployed from the latest GitHub main branch before conversion can continue.');
@@ -598,12 +598,30 @@ async function extractWithAI(sourceFile,preflight,metadataOverrides){
      }).filter(Boolean);
      return section.title+(recentRows.length?'\nRecent hierarchy/leaf labels: '+recentRows.join('; '):'');
     });
-         const lastSection=combined.sections.slice().reverse().find(section=>Array.isArray(section.requirements)&&section.requirements.length);
+         const previousRows=combined.sections.slice(-3).flatMap(section=>
+      (section.requirements||[]).slice(-8).map(row=>({
+       section:String(section.title||''),
+       path:Array.isArray(row.parentPath)?row.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[],
+       requirement:String(row.requirement||'').trim(),
+       specification:String(row.specification||'').trim().slice(0,180)
+      }))
+     ).slice(-14);
+     const lastSection=combined.sections.slice().reverse().find(section=>Array.isArray(section.requirements)&&section.requirements.length);
      const lastRow=lastSection?lastSection.requirements[lastSection.requirements.length-1]:null;
      const lastPath=Array.isArray(lastRow?.parentPath)?lastRow.parentPath.map(value=>String(value||'').trim()).filter(Boolean):[];
-     const lastParent=lastPath.length?lastPath.join(' / '):String(lastRow?.parentRequirement||'').trim();
-     const activeTableHint=lastSection?'\nLAST PAGE TABLE CONTINUITY: The previous page ended in section "'+String(lastSection.title||'')+'". Last extracted row: "'+String(lastRow?.requirement||'')+'". Active parent heading path: "'+lastParent+'". If the next supplied page begins with blank Sl. No. and blank Requirements cells, its description text continues the previous numbered requirement; keep it under this active parent path until a new Sl. No. / Requirements row begins. Do not move those continuation lines to a later numbered row.':'';
-     continuationContext=(recentSections.join('\n\n')+activeTableHint).slice(-10000);
+     const numberedParent=[...previousRows].reverse().map(row=>
+      row.path.find(value=>/^\\s*\\d{1,2}\\.\\d+(?:\\.\\d+)?\\b/.test(value))||
+      (/^\\s*\\d{1,2}\\.\\d+(?:\\.\\d+)?\\b/.test(row.requirement)?row.requirement:'')
+     ).find(Boolean)||'';
+     const previousTail=previousRows.map(row=>
+      [row.section,row.path.join(' / '),row.requirement,row.specification].filter(Boolean).join(' | ')
+     ).join('\\n');
+     const activeTableHint=lastSection?'CROSS-PAGE TABLE CONTINUATION: Previous page ended in section "'+
+      String(lastSection.title||'')+'". Last extracted row: "'+String(lastRow?.requirement||'')+
+      '". Its parent path: "'+(lastPath.join(' / ')||'not identified')+'".'+
+      (numberedParent?' Latest numbered parent requirement visible in the preceding rows: "'+numberedParent+'".':'')+
+      ' If this page begins with blank Sl. No. and Requirements cells, keep all continuation description bullets under that latest numbered requirement until a new numbered table row appears. Do not attach (j), (k), (l) continuation points to the last leaf parameter and do not promote them to a new section.':'';
+     continuationContext=[recentSections.join('\\n\\n'),previousTail,activeTableHint].filter(Boolean).join('\\n\\n').slice(-10000);
    }
    const mergedRowCount=combined.sections.reduce((count,section)=>count+(Array.isArray(section.requirements)?section.requirements.length:0),0);
    if(mergedRowCount<1)throw new Error('No requirement/specification rows were extracted from any PDF page. Check that the PDF contains readable requirement tables or text. No Excel file was generated.');
