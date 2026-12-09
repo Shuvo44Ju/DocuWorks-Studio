@@ -293,8 +293,8 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(builtSections.includes("5. Maintenance / Yearly Calibration"));
   assert.ok(built.some(row => row.kind === "row" && row.a === "Description" && /First page requirement/.test(row.b)));
 
-  // Printout fields are grouped once: the first value stays in the
-  // specification column and subsequent values are listed in Requirement.
+  // Printout fields retain the same Requirement value on every row;
+  // column A is vertically merged in preview, print, and the XLSX export.
   const printoutItems = [
     {sl:"2.1",req:"Design parameters",desc:"Balance Must Contain Printout"},
     {sl:"2.1",req:"Design parameters",desc:"Date & Time"},
@@ -312,22 +312,25 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     {equipment:"Precision Balance",ursno:"IPL/URS/MBD/085"},
     printoutItems
   );
-  const printoutStart = printoutBuilt.findIndex(row => row.a === "Design – Printout Fields");
-  assert.ok(printoutStart >= 0, "the printout heading should be retained once");
+  const printoutRows = printoutBuilt.filter(row => row.mergeA === true);
   assert.deepEqual(
-    JSON.parse(JSON.stringify(Array.from(printoutBuilt).slice(printoutStart, printoutStart + 8)
-      .map(row => [row.a, row.b]))),
+    JSON.parse(JSON.stringify(Array.from(printoutRows).map(row => [row.a, row.b]))),
     [
       ["Design – Printout Fields","Date & Time"],
-      ["Balance Information (ID Name, Serial number)",""],
-      ["User ID",""],
-      ["Product Name",""],
-      ["Batch Number",""],
-      ["Tare Weight",""],
-      ["Gross Weight",""],
-      ["Signature Option Etc.",""]
+      ["Design – Printout Fields","Balance Information (ID Name, Serial number)"],
+      ["Design – Printout Fields","User ID"],
+      ["Design – Printout Fields","Product Name"],
+      ["Design – Printout Fields","Batch Number"],
+      ["Design – Printout Fields","Tare Weight"],
+      ["Design – Printout Fields","Gross Weight"],
+      ["Design – Printout Fields","Signature Option"],
+      ["Design – Printout Fields","Etc."]
     ]
   );
+  assert.ok(printoutRows.every(row => row.kind === "row" && row.mergeA === true));
+  assert.ok(csPage.includes('rowspan="${rowSpan}"'), "the browser preview and print view must merge column A");
+  assert.ok(csPage.includes("merges.push('A' + r + ':A' + (r + endIndex - rowIndex))"),
+    "the XLSX export must merge the repeated Requirement cells vertically");
   assert.ok(printoutBuilt.some(row =>
     row.a === "Design" && row.b === "Next unrelated design statement should remain separate."
   ), "the next unrelated Design requirement must remain outside the printout group");
