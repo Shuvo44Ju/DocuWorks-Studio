@@ -599,14 +599,17 @@ function stripLabelPrefix(text, label){
   const candidates = aliases[label] || [label];
   for (const candidate of candidates) {
     const escaped = tidy(candidate).split(/\s+/).map(part =>
-      part.replace(/[.*+?^__DOLLAR__{}()|[\]\\]/g, '\\$&')
+      part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     ).join('\\s+');
     const re = new RegExp('^' + escaped + '(?:\\s*[:：]\\s*|\\s*[–—-]\\s*|\\s+|$)', 'i');
     const m = t.match(re);
     if (!m) continue;
     let rest = normWs(t.slice(m[0].length));
     if (label === 'Level Indicator') {
-      rest = rest.replace(/\s+level\s+indicator[.!:;]*$/i, '').trim();
+      rest = rest.replace(/\s+level\s+indicator([.!:;]*)$/i, '$1').trim();
+    }
+    if (['Calibration', 'Shelf Life', 'Maintenance', 'Cleaning', 'Operation'].includes(label)) {
+      rest = rest.replace(/^of\s+/i, '');
     }
     return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : t;
   }
