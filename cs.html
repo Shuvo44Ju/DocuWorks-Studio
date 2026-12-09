@@ -1125,6 +1125,7 @@ function buildRows(meta, items){
       return parts.map(printoutField).filter(value => value && isPrintoutField(value));
     };
 
+    const outputStart = rows.length;
     for (let itemIndex = 0; itemIndex < curItems.length; itemIndex++) {
       const it = curItems[itemIndex];
       if (!it.desc || !it.desc.trim()) continue;
@@ -1202,6 +1203,37 @@ function buildRows(meta, items){
           rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
         }
       }
+    }
+
+    // General parent/child grouping: repeated "Parent – Child" labels become
+    // one vertically merged parent in column A; child label + value move to B.
+    // This relies on the extracted hierarchy, not a dictionary of parent names.
+    const generatedRows = rows.slice(outputStart);
+    for (let i = 0; i < generatedRows.length;) {
+      const first = generatedRows[i];
+      if (first.kind !== 'row' || first.mergeA === true) { i++; continue; }
+      const match = String(first.a || '').match(/^(.+?)\\s+[–—-]\\s+(.+)$/);
+      if (!match) { i++; continue; }
+      const parent = normWs(match[1]);
+      let end = i + 1;
+      const children = [{ row: first, label: normWs(match[2]) }];
+      while (end < generatedRows.length) {
+        const next = generatedRows[end];
+        if (next.kind !== 'row' || next.mergeA === true) break;
+        const nextMatch = String(next.a || '').match(/^(.+?)\\s+[–—-]\\s+(.+)$/);
+        if (!nextMatch || normWs(nextMatch[1]).toLowerCase() !== parent.toLowerCase()) break;
+        children.push({ row: next, label: normWs(nextMatch[2]) });
+        end++;
+      }
+      if (children.length < 2) { i++; continue; }
+      for (const child of children) {
+        child.row.a = parent;
+        child.row.b = child.row.b
+          ? child.label + ': ' + child.row.b
+          : child.label;
+        child.row.mergeA = true;
+      }
+      i = end;
     }
     curItems = [];
   };
