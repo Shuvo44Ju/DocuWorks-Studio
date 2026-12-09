@@ -308,6 +308,23 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     {sl:"2.1",req:"Design parameters",desc:"Etc."},
     {sl:"2.1",req:"Design parameters",desc:"Next unrelated design statement should remain separate."}
   ];
+  const capacityBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"Precision Balance",ursno:"IPL/URS/MBD/085"},
+    [
+      {sl:"2.1",req:"Capacity / Memory",desc:"Maximum Weight 320 g"},
+      {sl:"2.1",req:"Capacity / Memory",desc:"Minimum Weight 30 mg"}
+    ]
+  );
+  const capacityRows = capacityBuilt.filter(row => row.mergeA === true);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(Array.from(capacityRows).map(row => [row.a, row.b]))),
+    [
+      ["Capacity / Memory", "Maximum Weight: 320 g"],
+      ["Capacity / Memory", "Minimum Weight: 30 mg"]
+    ],
+    "parent requirement should merge in column A while child labels and values stay together in column B"
+  );
+
   const printoutBuilt = parserSandbox.__csParser.buildRows(
     {equipment:"Precision Balance",ursno:"IPL/URS/MBD/085"},
     printoutItems
