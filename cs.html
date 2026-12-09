@@ -456,11 +456,11 @@ function splitKnownLabelTransitions(value){
   // "... 90–100 mm and Pan size suitable ..."). Split only after a conjunction
   // and only before a recognized parameter heading.
   const labels = [
-    'pan\s+size', 'level\s+indicator', 'draft\s+shield',
-    'door\s+type', 'door\s+location', 'print\s*out\s+fields?',
-    'printout\s+fields?', 'balance\s+must\s+contain'
+    'pan\\s+size', 'level\\s+indicator', 'draft\\s+shield',
+    'door\\s+type', 'door\\s+location', 'print\\s*out\\s+fields?',
+    'printout\\s+fields?', 'balance\\s+must\\s+contain'
   ];
-  const re = new RegExp('\s+(?:and|also|or)\s+(?=(?:' + labels.join('|') + ')\\b)', 'gi');
+  const re = new RegExp('\\s+(?:and|also|or)\\s+(?=(?:' + labels.join('|') + ')\\b)', 'gi');
   const out = [];
   let last = 0;
   let match;
@@ -624,8 +624,8 @@ function stripLabelPrefix(text, label, parentRequirement){
   for (const candidate of candidates) {
     const escaped = tidy(candidate).split(/\s+/).map(part =>
       part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    ).join('\s+');
-    const re = new RegExp('^' + escaped + '(?:\s*[:：]\s*|\s*[–—-]\s*|\s+|$)', 'i');
+    ).join('\\s+');
+    const re = new RegExp('^' + escaped + '(?:\\s*[:：]\\s*|\\s*[–—-]\\s*|\\s+|$)', 'i');
     const m = t.match(re);
     if (!m) continue;
     let rest = normWs(t.slice(m[0].length));
@@ -655,7 +655,1339 @@ function stripSubjectPrefix(text, label){
     // Only strip when the subject is the whole opening phrase, so
     // "Aspirating head shall be X" keeps its subject when the label is
     // "Aspirating Head" but the sentence is the requirement itself.
-    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\s+shall\s+(?:be|have|not)\s+([\s\\S]*)$', 'i');
+    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+shall\\s+(?:be|have|not)\\s+([\\s\\S]*)
+    const m = t.match(re);
+    if (m) {
+      const rest = normWs(m[1]);
+      return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : rest;
+    }
+  }
+  return text;
+}
+
+/* ============================================================
+   PDF reading — rebuild the requirement table from text positions
+   ============================================================ */
+let tesseractLoader = null;
+
+function loadTesseract(){
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (tesseractLoader) return tesseractLoader;
+  tesseractLoader = new Promise((resolve,reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    script.async = true;
+    script.onload = () => window.Tesseract
+      ? resolve(window.Tesseract)
+      : reject(new Error('The OCR engine loaded but is unavailable. Please refresh and retry.'));
+    script.onerror = () => reject(new Error('Could not load the OCR engine. Check your internet connection and allow cdn.jsdelivr.net, then retry.'));
+    document.head.appendChild(script);
+  });
+  return tesseractLoader;
+}
+
+async function ocrPdfPage(page, worker, pageNumber, pageCount, statusCb){
+  const scale = 2.4;
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d', { alpha: false });
+  if (!context) throw new Error('Your browser could not create a canvas for scanned-page OCR.');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  try {
+    if (statusCb) statusCb('Rendering scanned PDF page ' + pageNumber + ' of ' + pageCount + ' for OCR…');
+    await page.render({ canvasContext: context, viewport }).promise;
+    if (statusCb) statusCb('Recognizing text on scanned PDF page ' + pageNumber + ' of ' + pageCount + '…');
+    const result = await worker.recognize(canvas);
+    const words = result?.data?.words || [];
+    const items = [];
+    for (const word of words) {
+      const text = normWs(word.text || '');
+      const box = word.bbox;
+      if (!text || !box || !Number.isFinite(box.x0) || !Number.isFinite(box.y0) ||
+          !Number.isFinite(box.x1) || !Number.isFinite(box.y1)) continue;
+      if (Number.isFinite(word.confidence) && word.confidence < 18) continue;
+      const lowerLeft = viewport.convertToPdfPoint(box.x0, box.y1);
+      const upperRight = viewport.convertToPdfPoint(box.x1, box.y0);
+      items.push({
+        str: text,
+        x: lowerLeft[0],
+        y: lowerLeft[1],
+        w: Math.max(0, upperRight[0] - lowerLeft[0]),
+        h: Math.max(1, upperRight[1] - lowerLeft[1])
+      });
+    }
+    return items;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+/* Read embedded PDF text first; use local English OCR for scanned or sparse pages. */
+async function readPdf(file, statusCb, forceOcr = false){
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const pages = [];
+  const pdfPages = [];
+  let needsOcr = false;
+
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    pdfPages.push(page);
+    const tc = await page.getTextContent();
+    const items = tc.items
+      .filter(it => it.str && it.str.trim())
+      .map(it => ({
+        str: it.str,
+        x: it.transform[4],
+        y: it.transform[5],
+        w: it.width || 0,
+        h: it.height || Math.abs(it.transform[3]) || 10,
+      }));
+    const pageChars = items.reduce((sum, it) => sum + it.str.length, 0);
+    if (forceOcr || pageChars < 120) needsOcr = true;
+    pages.push({
+      num: p,
+      items,
+      width: page.view[2] - page.view[0],
+      height: page.view[3] - page.view[1],
+      pageChars
+    });
+    if (statusCb) statusCb('Reading PDF page ' + p + ' of ' + pdf.numPages + '…');
+  }
+
+  if (needsOcr) {
+    if (statusCb) statusCb('Scanned or image-based pages detected. Loading the local OCR engine…');
+    const Tesseract = await loadTesseract();
+    let worker;
+    try {
+      worker = await Tesseract.createWorker('eng', 1, {
+        logger: message => {
+          if (!statusCb || !message || !Number.isFinite(message.progress)) return;
+          if (message.status === 'recognizing text') {
+            statusCb('OCR is recognizing text on scanned pages… ' + Math.round(message.progress * 100) + '%');
+          }
+        }
+      });
+      for (let i = 0; i < pages.length; i++) {
+        if (!forceOcr && pages[i].pageChars >= 120) continue;
+        const pageItems = await ocrPdfPage(pdfPages[i], worker, i + 1, pdf.numPages, statusCb);
+        if (pageItems.length) {
+          pages[i].items = pageItems;
+          pages[i].ocr = true;
+        }
+      }
+    } finally {
+      if (worker) await worker.terminate();
+    }
+  }
+
+  return pages;
+}
+/* group text items into visual lines */
+function toLines(items, tol = 3.2){
+  const sorted = items.slice().sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  const lines = [];
+  for (const it of sorted) {
+    // OCR word boxes can sit on slightly different baselines on a skewed scan.
+    // Compare against the running line center, not only the first word.
+    let line = null;
+    for (const candidate of lines) {
+      const distance = Math.abs(candidate.y - it.y);
+      if (distance <= tol && (!line || distance < Math.abs(line.y - it.y))) line = candidate;
+    }
+    if (!line) { line = { y: it.y, items: [] }; lines.push(line); }
+    line.items.push(it);
+    line.y += (it.y - line.y) / line.items.length;
+  }
+  lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
+  lines.sort((a, b) => b.y - a.y);
+  return lines;
+}
+
+/* find the three column left-edges from the header row.
+   The header is often split over two lines ("Sl. No. | Requirements" then
+   "Descriptions (..."), so scan a window of lines and take the x of each label. */
+function findColumns(pages){
+  for (const pg of pages) {
+    const lines = toLines(pg.items, pg.ocr ? 5.5 : 3.2);
+    for (let i = 0; i < lines.length; i++) {
+      const win = lines.slice(i, i + 4);
+      const flat = win.flatMap(l => l.items);
+      const sl = flat.find(it => /^Sl\.?$/i.test(it.str) || /^Sl\.?\s*No\.?$/i.test(it.str));
+      const rq = flat.find(it => /^Requirements?$/i.test(it.str));
+      const ds = flat.find(it => /^Descriptions?/i.test(it.str));
+      if (sl && rq && ds) {
+        // The header label "Descriptions" is indented further right than the
+        // body text below it, so take the most common left edge of the body.
+        const hist = {};
+        const requirementStarts = [];
+        for (const page of pages) {
+          for (const it of page.items) {
+            const token = normWs(it.str);
+            if (it.x > rq.x + 40) {
+              const k = Math.round(it.x);
+              hist[k] = (hist[k] || 0) + 1;
+            }
+            // The "Requirements" header is centered inside its cell and is
+            // often farther right than the actual body text. Use the first
+            // repeated body-text edge as the left boundary instead.
+            if (it.x > page.width * 0.17 && it.x < page.width * 0.32 &&
+                token && !/^[|\\/_~\-–—=]+$/.test(token)) {
+              requirementStarts.push(it.x);
+            }
+          }
+        }
+        // Take the LEFTMOST x that is a strong peak: that is the true body
+        // margin. A taller peak further right is usually a wrapped indent.
+        const keys = Object.keys(hist).map(Number).sort((a, b) => a - b);
+        const maxCount = Math.max(...keys.map(k => hist[k]));
+        let c2 = ds.x;
+        for (const k of keys) {
+          if (hist[k] >= maxCount * 0.35) { c2 = k; break; }
+        }
+        const bodyReqLeft = requirementStarts.length
+          ? Math.min(...requirementStarts)
+          : rq.x;
+        return { c1: Math.min(rq.x, bodyReqLeft), c2, width: pg.width };
+      }
+    }
+  }
+  return null;
+}
+
+/* Turn one page's lines into table rows [sl, req, desc].
+   A new row starts when the Sl.No. column has content; every other line is a
+   continuation of the row above it, appended to whichever column it sits in. */
+function isNumberedRowMarker(value){
+  // OCR often loses the decimal point in serials (1.1 -> 11 / 14).
+  // A numeric first-column cell is still a row boundary; its exact number
+  // is not used to rewrite the requirement text.
+  return /^\s*\d+(?:\s*[.)]\s*\d*)?\s*$/.test(normWs(value));
+}
+
+function isKnownRequirementHeading(value){
+  const text = normWs(value).replace(/[.:]+$/, '').toLowerCase();
+  if (!text) return false;
+  const compact = text.replace(/[\s/._&-]+/g, '');
+  return ITEM_ALIAS.some(([pattern]) => pattern.test(text)) ||
+    /^(?:calibration\s*&\s*maintenance|calibration\s+and\s+maintenance)/i.test(text) ||
+    /^(?:measuringcalibration|safetyalarms|material(?:of)?construction|electricalrequirements)/.test(compact);
+}
+
+function sectionInfo(sl, req, desc){
+  // Section headings can be split between the first two columns by OCR.
+  // Ignore tiny punctuation/digit artefacts in the description column.
+  const description = normWs(desc);
+  if (description.length > 2 && !/^[\d\s|.,:;_~\-–—=]+$/.test(description)) return null;
+  const text = normWs((sl || '') + ' ' + (req || '')).toLowerCase();
+  if (/general\s+information/.test(text))
+    return { number: '1', title: 'General Information' };
+  if (/functional[\s/]*operational/.test(text))
+    return { number: '2', title: 'Functional / Operational Requirements' };
+  if (/utility\s+services/.test(text))
+    return { number: '3', title: 'Utility Services' };
+  if (/validation\s+aspects/.test(text))
+    return { number: '4', title: 'Validation Aspects / Regulatory Requirements' };
+  if (/yearly\s+calibration/.test(text))
+    return { number: '5', title: 'Maintenance / Yearly Calibration' };
+  return null;
+}
+
+function inferredSectionForRequirement(value){
+  const compact = normWs(value).toLowerCase().replace(/[\s/._&-]+/g, '');
+  if (/^(?:designparameters|design|controllingsystem|measuringcalibration|safetyalarms|powerfailurerecovery|materialofconstruction|reportingrequirements)/.test(compact))
+    return { number: '2', title: 'Functional / Operational Requirements' };
+  if (/^(?:electricalrequirements|mainservicesutilities)/.test(compact))
+    return { number: '3', title: 'Utility Services' };
+  // These standard URS requirements belong to Validation / Regulatory
+  // Requirements, even when the scanned section-band heading is unreadable.
+  if (/^(?:qualificationdocuments|cleaningrequirements|complies21cfr|documentlanguage)/.test(compact))
+    return { number: '4', title: 'Validation Aspects / Regulatory Requirements' };
+  if (/^(?:calibrationmaintenance|maintenancecalibration|maintenancesupport)/.test(compact))
+    return { number: '5', title: 'Maintenance / Yearly Calibration' };
+  return null;
+}
+function pageRows(pg, cols, carry){
+  const allLines = toLines(pg.items, pg.ocr ? 5.5 : 3.2);
+  const c1 = cols ? cols.c1 : pg.width * 0.211;
+  const c2 = cols ? cols.c2 : pg.width * 0.391;
+  const rows = [];
+
+  // carry is an existing requirement item object from the previous page.
+  // Convert it to the same three-cell array shape used by all parsed rows.
+  if (carry) rows.push([carry.sl || '', carry.req || '', carry.desc || '']);
+
+  // Everything above the "Sl. No. | Requirements" header is the page banner
+  // (document title, equipment name, URS no., page x of y) — not table data.
+  let headerY = null;
+  for (const l of allLines) {
+    const t = l.items.map(i => i.str).join(' ');
+    if (/Sl\.?\s*No\.?/i.test(t) && /Requirements?/i.test(t)) { headerY = l.y; break; }
+  }
+  // If OCR misses the printed table header, exclude the page banner by its
+  // vertical position. The table on these URS templates begins below the
+  // equipment / URS metadata block.
+  const lines = headerY === null
+    ? allLines.filter(l => l.y <= (pg.height ? pg.height * 0.765 : pg.width * 1.08))
+    : allLines.filter(l => {
+        if (l.y >= headerY - 1) return false;
+        const t = l.items.map(i => i.str).join(' ');
+        if (/^mitigation plan\)?$/i.test(t)) return false;
+        if (/^Descriptions?\b/i.test(t)) return false;
+        return true;
+      });
+
+  for (const l of lines) {
+    const lineText = normWs(l.items.map(i => i.str).join(' '));
+    // Do not let page footers or revision-history tables become part of the
+    // final requirement when OCR has missed their cell boundaries.
+    if (/revision history|reason for revision|revision date|version no\.?|format no\.?/i.test(lineText)) continue;
+    const cells = ['', '', ''];
+    for (const it of l.items) {
+      const token = normWs(it.str);
+      // Table borders are frequently read as vertical bars by OCR. They are
+      // layout, not cell data, and must never create a false row.
+      if (!token || /^[|\\/_~\-–—=]+$/.test(token)) continue;
+      let ci;
+      if (it.x < c1 - 8) ci = 0;
+      else if (it.x < c2 - 8) ci = 1;
+      else ci = 2;
+      cells[ci] = cells[ci] ? cells[ci] + ' ' + token : token;
+    }
+    const [sl, req, desc] = cells.map(normWs);
+    if (!sl && !req && !desc) continue;
+
+    const isSection = !!sectionInfo(sl, req, desc);
+    const hasNumber = isNumberedRowMarker(sl);
+    const hasNamedRequirement = isKnownRequirementHeading(req);
+    const cellText = normWs(sl + ' ' + req + ' ' + desc);
+    const startsRow = isSection || hasNumber || hasNamedRequirement || !rows.length;
+    if (startsRow) {
+      rows.push([sl, req, desc]);
+    } else {
+      const last = rows[rows.length - 1];
+      // Once a section band has been recognized, short OCR specks beneath it
+      // are not continuation wording. Wait for the first actual requirement.
+      if (last && sectionInfo(last[0], last[1], last[2]) && cellText.length < 16) continue;
+      if (pg.ocr && !sl && !req && desc.length <= 3 && !/^NA$/i.test(desc)) continue;
+      if (sl) last[0] = last[0] ? last[0] + ' ' + sl : sl;
+      if (req) last[1] = last[1] ? last[1] + ' ' + req : req;
+      if (desc) last[2] = last[2] ? last[2] + '\n' + desc : desc;
+    }
+  }
+  return rows;
+}
+/* page-1 metadata */
+function readMeta(pg){
+  const meta = {};
+  const lines = toLines(pg.items, pg.ocr ? 5.5 : 3.2);
+  for (let i = 0; i < lines.length; i++) {
+    const txt = lines[i].items.map(x => x.str).join(' ');
+    if (/Facility\/Utility\/Equipment\s*Name/i.test(txt)) {
+      const next = lines[i + 1];
+      if (next) {
+        const left = next.items.filter(x => x.x < pg.width * 0.55).map(x => x.str).join(' ');
+        const right = next.items.filter(x => x.x >= pg.width * 0.55).map(x => x.str).join(' ');
+        if (left) meta.equipment = normWs(left);
+        if (right) meta.dept = normWs(right);
+      }
+    }
+    // Some scanned URSs use the shorter "Equipment Name:" field instead
+    // of "Facility/Utility/Equipment Name:". Read its value from this line
+    // and the immediately following wrapped line without inventing metadata.
+    if (!meta.equipment && /Equipment\s*Name/i.test(txt)) {
+      const value = txt.replace(/^.*?Equipment\s*Name\s*:?\s*/i, '').trim();
+      const next = lines[i + 1];
+      const wrapped = next ? next.items.map(x => x.str).join(' ') : '';
+      const name = normWs(value + (wrapped && !/^(?:URS\s*No|Version\s*No|Page\s+\d)/i.test(wrapped) ? ' ' + wrapped : ''));
+      if (name && !/^(?:URS\s*No|Version\s*No|Page\s+\d)/i.test(name)) {
+        meta.equipment = name.replace(/\s+(?:URS\s*No|Version\s*No|Page\s+\d)[\s\S]*$/i, '').trim();
+      }
+    }
+    let m = txt.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
+    if (m && !meta.ursno) meta.ursno = m[1];
+    m = txt.match(/Version\s*No\.?\s*:?\s*([A-Za-z0-9\.]+)/i);
+    if (m && !meta.version) meta.version = m[1];
+  }
+  return meta;
+}
+
+/* collect requirement items from all pages */
+function collectItems(pages, cols){
+  const items = [];
+  let carry = null;   // the last row item may continue on the following page
+
+  for (const pg of pages) {
+    const carriedItem = carry;
+    const rows = pageRows(pg, cols, carriedItem);
+
+    // Do not blindly discard the first uploaded PDF page: a user may upload
+    // only pages 2–4 of a URS, as in the Precision Balance example. Skip a
+    // cover/approval page only when it contains no recognizable requirements
+    // table, section heading, or numbered requirement row.
+    if (pg.num === 1) {
+      const hasRequirementsTable = rows.some(([sl, req, desc]) =>
+        !!sectionInfo(sl, req, desc) ||
+        isKnownRequirementHeading(req) ||
+        (isNumberedRowMarker(sl) && !!(req || desc))
+      );
+      if (!hasRequirementsTable) continue;
+    }
+    carry = null;
+
+    for (let ri = 0; ri < rows.length; ri++) {
+      const cells = rows[ri];
+      if (!Array.isArray(cells)) {
+        throw new Error('The PDF row parser returned an invalid table row on page ' + pg.num + '. Please retry the document.');
+      }
+      const isLast = ri === rows.length - 1;
+      const [sl, req, desc] = cells;
+
+      // The first row is the previous page's final item. Update that same
+      // object with any continuation text found here instead of duplicating it.
+      if (carriedItem && ri === 0) {
+        carriedItem.sl = sl || '';
+        carriedItem.req = req || '';
+        carriedItem.desc = desc || '';
+        if (isLast) carry = carriedItem;
+        continue;
+      }
+
+      if (!sl && !req && !desc) continue;
+      if (/USER REQUIREMENT/i.test(sl)) continue;
+      if (/^URS\s*No/i.test(sl)) continue;
+      if (/Facility\/Utility/i.test(sl)) continue;
+      if (/^Sl\.?\s*No\.?$/i.test(sl) || /^Requirements?$/i.test(req)) continue;
+      if (/^Revision history$/i.test(sl) || /^Version No:?$/i.test(sl)) continue;
+      if (/^(Revision history|Reason for revision|Revision date)$/i.test(req)) continue;
+      if (/^Revision history$/i.test(desc)) continue;
+      if (/^\d{2}$/.test(sl) && /initial creation/i.test(desc)) continue;
+      if (/^initial creation/i.test(desc)) continue;
+      if (/^Format No/i.test(sl)) continue;
+      if (/^\d{2}$/.test(sl) && /Initial creation/i.test(req)) continue;
+      if (/^Page \d+ of \d+$/i.test(sl)) continue;
+
+      if (!sl && !req && items.length && desc) {
+        // A blank left and middle cell is a true continuation line. A row
+        // with a requirement label but a missing serial number is still real.
+        items[items.length - 1].desc += '\n' + desc;
+        continue;
+      }
+      const item = { page: pg.num, sl, req, desc };
+      items.push(item);
+      // Preserve the last row for continuation at the next page break.
+      if (isLast) carry = item;
+    }
+  }
+  return items;
+}
+/* ============================================================
+   Build the CS-file rows
+   ============================================================ */
+function buildRows(meta, items){
+  const rows = [];
+  const title = 'CS File of ' + (meta.equipment || '') +
+                (meta.dept ? ' \u2013 ' + meta.dept : '') +
+                (meta.ursno ? '  |  ' + meta.ursno : '');
+  rows.push({ kind: 'title', a: title, b: '', c: '' });
+  rows.push({ kind: 'head', a: 'Requirement', b: 'Incepta Specification / Description', c: 'Vendor Remarks' });
+  rows.push({ kind: 'section', a: 'Vendor / Product Information', b: '', c: '' });
+  for (const k of ['Manufacturer', 'Local Agent', 'Origin', 'Model'])
+    rows.push({ kind: 'row', a: k, b: 'NA', c: '' });
+
+  let curSec = null;
+  let curItems = [];
+
+  const flush = () => {
+    if (curSec === null) { curItems = []; return; }
+    // The "Balance Must Contain / Printout" list is a grouped Design
+    // requirement. Keep its heading once, put the first field in the
+    // specification cell, and list the remaining fields below it in the
+    // Requirement column without repeating "Design – Printout Fields".
+    const isDesignRequirement = raw => {
+      const value = normWs(raw || '');
+      return !value || itemLabel(value) === 'Design' ||
+        /^design\s*[–—-]\s*(?:balance\s+must\s+contain|must\s+contain|print\s*out(?:\s+fields?)?)$/i.test(value);
+    };
+    const printoutField = value => {
+      let text = normWs(value).replace(/^[►»›•▪◦●○·]+\s*/u, '');
+      for (let i = 0; i < 3; i++) {
+        text = text.replace(/^(?:balance\s+must\s+contain|must\s+contain|print\s*out(?:\s+fields?)?)\s*[:：–—-]?\s*/i, '');
+      }
+      return normWs(text);
+    };
+    const isPrintoutField = value =>
+      /^(?:date\s*&?\s*time|balance\s+information\b|user\s+id\b|product\s+name\b|batch\s+number\b|tare\s+weight\b|gross\s+weight\b|signature\s+option\b|etc\.?)(?:\b|$)/i.test(value);
+    const getPrintoutFields = (source, parent) => {
+      const parts = dedupe(splitSubs(source, parent));
+      return parts.map(printoutField).filter(value => value && isPrintoutField(value));
+    };
+
+    const outputStart = rows.length;
+    for (let itemIndex = 0; itemIndex < curItems.length; itemIndex++) {
+      const it = curItems[itemIndex];
+      if (!it.desc || !it.desc.trim()) continue;
+
+      const anchorText = normWs((it.req || '') + ' ' + (it.desc || ''));
+      const isPrintoutAnchor = isDesignRequirement(it.req) &&
+        /balance\s+must\s+contain/i.test(anchorText) &&
+        /print\s*out/i.test(anchorText);
+      if (isPrintoutAnchor) {
+        const fields = getPrintoutFields(it.desc, it.req);
+        let nextIndex = itemIndex + 1;
+
+        // In some URS tables "Printout" is a separate row after the
+        // "Balance Must Contain" heading. Treat it as a marker, not a field.
+        while (nextIndex < curItems.length) {
+          const next = curItems[nextIndex];
+          if (!isDesignRequirement(next.req)) break;
+          const raw = normWs(next.desc || '');
+          if (!raw) { nextIndex++; continue; }
+          if (/^print\s*out(?:\s+fields?)?\.?$/i.test(raw)) {
+            nextIndex++;
+            continue;
+          }
+          const nextFields = getPrintoutFields(raw, next.req);
+          if (!nextFields.length) break;
+          fields.push(...nextFields);
+          nextIndex++;
+        }
+
+        if (fields.length) {
+          // Keep the same requirement label on every printout-field row.
+          // mergeA tells the preview and XLSX writer to merge column A
+          // vertically across this consecutive group.
+          const uniqueFields = [];
+          for (const value of fields) {
+            if (!uniqueFields.some(existing => existing.toLowerCase() === value.toLowerCase())) {
+              uniqueFields.push(value);
+            }
+          }
+          for (const value of uniqueFields) {
+            rows.push({
+              kind: 'row',
+              a: 'Design – Printout Fields',
+              b: value,
+              c: '',
+              mergeA: true
+            });
+          }
+          itemIndex = nextIndex - 1;
+          continue;
+        }
+      }
+
+      const ilab = itemLabel(it.req);
+      const subs = dedupe(splitSubs(it.desc, it.req));
+      if (!subs.length) continue;
+
+      if (subs.length === 1) {
+        const sl1 = subLabel(subs[0]);
+        const lab = sl1
+          ? (BARE_ITEMS.has(ilab) ? sl1 : ilab + ' \u2013 ' + sl1)
+          : ilab;
+        let body = stripLabelPrefix(subs[0], sl1 || ilab, it.req);
+        body = stripSubjectPrefix(body, sl1 ? ilab + ' \u2013 ' + sl1 : ilab);
+        rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
+      } else {
+        for (const s of subs) {
+          const sl = subLabel(s);
+          let lab;
+          if (BARE_ITEMS.has(ilab) && sl) lab = sl;
+          else if (sl) lab = ilab + ' \u2013 ' + sl;
+          else lab = ilab;
+          let body = stripLabelPrefix(s, sl || ilab, it.req);
+          body = stripSubjectPrefix(body, sl ? ilab + ' \u2013 ' + sl : ilab);
+          rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
+        }
+      }
+    }
+
+    // General parent/child grouping: repeated "Parent – Child" labels become
+    // one vertically merged parent in column A; child label + value move to B.
+    // This relies on the extracted hierarchy, not a dictionary of parent names.
+    const generatedRows = rows.slice(outputStart);
+    for (let i = 0; i < generatedRows.length;) {
+      const first = generatedRows[i];
+      if (first.kind !== 'row' || first.mergeA === true) { i++; continue; }
+      const match = String(first.a || '').match(/^(.+?)\s+[–—-]\s+(.+)$/);
+      if (!match) { i++; continue; }
+      const parent = normWs(match[1]);
+      let end = i + 1;
+      const children = [{ row: first, label: normWs(match[2]) }];
+      while (end < generatedRows.length) {
+        const next = generatedRows[end];
+        if (next.kind !== 'row' || next.mergeA === true) break;
+        const nextMatch = String(next.a || '').match(/^(.+?)\s+[–—-]\s+(.+)$/);
+        if (!nextMatch || normWs(nextMatch[1]).toLowerCase() !== parent.toLowerCase()) break;
+        children.push({ row: next, label: normWs(nextMatch[2]) });
+        end++;
+      }
+      if (children.length < 2) { i++; continue; }
+      for (const child of children) {
+        child.row.a = parent;
+        child.row.b = child.row.b
+          ? child.label + ': ' + child.row.b
+          : child.label;
+        child.row.mergeA = true;
+      }
+      i = end;
+    }
+    curItems = [];
+  };
+
+  for (const it of items) {
+    const sl = it.sl || '';
+    const detectedSection = sectionInfo(sl, it.req, it.desc);
+    if (detectedSection) {
+      flush();
+      curSec = detectedSection.number + '. ' + detectedSection.title;
+      rows.push({ kind: 'section', a: curSec, b: '', c: '' });
+      continue;
+    }
+    // Once inside a section, preserve every parsed requirement row. OCR
+    // serials are advisory only: a missed/garbled decimal point must not make
+    // an otherwise readable row disappear.
+    const inferredSection = inferredSectionForRequirement(it.req);
+    if (inferredSection && (!curSec || !curSec.startsWith(inferredSection.number + '.'))) {
+      flush();
+      curSec = inferredSection.number + '. ' + inferredSection.title;
+      rows.push({ kind: 'section', a: curSec, b: '', c: '' });
+    }
+    if ((it.req || '').trim() || (it.desc || '').trim()) curItems.push(it);
+  }
+  flush();
+  return rows;
+}
+
+/* ============================================================
+   DOCX reading (bonus: URS files are often Word)
+   ============================================================ */
+async function readDocx(file){
+  const buf = await file.arrayBuffer();
+  const files = await unzip(buf);
+  const docXml = files['word/document.xml'];
+  if (!docXml) throw new Error('This .docx has no word/document.xml — it may be corrupt.');
+  const xml = new TextDecoder('utf-8').decode(docXml);
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+  const items = [];
+  const tables = doc.getElementsByTagNameNS(W, 'tbl');
+  for (const tbl of tables) {
+    for (const tr of tbl.getElementsByTagNameNS(W, 'tr')) {
+      const cells = [];
+      for (const tc of tr.getElementsByTagNameNS(W, 'tc')) {
+        const paras = [];
+        for (const p of tc.getElementsByTagNameNS(W, 'p')) {
+          // Walk the paragraph's children so <w:br/> becomes a real newline
+          // (Word stores a soft line break that way, not as a new paragraph).
+          let txt = '';
+          const walk = node => {
+            for (const ch of node.childNodes) {
+              if (ch.nodeType !== 1) continue;
+              const ln = ch.localName;
+              if (ln === 't') txt += ch.textContent;
+              else if (ln === 'br') txt += '\n';
+              else if (ln === 'tab') txt += ' ';
+              else walk(ch);
+            }
+          };
+          walk(p);
+          if (txt.trim()) paras.push(txt.split('\n').map(normWs).filter(Boolean).join('\n'));
+        }
+        cells.push(paras.join('\n'));
+      }
+      if (cells.length >= 3) items.push({ page: 1, sl: cells[0], req: cells[1], desc: cells[2] });
+    }
+  }
+
+  // metadata from the first paragraphs
+  const meta = {};
+  const allText = Array.from(doc.getElementsByTagNameNS(W, 't')).map(t => t.textContent).join(' ');
+  let m = allText.match(/Facility\/Utility\/Equipment\s*Name\s*:?\s*([^:]{2,80}?)\s+User\s+Department/i);
+  if (m) meta.equipment = normWs(m[1]);
+  m = allText.match(/User\s+Department\s*\/?\s*Section\s*:?\s*([A-Za-z][A-Za-z0-9 ,&\/\(\)\-]{2,60}?)(?=\s*(?:URS\s*No|Version\s*No|$))/i);
+  if (m) meta.dept = normWs(m[1]);
+  m = allText.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
+  if (m) meta.ursno = m[1];
+
+  return { meta, items, pages: 1 };
+}
+
+/* ============================================================
+   Minimal ZIP reader / writer
+   ============================================================ */
+async function unzip(buf){
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  // find EOCD
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Not a valid ZIP/XLSX file.');
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const out = {};
+
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const cmtLen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nameLen));
+
+    const lNameLen = dv.getUint16(lho + 26, true);
+    const lExtraLen = dv.getUint16(lho + 28, true);
+    const dataStart = lho + 30 + lNameLen + lExtraLen;
+    const raw = u8.subarray(dataStart, dataStart + csize);
+
+    if (method === 0) out[name] = raw;
+    else if (method === 8) out[name] = await inflateRaw(raw);
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return out;
+}
+
+async function inflateRaw(bytes){
+  if (typeof DecompressionStream === 'undefined')
+    throw new Error('This browser cannot decompress files. Please use Chrome, Edge or Firefox.');
+  const ds = new DecompressionStream('deflate-raw');
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function zipStore(entries){
+  const enc = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+
+  for (const [name, data] of entries) {
+    const nameBytes = enc.encode(name);
+    const bytes = typeof data === 'string' ? enc.encode(data) : data;
+    const crc = crc32(bytes);
+
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0, true);
+    lv.setUint16(8, 0, true);          // store
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, bytes.length, true);
+    lv.setUint32(22, bytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    lh.set(nameBytes, 30);
+
+    parts.push(lh, bytes);
+
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, bytes.length, true);
+    cv.setUint32(24, bytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    central.push(ch);
+
+    offset += lh.length + bytes.length;
+  }
+
+  const cdSize = central.reduce((a, c) => a + c.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+
+  return new Blob([...parts, ...central, eocd], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/* ============================================================
+   XLSX writer — matches the expected CS-file styling
+   ============================================================ */
+const xmlEsc = s => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+function colName(i){ return String.fromCharCode(65 + i); }
+
+function buildXlsx(rows, sheetName){
+  const COLS = [42, 60, 38];
+  const sheetRows = [];
+  const merges = [];
+  let r = 0;
+
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+    const row = rows[rowIndex];
+    r++;
+    const cells = [];
+    const mergeA = row.kind === 'row' && row.mergeA === true;
+    const previousMergeA = rowIndex > 0 && rows[rowIndex - 1].kind === 'row' &&
+      rows[rowIndex - 1].mergeA === true && rows[rowIndex - 1].a === row.a;
+    const mergeAContinuation = mergeA && previousMergeA;
+    if (mergeA && !previousMergeA) {
+      let endIndex = rowIndex;
+      while (endIndex + 1 < rows.length &&
+             rows[endIndex + 1].kind === 'row' &&
+             rows[endIndex + 1].mergeA === true &&
+             rows[endIndex + 1].a === row.a) endIndex++;
+      if (endIndex > rowIndex) {
+        merges.push('A' + r + ':A' + (r + endIndex - rowIndex));
+      }
+    }
+    const styleFor = row.kind === 'title' ? 1 : row.kind === 'head' ? 2 : (row.kind === 'section' || row.kind === 'parent') ? 3 : row.kind === 'subrow' ? 5 : 4;
+    const vals = [row.a, row.b, row.c];
+
+    if (row.kind === 'title' || row.kind === 'section') {
+      merges.push('A' + r + ':C' + r);
+      cells.push(`<c r="A${r}" s="${styleFor}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(vals[0])}</t></is></c>`);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        // Only the top-left cell is written for a vertically merged range.
+        if (i === 0 && mergeAContinuation) continue;
+        const v = vals[i];
+        if (v === '' || v == null) {
+          cells.push(`<c r="${colName(i)}${r}" s="${styleFor}"/>`);
+        } else {
+          cells.push(`<c r="${colName(i)}${r}" s="${styleFor}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`);
+        }
+      }
+    }
+
+    // row height
+    let ht;
+    if (row.kind === 'title') ht = 28;
+    else if (row.kind === 'head') ht = 36;
+    else if (row.kind === 'section' || row.kind === 'parent') ht = 18;
+    else {
+      const linesA = Math.ceil((String(row.a || '').length || 1) / 40);
+      const linesB = Math.ceil((String(row.b || '').length || 1) / 58);
+      const lines = Math.max(linesA, linesB, 1);
+      ht = Math.round((14 * lines + 6) * 10) / 10;
+    }
+
+    sheetRows.push(`<row r="${r}" ht="${ht}" customHeight="1">${cells.join('')}</row>`);
+  }
+
+  const last = 'C' + r;
+  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<dimension ref="A1:${last}"/>
+<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/>
+<cols><col min="1" max="1" width="${COLS[0]}" customWidth="1"/><col min="2" max="2" width="${COLS[1]}" customWidth="1"/><col min="3" max="3" width="${COLS[2]}" customWidth="1"/></cols>
+<sheetData>${sheetRows.join('')}</sheetData>
+${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="4">
+<font><sz val="10"/><name val="Arial"/></font>
+<font><b/><sz val="13"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+<font><b/><sz val="10"/><name val="Arial"/></font>
+</fonts>
+<fills count="4">
+<fill><patternFill patternType="none"/></fill>
+<fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill>
+</fills>
+<borders count="2">
+<border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left style="thin"><color rgb="FFB4C6E7"/></left><right style="thin"><color rgb="FFB4C6E7"/></right><top style="thin"><color rgb="FFB4C6E7"/></top><bottom style="thin"><color rgb="FFB4C6E7"/></bottom><diagonal/></border>
+</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="6">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1" indent="1"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+  const safeSheet = (sheetName || 'CS File').replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31) || 'CS File';
+
+  const entries = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets><sheet name="${xmlEsc(safeSheet)}" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`],
+    ['xl/styles.xml', stylesXml],
+    ['xl/worksheets/sheet1.xml', sheetXml],
+  ];
+
+  return zipStore(entries);
+}
+
+/* ============================================================
+   UI wiring
+   ============================================================ */
+const $ = id => document.getElementById(id);
+let pickedFile = null;
+let builtRows = null;
+let refinedRows = null;
+let builtMeta = null;
+
+const drop = $('drop'), fileInput = $('file'), fileCard = $('fileCard');
+const convertBtn = $('convert'), resetBtn = $('reset'), statusEl = $('status');
+
+function setStatus(msg, kind){
+  statusEl.className = 'status show ' + (kind || 'info');
+  statusEl.textContent = msg;
+}
+function clearStatus(){ statusEl.className = 'status'; statusEl.textContent = ''; }
+
+function humanSize(b){
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(2) + ' MB';
+}
+
+function showFile(f){
+  pickedFile = f;
+  const ext = (f.name.split('.').pop() || '').toUpperCase();
+  fileCard.innerHTML = `
+    <div class="filecard">
+      <div class="fi">${xmlEsc(ext.slice(0, 4))}</div>
+      <div>
+        <div class="fn">${xmlEsc(f.name)}</div>
+        <div class="fm">${humanSize(f.size)} · ready to convert</div>
+      </div>
+      <button class="fx" id="clearFile">Remove</button>
+    </div>`;
+  $('clearFile').onclick = e => {
+    e.stopPropagation();
+    pickedFile = null; fileCard.innerHTML = ''; convertBtn.disabled = true; clearStatus();
+  };
+  convertBtn.disabled = false;
+  clearStatus();
+}
+
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { if (e.target.files[0]) showFile(e.target.files[0]); });
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.add('over');
+}));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.remove('over');
+}));
+drop.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) showFile(f);
+});
+
+/* ---------- convert ---------- */
+convertBtn.addEventListener('click', async () => {
+  if (!pickedFile) return;
+  convertBtn.disabled = true;
+  setStatus('Reading the document…', 'info');
+
+  try {
+    const name = pickedFile.name.toLowerCase();
+    let meta, items, pageCount;
+
+    if (name.endsWith('.docx')) {
+      const res = await readDocx(pickedFile);
+      meta = res.meta; items = res.items; pageCount = res.pages;
+      if (!items.length) throw new Error('No requirement table found in this .docx. The converter looks for a table with Sl. No. / Requirements / Description columns.');
+    } else if (name.endsWith('.pdf')) {
+      setStatus('Extracting text from the PDF…', 'info');
+      const updatePdfStatus = message => setStatus(message, 'info');
+      let pages = await readPdf(pickedFile, updatePdfStatus);
+      pageCount = pages.length;
+
+      const extractPdfRows = sourcePages => {
+        const columns = findColumns(sourcePages);
+        const sourceMeta = readMeta(sourcePages[0]);
+        if (!sourceMeta.ursno) {
+          for (const pg of sourcePages) {
+            const t = pg.items.map(i => i.str).join(' ');
+            const m = t.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9\/\-\.]{3,})/i);
+            if (m) { sourceMeta.ursno = m[1]; break; }
+          }
+        }
+        return { meta: sourceMeta, items: collectItems(sourcePages, columns) };
+      };
+
+      let extracted = extractPdfRows(pages);
+      meta = extracted.meta;
+      items = extracted.items;
+
+      // A PDF can have a partial or badly positioned hidden text layer. If
+      // normal table parsing finds no rows, retry every page with OCR.
+      if (!items.length) {
+        updatePdfStatus('The PDF text layer did not reveal the requirement table. Retrying all pages with OCR…');
+        pages = await readPdf(pickedFile, updatePdfStatus, true);
+        pageCount = pages.length;
+        extracted = extractPdfRows(pages);
+        meta = extracted.meta;
+        items = extracted.items;
+      }
+
+      if (!items.length) {
+        throw new Error('No requirement rows could be identified, even after OCR. Check that the PDF is clear, upright, and contains a requirement table with Sl. No. / Requirements / Description columns.');
+      }
+    } else {
+      throw new Error('Please upload a .pdf or .docx file.');
+    }
+
+    setStatus('Building the CS file…', 'info');
+    const rows = buildRows(meta, items);
+    builtRows = rows;
+    builtMeta = meta;
+
+    render(rows, meta, pageCount);
+    setStatus('Done — ' + countRows(rows) + ' requirements extracted. Download the .xlsx or print it.', 'ok');
+    convertBtn.style.display = 'none';
+    resetBtn.style.display = 'inline-block';
+  } catch (err) {
+    console.error(err);
+    setStatus(err.message || String(err), 'err');
+    convertBtn.disabled = false;
+  }
+});
+
+function countRows(rows){ return rows.filter(r => r.kind === 'row' || r.kind === 'subrow').length; }
+
+function render(rows, meta, pageCount){
+  const tbody = $('tbl').querySelector('tbody');
+  tbody.innerHTML = '';
+
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+    const r = rows[rowIndex];
+    const tr = document.createElement('tr');
+    if (r.kind === 'title') {
+      tr.className = 'title';
+      tr.innerHTML = `<td colspan="3">${xmlEsc(r.a)}</td>`;
+    } else if (r.kind === 'section') {
+      tr.className = 'sec';
+      tr.innerHTML = `<td colspan="3">${xmlEsc(r.a)}</td>`;
+    } else if (r.kind === 'head') {
+      tr.className = 'hrow';
+      tr.innerHTML = `<td>${xmlEsc(r.a)}</td><td>${xmlEsc(r.b)}</td><td>${xmlEsc(r.c)}</td>`;
+    } else if (r.kind === 'parent') {
+      tr.className = 'parent';
+      tr.innerHTML = `<td>${xmlEsc(r.a)}</td><td></td><td></td>`;
+    } else {
+      if (r.kind === 'subrow') tr.className = 'subrow';
+      if (r.kind === 'row' && r.mergeA === true) {
+        const previous = rowIndex > 0 ? rows[rowIndex - 1] : null;
+        const isContinuation = previous && previous.kind === 'row' &&
+          previous.mergeA === true && previous.a === r.a;
+        if (isContinuation) {
+          tr.innerHTML = `<td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
+        } else {
+          let rowSpan = 1;
+          while (rowIndex + rowSpan < rows.length) {
+            const next = rows[rowIndex + rowSpan];
+            if (next.kind !== 'row' || next.mergeA !== true || next.a !== r.a) break;
+            rowSpan++;
+          }
+          tr.innerHTML = `<td class="req merged-req" rowspan="${rowSpan}">${xmlEsc(r.a)}</td><td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
+        }
+      } else {
+        tr.innerHTML = `<td class="req">${xmlEsc(r.a)}</td><td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
+      }
+    }
+    tbody.appendChild(tr);
+  }
+
+  const secs = rows.filter(r => r.kind === 'section').length;
+  $('kReq').textContent = countRows(rows);
+  $('kSec').textContent = secs;
+  $('kPage').textContent = pageCount;
+  $('kRow').textContent = rows.length;
+
+  const sheetName = 'CS-' + (meta.equipment || 'Document');
+  $('sheetTitle').textContent = sheetName;
+
+  $('foot').innerHTML =
+    `<b>Source:</b> ${xmlEsc(meta.equipment || '—')} · ${xmlEsc(meta.dept || '—')} · URS ${xmlEsc(meta.ursno || '—')}` +
+    (meta.version ? ` · Version ${xmlEsc(meta.version)}` : '') +
+    `<br><b>Layout:</b> Requirement / Incepta Specification / Vendor Remarks — the same three columns as the CS file, with section bands and a merged title row.` +
+    `<br><b>Note:</b> the Vendor Remarks column is left blank for the supplier to complete.`;
+
+  $('result').style.display = 'block';
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ---------- download ---------- */
+function downloadRows(rows, suffix){
+  if (!rows || !builtMeta) return;
+  const sheetName = 'CS-' + (builtMeta.equipment || 'Document');
+  const blob = buildXlsx(rows, sheetName);
+  const base = (builtMeta.equipment || 'URS').replace(/[^A-Za-z0-9 \-_]/g, '').trim() || 'URS';
+  const fname = 'CS_' + base + (suffix || '') + '.xlsx';
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+$('dl').addEventListener('click', () => downloadRows(builtRows, ''));
+$('dlRefined').addEventListener('click', () => downloadRows(refinedRows, '_Refined'));
+
+function refineCSRows(sourceRows){
+  const rows = sourceRows.map(r => ({ ...r }));
+  const out = [];
+
+  const splitParent = value => {
+    const m = String(value || '').match(/^\s*(.+?)\s*[–—-]\s*(.+?)\s*$/);
+    if (!m) return null;
+    const parent = normWs(m[1]), child = normWs(m[2]);
+    return parent && child ? { parent, child } : null;
+  };
+
+  // Detect lettered sub-items in every requirement/specification cell.
+  // No section names are hard-coded, so this applies to Design, Performance,
+  // Safety, Calibration, Documentation, and any other section.
+  const splitLetteredParameters = value => {
+    const source = String(value || '').replace(/\r/g, ' ').replace(/\n/g, ' ');
+    const markerRe = /(?:^|[\s(])([a-z])\)\s*/gi;
+    const markers = [];
+    let match;
+    while ((match = markerRe.exec(source))) {
+      const markerStart = match.index + (/^[\s(]/.test(match[0]) ? 1 : 0);
+      markers.push({ letter: match[1].toLowerCase(), start: markerStart, contentStart: markerRe.lastIndex });
+    }
+    if (markers.length < 2) return null;
+
+    // Accept alphabetically ordered markers, including gaps such as a,b,d,e.
+    const sequence = markers.map(m => m.letter.charCodeAt(0));
+    if (sequence.some((n, i) => i && n <= sequence[i - 1])) return null;
+
+    const preamble = normWs(source.slice(0, markers[0].start)).replace(/[:\-–—]\s*$/, '');
+    const parts = [];
+    for (let n = 0; n < markers.length; n++) {
+      const marker = markers[n];
+      const nextMarker = markers[n + 1];
+      const bodyEnd = nextMarker ? nextMarker.start : source.length;
+      const body = normWs(source.slice(marker.contentStart, bodyEnd));
+      if (!body) continue;
+
+      // Split a short parameter name from its value only when a clear boundary
+      // is present. Otherwise keep the complete text in the specification cell.
+      let cut = -1;
+      const qualifier = /\s+(?=(?:NMT|NLT|NOT MORE THAN|NOT LESS THAN|MAX(?:IMUM)?|MIN(?:IMUM)?)\b)/i.exec(body);
+      if (qualifier && qualifier.index > 1 && qualifier.index <= 70) cut = qualifier.index;
+
+      if (cut < 0) {
+        const numeric = /\s+(?=[±+−-]?\s*\d+(?:[.,]\d+)?\s*(?:%|g|mg|kg|mm|cm|s|sec|hours?|days?)?(?:\s|$))/i.exec(body);
+        if (numeric && numeric.index > 1 && numeric.index <= 70) cut = numeric.index;
+      }
+      if (cut < 0) {
+        const sentence = /\s+(?=(?:The|It|Shall|Should|Must|Can|Will|Is|Are|Has|Have)\b)/.exec(body);
+        if (sentence && sentence.index > 1 && sentence.index <= 70) cut = sentence.index;
+      }
+      if (cut < 0) {
+        const abbreviation = body.match(/^(.{2,60}?\b(?:Dia|No|ID|OD|R\.?H)\.)\s+(.+)$/i);
+        if (abbreviation) cut = abbreviation[1].length;
+      }
+      if (cut < 0) {
+        const capitalValue = body.match(/^(.{2,55}?)\s+([A-Z][a-z]{2,})\b/);
+        if (capitalValue && capitalValue[1].split(/\s+/).length >= 2) cut = capitalValue[1].length;
+      }
+
+      parts.push({
+        letter: marker.letter,
+        label: cut > 0 ? normWs(body.slice(0, cut)) : '',
+        spec: cut > 0 ? normWs(body.slice(cut)) : body
+      });
+    }
+    if (parts.length < 2) return null;
+    parts.preamble = preamble;
+    return parts;
+  };
+
+  const pushParent = (label, b = '') => {
+    const previous = out.length ? out[out.length - 1] : null;
+    if (previous && previous.kind === 'section' &&
+        normWs(previous.a).toLowerCase() === normWs(label).toLowerCase()) return;
+    out.push({ kind: 'parent', a: label, b, c: '' });
+  };
+
+  const addRequirement = (row, label) => {
+    const lettered = splitLetteredParameters(row.b);
+    if (!lettered) {
+      out.push({ ...row, kind: 'subrow', a: label });
+      return;
+    }
+
+    // Keep any introductory word (e.g. "Parameters") instead of dropping it.
+    if (label) out.push({ ...row, kind: 'subrow', a: label, b: lettered.preamble, c: '' });
+    else if (lettered.preamble) out.push({ kind: 'subrow', a: lettered.preamble, b: '', c: '' });
+
+    for (const part of lettered) {
+      out.push({
+        ...row,
+        kind: 'subrow',
+        a: part.label ? part.letter + ') ' + part.label : part.letter + ')',
+        b: part.spec
+      });
+    }
+  };
+
+  for (let i = 0; i < rows.length;) {
+    const row = rows[i];
+    if (row.kind !== 'row') { out.push(row); i++; continue; }
+    // Preserve explicit vertically merged groups without reinterpreting their
+    // repeated Requirement label as a new parent-child hierarchy.
+    if (row.mergeA === true) { out.push(row); i++; continue; }
+
+    // Group consecutive Parent – Child headings for any parent name.
+    const first = splitParent(row.a);
+    if (first) {
+      let end = i + 1;
+      while (end < rows.length && rows[end].kind === 'row') {
+        const next = splitParent(rows[end].a);
+        if (!next || next.parent.toLowerCase() !== first.parent.toLowerCase()) break;
+        end++;
+      }
+      if (end - i >= 2) {
+        pushParent(first.parent);
+        for (let j = i; j < end; j++) {
+          addRequirement(rows[j], splitParent(rows[j].a).child);
+        }
+        i = end;
+        continue;
+      }
+
+      // A single Parent – Child row may still contain several lettered items.
+      if (splitLetteredParameters(row.b)) {
+        out.push({ kind: 'parent', a: first.parent, b: '', c: '' });
+        addRequirement(row, first.child);
+        i++;
+        continue;
+      }
+    }
+
+    const lettered = splitLetteredParameters(row.b);
+    if (lettered) {
+      pushParent(normWs(row.a) || 'Parameters');
+      addRequirement(row, '');
+      i++;
+      continue;
+    }
+
+    let label = normWs(row.a);
+    const previous = out.length ? out[out.length - 1] : null;
+    if (label && previous && (previous.kind === 'row' || previous.kind === 'subrow') &&
+        normWs(previous.a).toLowerCase() === label.toLowerCase()) label = '';
+    out.push({ ...row, a: label });
+    i++;
+  }
+  return out;
+}
+
+$('refine').addEventListener('click', () => {
+  if (!builtRows) return;
+  refinedRows = refineCSRows(builtRows);
+  render(refinedRows, builtMeta, Number($('kPage').textContent) || 0);
+  $('dlRefined').style.display = 'inline-block';
+  $('showOriginal').style.display = 'inline-block';
+  $('refine').style.display = 'none';
+  setStatus('Refinement ready. The original Excel remains unchanged; download either version.', 'ok');
+});
+
+$('showOriginal').addEventListener('click', () => {
+  if (!builtRows) return;
+  render(builtRows, builtMeta, Number($('kPage').textContent) || 0);
+  $('showOriginal').style.display = 'none';
+  $('refine').style.display = 'inline-block';
+  setStatus('Original CS preview restored. Your refined copy is still available to download.', 'info');
+});
+
+$('print').addEventListener('click', () => window.print());
+
+resetBtn.addEventListener('click', () => {
+  pickedFile = null; builtRows = null; refinedRows = null; builtMeta = null;
+  $('dlRefined').style.display = 'none';
+  $('showOriginal').style.display = 'none';
+  $('refine').style.display = 'inline-block';
+  fileCard.innerHTML = ''; fileInput.value = '';
+  $('result').style.display = 'none';
+  convertBtn.style.display = 'inline-block';
+  convertBtn.disabled = true;
+  resetBtn.style.display = 'none';
+  clearStatus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+/* pdf.js worker */
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+</script>
+</body>
+</html>
+, 'i');
     const m = t.match(re);
     if (m) {
       const rest = normWs(m[1]);
