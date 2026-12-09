@@ -333,6 +333,7 @@ const SUB_RULES = [
   [/^calibration\b/, 'Calibration'],
   [/^cleaning\b/, 'Cleaning'],
   [/^maintenance\b/, 'Maintenance'],
+  // Training topics are explicit sub-headings, not a generic "Topic" label.
   [/^troubleshooting\b/, 'Troubleshooting'],
   [/touch screen|push button operated/, 'Operation'],
   [/on\s*\/\s*off/, 'ON/OFF'],
@@ -375,8 +376,11 @@ function subLabel(text){
   // OCR sometimes prefixes a training item with a decorative bullet (»)
   // and a conjunction. Normalize those only for heading recognition; keep
   // the original requirement text unchanged in the specification column.
-  const headingText = normWs(text).replace(/^[►»›•▪◦●○·]+\s*/u, '');
-  const t = headingText.replace(/^and\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\b)/i, '').toLowerCase();
+  const headingText = normWs(text);
+  // Retain the original training-list prefix cleanup while supporting extra OCR bullet glyphs.
+  const legacyTrainingHeadingText = headingText.replace(/^[»›•▪◦·]+\s*/u, '');
+  const normalizedHeadingText = legacyTrainingHeadingText.replace(/^[►»›•▪◦●○·]+\s*/u, '');
+  const t = normalizedHeadingText.replace(/^and\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\b)/i, '').toLowerCase();
   for (const [pat, lab] of SUB_RULES) if (pat.test(t)) return lab;
   const m = normWs(text).match(/^([A-Za-z][A-Za-z0-9 /&\-\.\(\)×]{1,45}?):\s/);
   if (m) return titlecase(m[1]);
