@@ -293,6 +293,46 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(builtSections.includes("5. Maintenance / Yearly Calibration"));
   assert.ok(built.some(row => row.kind === "row" && row.a === "Description" && /First page requirement/.test(row.b)));
 
+  // Printout fields are grouped once: the first value stays in the
+  // specification column and subsequent values are listed in Requirement.
+  const printoutItems = [
+    {sl:"2.1",req:"Design parameters",desc:"Balance Must Contain Printout"},
+    {sl:"2.1",req:"Design parameters",desc:"Date & Time"},
+    {sl:"2.1",req:"Design parameters",desc:"Balance Information (ID Name, Serial number)"},
+    {sl:"2.1",req:"Design parameters",desc:"User ID"},
+    {sl:"2.1",req:"Design parameters",desc:"Product Name"},
+    {sl:"2.1",req:"Design parameters",desc:"Batch Number"},
+    {sl:"2.1",req:"Design parameters",desc:"Tare Weight"},
+    {sl:"2.1",req:"Design parameters",desc:"Gross Weight"},
+    {sl:"2.1",req:"Design parameters",desc:"Signature Option"},
+    {sl:"2.1",req:"Design parameters",desc:"Etc."},
+    {sl:"2.1",req:"Design parameters",desc:"Next unrelated design statement should remain separate."}
+  ];
+  const printoutBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"Precision Balance",ursno:"IPL/URS/MBD/085"},
+    printoutItems
+  );
+  const printoutStart = printoutBuilt.findIndex(row => row.a === "Design – Printout Fields");
+  assert.ok(printoutStart >= 0, "the printout heading should be retained once");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(Array.from(printoutBuilt).slice(printoutStart, printoutStart + 8)
+      .map(row => [row.a, row.b]))),
+    [
+      ["Design – Printout Fields","Date & Time"],
+      ["Balance Information (ID Name, Serial number)",""],
+      ["User ID",""],
+      ["Product Name",""],
+      ["Batch Number",""],
+      ["Tare Weight",""],
+      ["Gross Weight",""],
+      ["Signature Option Etc.",""]
+    ]
+  );
+  assert.ok(printoutBuilt.some(row =>
+    row.a === "Design" && row.b === "Next unrelated design statement should remain separate."
+  ), "the next unrelated Design requirement must remain outside the printout group");
+
+
   const inlineScripts = [...csPage.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).filter(script => script.trim());
   assert.ok(inlineScripts.length > 0, "CS Maker inline script should be present");
