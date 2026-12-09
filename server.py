@@ -1,7 +1,10 @@
 """Local Excel -> JSON Gantt backend.
-Run: python server.py [tracker.xlsx]
-Then open http://localhost:8000
+Run: python server.py [tracker.xlsx] [--host 127.0.0.1] [--port 8000]
+Then open http://127.0.0.1:8000
 Export a standalone file: python server.py tracker.xlsx --export gantt.html
+
+The server binds to loopback by default; pass --host 0.0.0.0 to expose it
+on your network (the endpoint serves whatever workbook you point it at).
 """
 
 import datetime as dt
@@ -14,6 +17,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import openpyxl
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Module-level default so the request handler works when this file is imported
+# or when it is run without a workbook argument. The __main__ block may override it.
+XLSX = os.path.join(HERE, "tracker.xlsx")
 
 
 def to_date(value):
@@ -221,23 +227,52 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def payload(path):
+    if not os.path.exists(path):
+        raise FileNotFoundError(
+            "Workbook not found: " + path +
+            "\nPass one explicitly, e.g. python server.py tracker.xlsx"
+        )
     return load(path)
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    XLSX = args[0] if args else os.path.join(HERE, "tracker.xlsx")
+    # Parse options and the positional workbook in one pass. The old version
+    # collected every non-flag argument, so a value such as `--port 8080` was
+    # itself mistaken for the workbook path.
+    argv = sys.argv[1:]
+    host = "127.0.0.1"
+    port = 8000
+    workbook = None
+    export_path = None
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--export" and i + 1 < len(argv):
+            export_path = argv[i + 1]
+            i += 2
+        elif arg == "--host" and i + 1 < len(argv):
+            host = argv[i + 1]
+            i += 2
+        elif arg == "--port" and i + 1 < len(argv):
+            port = int(argv[i + 1])
+            i += 2
+        elif not arg.startswith("--"):
+            workbook = arg
+            i += 1
+        else:
+            i += 1
+    if workbook:
+        XLSX = workbook
 
-    if "--export" in sys.argv:
-        out = sys.argv[sys.argv.index("--export") + 1]
+    if export_path:
         html_path = os.path.join(HERE, "projectflow.html")
         with open(html_path, encoding="utf-8") as f:
             html = f.read()
         embedded = json.dumps(payload(XLSX))
         html = html.replace("/*DATA*/null", embedded)
-        with open(out, "w", encoding="utf-8") as f:
+        with open(export_path, "w", encoding="utf-8") as f:
             f.write(html)
-        print("wrote", out)
+        print("wrote", export_path)
     else:
-        print("http://localhost:8000")
-        HTTPServer(("", 8000), Handler).serve_forever()
+        print("http://%s:%d" % (host, port))
+        HTTPServer((host, port), Handler).serve_forever()

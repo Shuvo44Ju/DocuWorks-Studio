@@ -1,3 +1,11 @@
+# Local-only fixtures and previously exported artifacts. These sat at the
+# repository root and were therefore published as public static assets even
+# though no page links to them. They are kept in the repo, just not served.
+files (1).zip
+sample_extraction.json
+CS.xlsx
+tracker.xlsx
+
 node_modules/**
 .git/**
 .github/**
@@ -5,3 +13,5 @@ functions/
 worker.js
 wrangler.jsonc
 .assetsignore
+README.md
+*.patch
