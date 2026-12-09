@@ -1101,8 +1101,84 @@ function buildRows(meta, items){
 
   const flush = () => {
     if (curSec === null) { curItems = []; return; }
-    for (const it of curItems) {
+    // The "Balance Must Contain / Printout" list is a grouped Design
+    // requirement. Keep its heading once, put the first field in the
+    // specification cell, and list the remaining fields below it in the
+    // Requirement column without repeating "Design – Printout Fields".
+    const isDesignRequirement = raw => {
+      const value = normWs(raw || '');
+      return !value || itemLabel(value) === 'Design' ||
+        /^design\s*[–—-]\s*(?:balance\s+must\s+contain|must\s+contain|print\s*out(?:\s+fields?)?)$/i.test(value);
+    };
+    const printoutField = value => {
+      let text = normWs(value).replace(/^[►»›•▪◦●○·]+\s*/u, '');
+      for (let i = 0; i < 3; i++) {
+        text = text.replace(/^(?:balance\s+must\s+contain|must\s+contain|print\s*out(?:\s+fields?)?)\s*[:：–—-]?\s*/i, '');
+      }
+      return normWs(text);
+    };
+    const isPrintoutField = value =>
+      /^(?:date\s*&?\s*time|balance\s+information\b|user\s+id\b|product\s+name\b|batch\s+number\b|tare\s+weight\b|gross\s+weight\b|signature\s+option\b|etc\.?)(?:\b|$)/i.test(value);
+    const getPrintoutFields = (source, parent) => {
+      const parts = dedupe(splitSubs(source, parent));
+      return parts.map(printoutField).filter(value => value && isPrintoutField(value));
+    };
+
+    for (let itemIndex = 0; itemIndex < curItems.length; itemIndex++) {
+      const it = curItems[itemIndex];
       if (!it.desc || !it.desc.trim()) continue;
+
+      const anchorText = normWs((it.req || '') + ' ' + (it.desc || ''));
+      const isPrintoutAnchor = isDesignRequirement(it.req) &&
+        /balance\s+must\s+contain/i.test(anchorText) &&
+        /print\s*out/i.test(anchorText);
+      if (isPrintoutAnchor) {
+        const fields = getPrintoutFields(it.desc, it.req);
+        let nextIndex = itemIndex + 1;
+
+        // In some URS tables "Printout" is a separate row after the
+        // "Balance Must Contain" heading. Treat it as a marker, not a field.
+        while (nextIndex < curItems.length) {
+          const next = curItems[nextIndex];
+          if (!isDesignRequirement(next.req)) break;
+          const raw = normWs(next.desc || '');
+          if (!raw) { nextIndex++; continue; }
+          if (/^print\s*out(?:\s+fields?)?\.?$/i.test(raw)) {
+            nextIndex++;
+            continue;
+          }
+          const nextFields = getPrintoutFields(raw, next.req);
+          if (!nextFields.length) break;
+          fields.push(...nextFields);
+          nextIndex++;
+        }
+
+        if (fields.length) {
+          const orderedFields = [];
+          for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex++) {
+            let value = fields[fieldIndex];
+            // "Etc." belongs with the final Signature Option entry.
+            if (/^signature\s+option\b/i.test(value) &&
+                fields[fieldIndex + 1] && /^etc\.?$/i.test(fields[fieldIndex + 1])) {
+              value = value.replace(/[.\s]+$/, '') + ' Etc.';
+              fieldIndex++;
+            }
+            orderedFields.push(value);
+          }
+          rows.push({
+            kind: 'row',
+            a: 'Design – Printout Fields',
+            b: orderedFields[0],
+            c: ''
+          });
+          for (const value of orderedFields.slice(1)) {
+            rows.push({ kind: 'row', a: value, b: '', c: '' });
+          }
+          itemIndex = nextIndex - 1;
+          continue;
+        }
+      }
+
       const ilab = itemLabel(it.req);
       const subs = dedupe(splitSubs(it.desc, it.req));
       if (!subs.length) continue;
