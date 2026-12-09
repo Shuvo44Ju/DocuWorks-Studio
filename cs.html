@@ -456,11 +456,11 @@ function splitKnownLabelTransitions(value){
   // "... 90–100 mm and Pan size suitable ..."). Split only after a conjunction
   // and only before a recognized parameter heading.
   const labels = [
-    'pan\\s+size', 'level\\s+indicator', 'draft\\s+shield',
-    'door\\s+type', 'door\\s+location', 'print\\s*out\\s+fields?',
-    'printout\\s+fields?', 'balance\\s+must\\s+contain'
+    'pan\s+size', 'level\s+indicator', 'draft\s+shield',
+    'door\s+type', 'door\s+location', 'print\s*out\s+fields?',
+    'printout\s+fields?', 'balance\s+must\s+contain'
   ];
-  const re = new RegExp('\\s+(?:and|also|or)\\s+(?=(?:' + labels.join('|') + ')\\b)', 'gi');
+  const re = new RegExp('\s+(?:and|also|or)\s+(?=(?:' + labels.join('|') + ')\\b)', 'gi');
   const out = [];
   let last = 0;
   let match;
@@ -624,8 +624,8 @@ function stripLabelPrefix(text, label, parentRequirement){
   for (const candidate of candidates) {
     const escaped = tidy(candidate).split(/\s+/).map(part =>
       part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    ).join('\\s+');
-    const re = new RegExp('^' + escaped + '(?:\\s*[:：]\\s*|\\s*[–—-]\\s*|\\s+|$)', 'i');
+    ).join('\s+');
+    const re = new RegExp('^' + escaped + '(?:\s*[:：]\s*|\s*[–—-]\s*|\s+|$)', 'i');
     const m = t.match(re);
     if (!m) continue;
     let rest = normWs(t.slice(m[0].length));
@@ -655,7 +655,7 @@ function stripSubjectPrefix(text, label){
     // Only strip when the subject is the whole opening phrase, so
     // "Aspirating head shall be X" keeps its subject when the label is
     // "Aspirating Head" but the sentence is the requirement itself.
-    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+shall\\s+(?:be|have|not)\\s+([\\s\\S]*)$', 'i');
+    const re = new RegExp('^' + cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\s+shall\s+(?:be|have|not)\s+([\s\\S]*)$', 'i');
     const m = t.match(re);
     if (m) {
       const rest = normWs(m[1]);
@@ -1212,7 +1212,7 @@ function buildRows(meta, items){
     for (let i = 0; i < generatedRows.length;) {
       const first = generatedRows[i];
       if (first.kind !== 'row' || first.mergeA === true) { i++; continue; }
-      const match = String(first.a || '').match(/^(.+?)\\s+[–—-]\\s+(.+)$/);
+      const match = String(first.a || '').match(/^(.+?)\s+[–—-]\s+(.+)$/);
       if (!match) { i++; continue; }
       const parent = normWs(match[1]);
       let end = i + 1;
@@ -1220,7 +1220,7 @@ function buildRows(meta, items){
       while (end < generatedRows.length) {
         const next = generatedRows[end];
         if (next.kind !== 'row' || next.mergeA === true) break;
-        const nextMatch = String(next.a || '').match(/^(.+?)\\s+[–—-]\\s+(.+)$/);
+        const nextMatch = String(next.a || '').match(/^(.+?)\s+[–—-]\s+(.+)$/);
         if (!nextMatch || normWs(nextMatch[1]).toLowerCase() !== parent.toLowerCase()) break;
         children.push({ row: next, label: normWs(nextMatch[2]) });
         end++;
