@@ -311,6 +311,7 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   const capacityBuilt = parserSandbox.__csParser.buildRows(
     {equipment:"Precision Balance",ursno:"IPL/URS/MBD/085"},
     [
+      {sl:"2",req:"Functional / Operational Requirements",desc:""},
       {sl:"2.1",req:"Capacity / Memory",desc:"Maximum Weight 320 g"},
       {sl:"2.1",req:"Capacity / Memory",desc:"Minimum Weight 30 mg"}
     ]
