@@ -584,16 +584,28 @@ function similarity(a, b){
 }
 
 /* ---------- strip duplicated prefixes ---------- */
-function stripLabelPrefix(text, label){
+function stripLabelPrefix(text, label, parentRequirement){
   if (!label) return text;
   const t = normWs(text);
-  if (label === 'Maintenance & Calibration Support') {
-    const maintenancePrefix = t.match(/^&\s*calibration\b[,;:\s-]*(.*)$/i);
-    if (maintenancePrefix) {
-      const rest = normWs(maintenancePrefix[1]);
-      return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : t;
+  const parent = tidy(normWs(parentRequirement || '').replace(/[.:;]+$/, ''));
+
+  // A PDF may split a compound URS heading across the Requirement and
+  // Description columns. Remove only a recognized continuation of that
+  // heading, never the same words from an unrelated requirement.
+  const headingContinuations = [
+    {
+      heading: /^(?:maintenance\s+support|maintenance\s*&\s*calibration\s+support)$/i,
+      fragment: /^&\s*calibration\b(?:\s*[:;,–—-]\s*|\s+)([\s\S]*)$/i
     }
+  ];
+  for (const rule of headingContinuations) {
+    if (!rule.heading.test(parent) && !rule.heading.test(tidy(label))) continue;
+    const match = t.match(rule.fragment);
+    if (!match) continue;
+    const rest = normWs(match[1]);
+    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : '';
   }
+
   const aliases = {
     'Level Indicator': ['Level Indicator', 'Level'],
     'Weighing Dia.': ['Weighing Dia.', 'Weighing Diameter', 'Weighing Dia'],
@@ -1100,7 +1112,7 @@ function buildRows(meta, items){
         const lab = sl1
           ? (BARE_ITEMS.has(ilab) ? sl1 : ilab + ' \u2013 ' + sl1)
           : ilab;
-        let body = stripLabelPrefix(subs[0], sl1 || ilab);
+        let body = stripLabelPrefix(subs[0], sl1 || ilab, it.req);
         body = stripSubjectPrefix(body, sl1 ? ilab + ' \u2013 ' + sl1 : ilab);
         rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
       } else {
@@ -1110,7 +1122,7 @@ function buildRows(meta, items){
           if (BARE_ITEMS.has(ilab) && sl) lab = sl;
           else if (sl) lab = ilab + ' \u2013 ' + sl;
           else lab = ilab;
-          let body = stripLabelPrefix(s, sl || ilab);
+          let body = stripLabelPrefix(s, sl || ilab, it.req);
           body = stripSubjectPrefix(body, sl ? ilab + ' \u2013 ' + sl : ilab);
           rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
         }
