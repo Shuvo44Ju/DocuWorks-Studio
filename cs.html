@@ -383,8 +383,9 @@ function subLabel(text){
   const normalizedHeadingText = legacyTrainingHeadingText.replace(/^[►»›•▪◦●○·]+\s*/u, '');
   const t = normalizedHeadingText.replace(/^and\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\b)/i, '').toLowerCase();
   for (const [pat, lab] of SUB_RULES) if (pat.test(t)) return lab;
-  const m = normWs(text).match(/^([A-Za-z][A-Za-z0-9 /&\-\.\(\)×]{1,45}?):\s/);
-  if (m) return titlecase(m[1]);
+  // Generic child-label detection for short labels outside the known dictionary.
+  const m = normWs(text).match(/^([A-Za-z][A-Za-z0-9 /&\-\.\(\)×]{1,45}?)(?:\s*[:：;]\s+)(?=\S)/);
+  if (m) return titlecase(m[1].replace(/[.:;]+$/, ''));
   return null;
 }
 
@@ -417,7 +418,8 @@ function splitSentences(text){
 
 /* ---------- split a description into sub-items ---------- */
 function splitMarkedText(value){
-  const text = normWs(value);
+  // OCR can confuse the opening parenthesis in (a) with a curly brace.
+  const text = normWs(value).replace(/(^|\s)\{(?=[a-z0-9]{1,3}[\)}\]])/gi, '$1(');
   if (!text) return [];
   // Supports inline and line-start enumerators: a), (a), a., (i), 1), 1.
   // A closing brace is accepted because OCR commonly reads ")" as "}".
@@ -625,7 +627,7 @@ function stripLabelPrefix(text, label, parentRequirement){
     const escaped = tidy(candidate).split(/\s+/).map(part =>
       part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     ).join('\\s+');
-    const re = new RegExp('^' + escaped + '(?:\\s*[:：]\\s*|\\s*[–—-]\\s*|\\s+|$)', 'i');
+    const re = new RegExp('^' + escaped + '(?:\\s*[:：;]\\s*|\\s*[–—-]\\s*|\\s+|$)', 'i');
     const m = t.match(re);
     if (!m) continue;
     let rest = normWs(t.slice(m[0].length));
@@ -643,6 +645,13 @@ function stripLabelPrefix(text, label, parentRequirement){
 // repeats the subject ("Exterior surface shall be X" -> "X"). For a
 // requirement-style label the subject is part of the requirement and is kept.
 const ATTRIBUTE_LABELS = new Set(['Exterior Surface', 'Finishing', 'SS Welding']);
+
+function repairCommonOcrArtifacts(value){
+  return normWs(value)
+    .replace(/\b0ata\b/gi, 'Data')
+    .replace(/\bteste(?=\s+and\s+settiong)/gi, 'tests')
+    .replace(/\bsettiong\b/gi, 'setting');
+}
 
 function stripSubjectPrefix(text, label){
   if (!label) return text;
@@ -1190,7 +1199,7 @@ function buildRows(meta, items){
           : ilab;
         let body = stripLabelPrefix(subs[0], sl1 || ilab, it.req);
         body = stripSubjectPrefix(body, sl1 ? ilab + ' \u2013 ' + sl1 : ilab);
-        rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
+        rows.push({ kind: 'row', a: lab, b: repairCommonOcrArtifacts(body), c: '' });
       } else {
         for (const s of subs) {
           const sl = subLabel(s);
@@ -1200,41 +1209,67 @@ function buildRows(meta, items){
           else lab = ilab;
           let body = stripLabelPrefix(s, sl || ilab, it.req);
           body = stripSubjectPrefix(body, sl ? ilab + ' \u2013 ' + sl : ilab);
-          rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
+          rows.push({ kind: 'row', a: lab, b: repairCommonOcrArtifacts(body), c: '' });
         }
       }
     }
 
-    // General parent/child grouping: repeated "Parent – Child" labels become
-    // one vertically merged parent in column A; child label + value move to B.
-    // This relies on the extracted hierarchy, not a dictionary of parent names.
+    // Generic parent/child grouping. A single explicit "Parent – Child"
+    // is still a hierarchy and must be split into columns A and B. Also allow
+    // a plain parent row (with its own specification) to lead a consecutive
+    // run of child rows, so the parent is merged rather than repeated.
     const generatedRows = rows.slice(outputStart);
+    const splitParentChild = value =>
+      String(value || '').match(/^(.+?)\s+[–—-]\s+(.+)$/);
     for (let i = 0; i < generatedRows.length;) {
       const first = generatedRows[i];
       if (first.kind !== 'row' || first.mergeA === true) { i++; continue; }
-      const match = String(first.a || '').match(/^(.+?)\s+[–—-]\s+(.+)$/);
-      if (!match) { i++; continue; }
-      const parent = normWs(match[1]);
-      let end = i + 1;
-      const children = [{ row: first, label: normWs(match[2]) }];
+      const firstMatch = splitParentChild(first.a);
+      const parent = normWs(firstMatch ? firstMatch[1] : first.a);
+      if (!parent) { i++; continue; }
+
+      // A plain parent row belongs to a group only when the next row
+      // explicitly identifies a child of that same parent.
+      if (!firstMatch) {
+        const next = generatedRows[i + 1];
+        const nextMatch = next && next.kind === 'row' && next.mergeA !== true
+          ? splitParentChild(next.a) : null;
+        if (!nextMatch || normWs(nextMatch[1]).toLowerCase() !== parent.toLowerCase()) {
+          i++;
+          continue;
+        }
+      }
+
+      const children = [];
+      let end = i;
       while (end < generatedRows.length) {
         const next = generatedRows[end];
         if (next.kind !== 'row' || next.mergeA === true) break;
-        const nextMatch = String(next.a || '').match(/^(.+?)\s+[–—-]\s+(.+)$/);
-        if (!nextMatch || normWs(nextMatch[1]).toLowerCase() !== parent.toLowerCase()) break;
-        children.push({ row: next, label: normWs(nextMatch[2]) });
+        const nextMatch = splitParentChild(next.a);
+        if (nextMatch) {
+          if (normWs(nextMatch[1]).toLowerCase() !== parent.toLowerCase()) break;
+          children.push({ row: next, label: normWs(nextMatch[2]) });
+        } else if (normWs(next.a).toLowerCase() === parent.toLowerCase()) {
+          children.push({ row: next, label: '' });
+        } else {
+          break;
+        }
         end++;
       }
-      if (children.length < 2) { i++; continue; }
+
+      if (!children.length) { i++; continue; }
       for (const child of children) {
         child.row.a = parent;
-        child.row.b = child.row.b
-          ? child.label + ': ' + child.row.b
-          : child.label;
+        if (child.label) {
+          child.row.b = child.row.b
+            ? child.label + ': ' + child.row.b
+            : child.label;
+        }
         child.row.mergeA = true;
       }
       i = end;
     }
+
     curItems = [];
   };
 
