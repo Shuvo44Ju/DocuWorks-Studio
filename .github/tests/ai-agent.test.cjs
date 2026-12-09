@@ -256,7 +256,7 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   const parserSandbox = {};
   vm.runInNewContext(
     csPage.slice(parserStart, parserEnd) +
-      "\nglobalThis.__csParser = { collectItems, buildRows };",
+      "\nglobalThis.__csParser = { collectItems, buildRows, splitMarkedText, repairCommonOcrArtifacts };",
     parserSandbox
   );
   const word = (str, x, y) => ({str, x, y, w:20, h:8});
@@ -324,6 +324,73 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
       ["Capacity / Memory", "Minimum Weight: 30 mg"]
     ],
     "parent requirement should merge in column A while child labels and values stay together in column B"
+  );
+
+  // A Design parent may contain a plain specification followed by labelled
+  // child rows. Keep the parent merged and move each child label into column B.
+  const balanceBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"Precision Balance",ursno:"IPUURS/MBO/085"},
+    [
+      {sl:"2",req:"Functional / Operational Requirements",desc:""},
+      {sl:"2.1",req:"Design parameters",desc:"Capacity: Maximum 6.2 kg and minimum 14 g."},
+      {sl:"2.1",req:"Design parameters",desc:"Readability: 10 mg."},
+      {sl:"2.1",req:"Design parameters",desc:"Repeatability: 10 mg."},
+      {sl:"2.1",req:"Design parameters",desc:"Linearity: Deviation: 20 mg."},
+      {sl:"2.1",req:"Design parameters",desc:"Shall have improved stability with level lock feet."},
+      {sl:"2.1",req:"Design parameters",desc:"Dimensions: 170x200 mm."},
+      {sl:"2.1",req:"Design parameters",desc:"Sample ID; Shall have configurable sample and task IDs."},
+      {sl:"2.1",req:"Design parameters",desc:"Storage: Shall have ISO log for adjustment, tests and setting changes."}
+    ]
+  );
+  const balanceRows = balanceBuilt.filter(row => row.kind === "row" && row.a === "Design");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(balanceRows.map(row => [row.a, row.b, row.mergeA === true]))),
+    [
+      ["Design", "Capacity: Maximum 6.2 kg and minimum 14 g.", true],
+      ["Design", "Readability: 10 mg.", true],
+      ["Design", "Repeatability: 10 mg.", true],
+      ["Design", "Linearity: Deviation: 20 mg.", true],
+      ["Design", "Shall have improved stability with level lock feet.", true],
+      ["Design", "Dimensions: 170x200 mm.", true],
+      ["Design", "Sample ID: Shall have configurable sample and task IDs.", true],
+      ["Design", "Storage: Shall have ISO log for adjustment, tests and setting changes.", true]
+    ],
+    "Design should be a single merged parent and generic child labels should remain with their values in column B"
+  );
+
+  // A one-child hierarchy is still split into parent and child columns.
+  const singleChildBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"Precision Balance",ursno:"IPUURS/MBO/085"},
+    [
+      {sl:"2",req:"Functional / Operational Requirements",desc:""},
+      {sl:"2.1",req:"Design parameters",desc:"Weighing Pan Dimension (WxD): 170x200 mm."},
+      {sl:"3",req:"Utility Services",desc:""},
+      {sl:"3.1",req:"Electrical Requirements",desc:"Volts: 220V±10%."}
+    ]
+  );
+  assert.ok(singleChildBuilt.some(row =>
+    row.kind === "row" && row.a === "Design" &&
+    row.b === "Weighing Pan Dimension (WxD): 170x200 mm." && row.mergeA === true
+  ), "a single Design child must be split into parent and child columns");
+  assert.ok(singleChildBuilt.some(row =>
+    row.kind === "row" && row.a === "Electrical Requirements" &&
+    row.b === "Volts: 220V±10%." && row.mergeA === true
+  ), "a single Electrical Requirements child must be split consistently");
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(Array.from(parserSandbox.__csParser.splitMarkedText(
+      "{a) Technical support shall be provided for one year. {b) Maintenance support shall be provided when required."
+    )))),
+    [
+      "Technical support shall be provided for one year.",
+      "Maintenance support shall be provided when required."
+    ],
+    "OCR opening-brace substitutions should not break lettered requirement items"
+  );
+  assert.equal(
+    parserSandbox.__csParser.repairCommonOcrArtifacts("0ata shall be reviewed; teste and settiong changes."),
+    "Data shall be reviewed; tests and setting changes.",
+    "common, unambiguous OCR character substitutions should be corrected"
   );
 
   const printoutBuilt = parserSandbox.__csParser.buildRows(
