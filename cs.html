@@ -260,17 +260,19 @@ function itemLabel(raw){
 }
 
 const SUB_RULES = [
+  [/^maximum\s+(?:weight|capacity)\b/, 'Maximum Weight'],
+  [/^minimum\s+(?:weight|capacity)\b/, 'Minimum Weight'],
   [/^sampling capacity/, 'Sampling Capacity'],
   [/^flow rate/, 'Flow Rate'],
   [/^memory\b/, 'Memory'],
   [/^\d+\s+hours?\s+per\s+day/, 'Hours per day'],
   [/^\d+\s+days?\s+per\s+week/, 'Days per week'],
   [/^room temperature/, 'Room Temperature'],
+  [/^temperature\b/, 'Temperature'],
   [/^relative humidity/, 'Relative Humidity'],
   [/^zoning/, 'Zoning'],
   [/^pressure/, 'Pressure'],
   [/^design\b/, 'Design'],
-  // Common instrument parameters frequently enumerated inline in URS tables.
   [/^readability\b/, 'Readability'],
   [/^tare\s+range\b/, 'Tare Range'],
   [/^repeatability\b/, 'Repeatability'],
@@ -279,13 +281,43 @@ const SUB_RULES = [
   [/^display\b/, 'Display'],
   [/^weighing\s+(?:dia\.?|diameter)\b/, 'Weighing Dia.'],
   [/^pan\s+size\b/, 'Pan Size'],
-  [/^level\s+indicator\b/, 'Level Indicator'],
+  [/^level(?:\s+indicator)?\b/, 'Level Indicator'],
   [/^draft\s+shield\b/, 'Draft Shield'],
   [/^door\s+type\b/, 'Door Type'],
   [/^door\s+location\b/, 'Door Location'],
   [/^balance\s+must\s+contain\b/, 'Balance Must Contain'],
   [/^must\s+contain\b/, 'Must Contain'],
-  [/^print\s*out\s+fields?\b|^printout\s+fields?\b/, 'Printout Fields'],
+  [/^print\s*out\s+fields?\b|^printout\b/, 'Printout Fields'],
+  [/^date\s*&?\s*time\b/, 'Date & Time'],
+  [/^balance information\b/, 'Balance Information'],
+  [/^user id\b/, 'User ID'],
+  [/^product name\b/, 'Product Name'],
+  [/^batch number\b/, 'Batch Number'],
+  [/^tare weight\b/, 'Tare Weight'],
+  [/^gross weight\b/, 'Gross Weight'],
+  [/^signature option\b/, 'Signature Option'],
+  [/^the balance shall support|^internal calibration\b/, 'Calibration Support'],
+  [/^must include minimum and maximum weight|^minimum and maximum weight\b/, 'Working Weight Range'],
+  [/^must have controlling and visually? identification|^controlling and visually? identification/, 'Level Indicator'],
+  [/^over\s*current.*over\s*voltage/, 'Overcurrent / Overvoltage Protection'],
+  [/^any type of anomaly/, 'Alarm Indication'],
+  [/^stop automatically/, 'Power Shutdown'],
+  [/^require(?:s)? to restart|^restart\b/, 'Restart'],
+  [/^iq\s*-?\s*oq will be conducted/, 'IQ-OQ'],
+  [/^iq\s*-?\s*oq documents?/, 'IQ-OQ Documents'],
+  [/^calibration of instrument/, 'Calibration'],
+  [/^shelf life/, 'Shelf Life'],
+  [/^the electronic balance must be designed/, 'Cleaning Design'],
+  [/^all exposed surfaces/, 'Surface Finish'],
+  [/^the weighing pan/, 'Weighing Pan'],
+  [/^life\s*time|^lifetime/, 'Duration'],
+  [/^manual start[- ]?up|^manual shut[- ]?down/, 'Manual Start-Up / Shut Down'],
+  [/^electrical power supply/, 'Electrical Power Supply'],
+  [/^electrical drawing/, 'Electrical Drawing'],
+  [/^ga drawing/, 'GA Drawing'],
+  [/^calibration certificate/, 'Calibration Certificate'],
+  [/^moc certificate/, 'MOC Certificate'],
+  [/^supplier certificate/, 'Supplier Certificate'],
   [/^aspirating head/, 'Aspirating Head'],
   [/^external surface/, 'External Surface'],
   [/^exterior surface/, 'Exterior Surface'],
@@ -297,7 +329,6 @@ const SUB_RULES = [
   [/^configuration/, 'Configuration'],
   [/^weight/, 'Weight'],
   [/^dimensions/, 'Dimensions (L×W×H)'],
-  // Training topics are explicit sub-headings, not a generic "Topic" label.
   [/^(?:and\s+)?operation\b/, 'Operation'],
   [/^calibration\b/, 'Calibration'],
   [/^cleaning\b/, 'Cleaning'],
@@ -309,6 +340,7 @@ const SUB_RULES = [
   [/reminder/, 'Reminder'],
   [/^volts/, 'Volts'],
   [/^phase/, 'Phase'],
+  [/^frequency\b/, 'Frequency'],
   [/^electrical\b/, 'Electrical'],
   [/coordination to be done/, 'Integration'],
   [/installation layout/, 'Installation Layout'],
@@ -343,7 +375,7 @@ function subLabel(text){
   // OCR sometimes prefixes a training item with a decorative bullet (»)
   // and a conjunction. Normalize those only for heading recognition; keep
   // the original requirement text unchanged in the specification column.
-  const headingText = normWs(text).replace(/^[»›•▪◦·]+\s*/u, '');
+  const headingText = normWs(text).replace(/^[►»›•▪◦●○·]+\s*/u, '');
   const t = headingText.replace(/^and\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\b)/i, '').toLowerCase();
   for (const [pat, lab] of SUB_RULES) if (pat.test(t)) return lab;
   const m = normWs(text).match(/^([A-Za-z][A-Za-z0-9 /&\-\.\(\)×]{1,45}?):\s/);
@@ -437,14 +469,68 @@ function splitKnownLabelTransitions(value){
   return out.length ? out : [text];
 }
 
-function splitSubs(desc){
+function splitBulletText(value){
+  const text = normWs(value);
+  if (!text) return [];
+  // Bullet glyphs often appear inline ("► A ► B") or on separate lines.
+  // Consecutive glyphs such as "•►" count as one separator.
+  const markerRe = /(^|\s)((?:[►»›•▪◦●○·]\s*)+)/gu;
+  const matches = [...text.matchAll(markerRe)];
+  if (!matches.length) return [text];
+  const marks = matches.map(m => {
+    const lead = m[1] ? m[1].length : 0;
+    return { start: m.index + lead, end: m.index + m[0].length };
+  });
+  const out = [];
+  const prefix = normWs(text.slice(0, marks[0].start));
+  if (prefix) out.push(prefix);
+  for (let i = 0; i < marks.length; i++) {
+    const from = marks[i].end;
+    const to = i + 1 < marks.length ? marks[i + 1].start : text.length;
+    const part = normWs(text.slice(from, to));
+    if (part) out.push(part);
+  }
+  return out.length ? out : [text];
+}
+
+function splitParentListItems(parts, parentRequirement){
+  const parent = itemLabel(parentRequirement || '');
+  const out = [];
+  for (const part of parts) {
+    let value = normWs(part);
+    if (!value) continue;
+
+    if (parent === 'Training') {
+      // Keep this recognised compound title intact.
+      if (/^operation\s+and\s+cleaning\s+procedure\b/i.test(value)) {
+        out.push(value);
+        continue;
+      }
+      value = value
+        .replace(/[,;]?\s*[·•▪◦]\s*/g, ', ')
+        .replace(/,\s*(?=(?:calibration|cleaning|maintenance|troubleshooting)\b)/gi, '\n')
+        .replace(/\s+and\s+(?=(?:cleaning|maintenance|troubleshooting)\b)/gi, '\n');
+      out.push(...value.split('\n').map(normWs).filter(Boolean));
+      continue;
+    }
+
+    if (parent === 'Drawing' || parent === 'Certificates') {
+      out.push(...value.split(/,\s*(?=[A-Z])/).map(normWs).filter(Boolean));
+      continue;
+    }
+    out.push(value);
+  }
+  return out;
+}
+
+function splitSubs(desc, parentRequirement){
   const raw = (desc || '').replace(/\r/g, '');
   const lines = raw.split('\n').map(normWs).filter(Boolean);
   if (!lines.length) return [];
   const groups = [];
   let cur = null;
   for (const l of lines) {
-    const isMarker = /^(?:\([a-z0-9]{1,3}\)|(?:[a-z]|\d{1,2}|[ivxlcdm]{1,4})[.)}])\s+/i.test(l);
+    const isMarker = /^(?:[►»›•▪◦●○·]+|(?:\([a-z0-9]{1,3}\)|(?:[a-z]|\d{1,2}|[ivxlcdm]{1,4})[.)}]))\s+/i.test(l);
     const isLabelled = /^[A-Z][A-Za-z0-9 /&\-\.\(\)×]{1,45}:\s/.test(l);
     if (isMarker || isLabelled || cur === null) {
       if (cur !== null) groups.push(cur);
@@ -457,9 +543,12 @@ function splitSubs(desc){
   for (const group of groups) {
     const joined = normWs(group.join(' '));
     for (const marked of splitMarkedText(joined)) {
-      out.push(...splitKnownLabelTransitions(marked));
+      for (const bullet of splitBulletText(marked)) {
+        out.push(...splitKnownLabelTransitions(bullet));
+      }
     }
   }
+  out = splitParentListItems(out, parentRequirement);
   if (out.length > 1 && out[0].endsWith(':')) out = out.slice(1);
   if (out.length === 1) out = splitSentences(out[0]);
   return out.filter(Boolean);
@@ -494,16 +583,34 @@ function similarity(a, b){
 function stripLabelPrefix(text, label){
   if (!label) return text;
   const t = normWs(text);
-  const escaped = tidy(label).split(/\s+/).map(part =>
-    part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  ).join('\\s+');
-  // Remove a recognized heading whether the source uses "Label: value"
-  // or the common PDF table form "Label value".
-  const re = new RegExp('^' + escaped + '(?:\\s*[:：]\\s*|\\s*[–—-]\\s*|\\s+|$)', 'i');
-  const m = t.match(re);
-  if (!m) return text;
-  const rest = normWs(t.slice(m[0].length));
-  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : rest;
+  const aliases = {
+    'Level Indicator': ['Level Indicator', 'Level'],
+    'Weighing Dia.': ['Weighing Dia.', 'Weighing Diameter', 'Weighing Dia'],
+    'Printout Fields': ['Printout Fields', 'Print Out Fields', 'Printout']
+  };
+  if (label === 'Hours per day') {
+    const m = t.match(/^(\d+)\s+hours?\s+per\s+day\b/i);
+    if (m) return m[1];
+  }
+  if (label === 'Days per week') {
+    const m = t.match(/^(\d+)\s+days?\s+per\s+week\b/i);
+    if (m) return m[1];
+  }
+  const candidates = aliases[label] || [label];
+  for (const candidate of candidates) {
+    const escaped = tidy(candidate).split(/\s+/).map(part =>
+      part.replace(/[.*+?^__DOLLAR__{}()|[\]\\]/g, '\\$&')
+    ).join('\\s+');
+    const re = new RegExp('^' + escaped + '(?:\\s*[:：]\\s*|\\s*[–—-]\\s*|\\s+|$)', 'i');
+    const m = t.match(re);
+    if (!m) continue;
+    let rest = normWs(t.slice(m[0].length));
+    if (label === 'Level Indicator') {
+      rest = rest.replace(/\s+level\s+indicator[.!:;]*$/i, '').trim();
+    }
+    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : t;
+  }
+  return text;
 }
 // Only these sub-labels read as a bare attribute, where the source sentence
 // repeats the subject ("Exterior surface shall be X" -> "X"). For a
@@ -763,6 +870,10 @@ function sectionInfo(sl, req, desc){
 
 function inferredSectionForRequirement(value){
   const compact = normWs(value).toLowerCase().replace(/[\s/._&-]+/g, '');
+  if (/^(?:designparameters|design|controllingsystem|measuringcalibration|safetyalarms|powerfailurerecovery|materialofconstruction|reportingrequirements)/.test(compact))
+    return { number: '2', title: 'Functional / Operational Requirements' };
+  if (/^(?:electricalrequirements|mainservicesutilities)/.test(compact))
+    return { number: '3', title: 'Utility Services' };
   // These standard URS requirements belong to Validation / Regulatory
   // Requirements, even when the scanned section-band heading is unreadable.
   if (/^(?:qualificationdocuments|cleaningrequirements|complies21cfr|documentlanguage)/.test(compact))
@@ -771,7 +882,6 @@ function inferredSectionForRequirement(value){
     return { number: '5', title: 'Maintenance / Yearly Calibration' };
   return null;
 }
-
 function pageRows(pg, cols, carry){
   const allLines = toLines(pg.items, pg.ocr ? 5.5 : 3.2);
   const c1 = cols ? cols.c1 : pg.width * 0.211;
@@ -968,14 +1078,16 @@ function buildRows(meta, items){
     for (const it of curItems) {
       if (!it.desc || !it.desc.trim()) continue;
       const ilab = itemLabel(it.req);
-      const subs = dedupe(splitSubs(it.desc));
+      const subs = dedupe(splitSubs(it.desc, it.req));
       if (!subs.length) continue;
 
       if (subs.length === 1) {
         const sl1 = subLabel(subs[0]);
-        const lab = (sl1 && ilab === 'Training') ? ilab + ' \u2013 ' + sl1 : ilab;
-        let body = (ilab === 'Training') ? stripLabelPrefix(subs[0], sl1) : stripLabelPrefix(subs[0], ilab);
-        body = stripSubjectPrefix(body, ilab);
+        const lab = sl1
+          ? (BARE_ITEMS.has(ilab) ? sl1 : ilab + ' \u2013 ' + sl1)
+          : ilab;
+        let body = stripLabelPrefix(subs[0], sl1 || ilab);
+        body = stripSubjectPrefix(body, sl1 ? ilab + ' \u2013 ' + sl1 : ilab);
         rows.push({ kind: 'row', a: lab, b: normWs(body), c: '' });
       } else {
         for (const s of subs) {
