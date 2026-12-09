@@ -270,6 +270,22 @@ const SUB_RULES = [
   [/^zoning/, 'Zoning'],
   [/^pressure/, 'Pressure'],
   [/^design\b/, 'Design'],
+  // Common instrument parameters frequently enumerated inline in URS tables.
+  [/^readability\b/, 'Readability'],
+  [/^tare\s+range\b/, 'Tare Range'],
+  [/^repeatability\b/, 'Repeatability'],
+  [/^sensitivity\b/, 'Sensitivity'],
+  [/^linearity\b/, 'Linearity'],
+  [/^display\b/, 'Display'],
+  [/^weighing\s+(?:dia\.?|diameter)\b/, 'Weighing Dia.'],
+  [/^pan\s+size\b/, 'Pan Size'],
+  [/^level\s+indicator\b/, 'Level Indicator'],
+  [/^draft\s+shield\b/, 'Draft Shield'],
+  [/^door\s+type\b/, 'Door Type'],
+  [/^door\s+location\b/, 'Door Location'],
+  [/^balance\s+must\s+contain\b/, 'Balance Must Contain'],
+  [/^must\s+contain\b/, 'Must Contain'],
+  [/^print\s*out\s+fields?\b|^printout\s+fields?\b/, 'Printout Fields'],
   [/^aspirating head/, 'Aspirating Head'],
   [/^external surface/, 'External Surface'],
   [/^exterior surface/, 'Exterior Surface'],
@@ -363,6 +379,64 @@ function splitSentences(text){
 }
 
 /* ---------- split a description into sub-items ---------- */
+function splitMarkedText(value){
+  const text = normWs(value);
+  if (!text) return [];
+  // Supports inline and line-start enumerators: a), (a), a., (i), 1), 1.
+  // A closing brace is accepted because OCR commonly reads ")" as "}".
+  const markerRe = /(^|\s)(?:\(([a-z0-9]{1,3})[\)}\]]|([a-z]|\d{1,2}|[ivxlcdm]{1,4})[.)}])(?=\s+)/gi;
+  const matches = [...text.matchAll(markerRe)];
+  if (!matches.length) return [text];
+
+  const marks = matches.map(m => {
+    const lead = m[1] ? m[1].length : 0;
+    const start = m.index + lead;
+    const tokenLength = m[0].length - lead;
+    return { start, end: start + tokenLength };
+  });
+
+  // A lone marker in the middle of an ordinary sentence is not enough
+  // evidence to restructure it. A marker at the start, after a colon, or
+  // a repeated list of markers is safe to interpret as an enumerated item.
+  const prefix = text.slice(0, marks[0].start).trim();
+  if (marks.length === 1 && marks[0].start > 0 && !/:$/.test(prefix)) return [text];
+
+  const out = [];
+  if (prefix) out.push(prefix);
+  for (let i = 0; i < marks.length; i++) {
+    const from = marks[i].end;
+    const to = i + 1 < marks.length ? marks[i + 1].start : text.length;
+    const part = normWs(text.slice(from, to));
+    if (part) out.push(part);
+  }
+  return out.length ? out : [text];
+}
+
+function splitKnownLabelTransitions(value){
+  const text = normWs(value);
+  if (!text) return [];
+  // Some PDFs omit a bullet between adjacent parameter labels (for example,
+  // "... 90–100 mm and Pan size suitable ..."). Split only after a conjunction
+  // and only before a recognized parameter heading.
+  const labels = [
+    'pan\\s+size', 'level\\s+indicator', 'draft\\s+shield',
+    'door\\s+type', 'door\\s+location', 'print\\s*out\\s+fields?',
+    'printout\\s+fields?', 'balance\\s+must\\s+contain'
+  ];
+  const re = new RegExp('\\s+(?:and|also|or)\\s+(?=(?:' + labels.join('|') + ')\\b)', 'gi');
+  const out = [];
+  let last = 0;
+  let match;
+  while ((match = re.exec(text)) !== null) {
+    const before = normWs(text.slice(last, match.index));
+    if (before) out.push(before);
+    last = re.lastIndex;
+  }
+  const tail = normWs(text.slice(last));
+  if (tail) out.push(tail);
+  return out.length ? out : [text];
+}
+
 function splitSubs(desc){
   const raw = (desc || '').replace(/\r/g, '');
   const lines = raw.split('\n').map(normWs).filter(Boolean);
@@ -370,7 +444,7 @@ function splitSubs(desc){
   const groups = [];
   let cur = null;
   for (const l of lines) {
-    const isMarker = /^\([a-z0-9]{1,3}\)\s/.test(l);
+    const isMarker = /^(?:\([a-z0-9]{1,3}\)|(?:[a-z]|\d{1,2}|[ivxlcdm]{1,4})[.)}])\s+/i.test(l);
     const isLabelled = /^[A-Z][A-Za-z0-9 /&\-\.\(\)×]{1,45}:\s/.test(l);
     if (isMarker || isLabelled || cur === null) {
       if (cur !== null) groups.push(cur);
@@ -379,12 +453,17 @@ function splitSubs(desc){
   }
   if (cur) groups.push(cur);
 
-  let out = groups.map(g => normWs(g.join(' ').replace(/^\([a-z0-9]{1,3}\)\s*/, ''))).filter(Boolean);
+  let out = [];
+  for (const group of groups) {
+    const joined = normWs(group.join(' '));
+    for (const marked of splitMarkedText(joined)) {
+      out.push(...splitKnownLabelTransitions(marked));
+    }
+  }
   if (out.length > 1 && out[0].endsWith(':')) out = out.slice(1);
   if (out.length === 1) out = splitSentences(out[0]);
-  return out;
+  return out.filter(Boolean);
 }
-
 function dedupe(subs){
   const out = [];
   for (const s of subs) {
@@ -415,13 +494,16 @@ function similarity(a, b){
 function stripLabelPrefix(text, label){
   if (!label) return text;
   const t = normWs(text);
-  const m = t.match(/^([^:]{1,60}):\s+([\s\S]*)$/);
+  const escaped = tidy(label).split(/\s+/).map(part =>
+    part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  ).join('\\s+');
+  // Remove a recognized heading whether the source uses "Label: value"
+  // or the common PDF table form "Label value".
+  const re = new RegExp('^' + escaped + '(?:\\s*[:：]\\s*|\\s*[–—-]\\s*|\\s+|$)', 'i');
+  const m = t.match(re);
   if (!m) return text;
-  if (tidy(m[1]).toLowerCase() === tidy(label).toLowerCase()) {
-    let rest = normWs(m[2]);
-    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : rest;
-  }
-  return text;
+  const rest = normWs(t.slice(m[0].length));
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : rest;
 }
 // Only these sub-labels read as a bare attribute, where the source sentence
 // repeats the subject ("Exterior surface shall be X" -> "X"). For a
