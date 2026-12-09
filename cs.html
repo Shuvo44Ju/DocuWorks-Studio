@@ -652,9 +652,12 @@ const ATTRIBUTE_LABELS = new Set(['Exterior Surface', 'Finishing', 'SS Welding']
 
 function repairCommonOcrArtifacts(value){
   return normWs(value)
-    .replace(/\b0ata\b/gi, 'Data')
-    .replace(/\bteste(?=\s+and\s+settiong)/gi, 'tests')
-    .replace(/\bsettiong\b/gi, 'setting');
+    // Remove OCR-inserted punctuation before a value (e.g. ":,; 25 Pa").
+    // Keep mathematical/comparison signs and punctuation inside the value.
+    .replace(/^[\\s,:;]+(?=\\S)/u, '')
+    .replace(/\\b0ata\\b/gi, 'Data')
+    .replace(/\\bteste(?=\\s+and\\s+settiong)/gi, 'tests')
+    .replace(/\\bsettiong\\b/gi, 'setting');
 }
 
 function stripSubjectPrefix(text, label){
