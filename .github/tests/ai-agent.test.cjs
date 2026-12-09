@@ -392,6 +392,21 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     "Data shall be reviewed; tests and setting changes.",
     "common, unambiguous OCR character substitutions should be corrected"
   );
+  assert.equal(
+    parserSandbox.__csParser.repairCommonOcrArtifacts(":,; 25 C"),
+    "25 C",
+    "stray OCR punctuation before a specification value should be removed"
+  );
+  assert.equal(
+    parserSandbox.__csParser.repairCommonOcrArtifacts(":,; 25 Pa"),
+    "25 Pa",
+    "stray OCR punctuation before a pressure value should be removed"
+  );
+  assert.equal(
+    parserSandbox.__csParser.repairCommonOcrArtifacts("≤25 Pa; ±10%; 1.5–2.0 bar"),
+    "≤25 Pa; ±10%; 1.5–2.0 bar",
+    "valid comparison signs, tolerances, decimals and ranges must be preserved"
+  );
 
   const printoutBuilt = parserSandbox.__csParser.buildRows(
     {equipment:"Precision Balance",ursno:"IPL/URS/MBD/085"},
