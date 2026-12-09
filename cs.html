@@ -404,6 +404,9 @@ function splitSentences(text){
     guards.push([key, a]);
     t = t.split(a).join(key);
   });
+  // A semicolon after a short attribute name can be a label separator,
+  // not a sentence boundary (e.g. "Sample ID; Shall have configurable IDs").
+  t = t.replace(/^([A-Z][A-Za-z0-9 /&\-\.\(\)×]{1,45});\s+(?=(?:Shall|Should|Must|Can|Will)\b)/, '$1: ');
   let parts = t.split(/(?<=[.;])\s+(?=[A-Z0-9])/);
   for (const [k, a] of guards) parts = parts.map(x => x.split(k).join(a));
   parts = parts.map(normWs).filter(Boolean);
@@ -622,6 +625,7 @@ function stripLabelPrefix(text, label, parentRequirement){
     const m = t.match(/^(\d+)\s+days?\s+per\s+week\b/i);
     if (m) return m[1];
   }
+  aliases['Dimensions (L×W×H)'] = ['Dimensions', 'Dimensions (L×W×H)'];
   const candidates = aliases[label] || [label];
   for (const candidate of candidates) {
     const escaped = tidy(candidate).split(/\s+/).map(part =>
