@@ -97,6 +97,7 @@
   }
   table.cs td{border:1px solid #dbe3ec;padding:8px 12px;vertical-align:top;line-height:1.45}
   table.cs td.req{width:30%;font-weight:600;color:var(--ink-2)}
+  table.cs td.req.merged-req{vertical-align:middle}
   table.cs td.spec{width:52%}
   table.cs td.rem{width:18%;color:#9aa8b6}
   table.cs tr.sec td{background:#d9e1f2;font-weight:800;color:#1f4e78;font-size:12.5px}
@@ -1154,25 +1155,23 @@ function buildRows(meta, items){
         }
 
         if (fields.length) {
-          const orderedFields = [];
-          for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex++) {
-            let value = fields[fieldIndex];
-            // "Etc." belongs with the final Signature Option entry.
-            if (/^signature\s+option\b/i.test(value) &&
-                fields[fieldIndex + 1] && /^etc\.?$/i.test(fields[fieldIndex + 1])) {
-              value = value.replace(/[.\s]+$/, '') + ' Etc.';
-              fieldIndex++;
+          // Keep the same requirement label on every printout-field row.
+          // mergeA tells the preview and XLSX writer to merge column A
+          // vertically across this consecutive group.
+          const uniqueFields = [];
+          for (const value of fields) {
+            if (!uniqueFields.some(existing => existing.toLowerCase() === value.toLowerCase())) {
+              uniqueFields.push(value);
             }
-            orderedFields.push(value);
           }
-          rows.push({
-            kind: 'row',
-            a: 'Design – Printout Fields',
-            b: orderedFields[0],
-            c: ''
-          });
-          for (const value of orderedFields.slice(1)) {
-            rows.push({ kind: 'row', a: value, b: '', c: '' });
+          for (const value of uniqueFields) {
+            rows.push({
+              kind: 'row',
+              a: 'Design – Printout Fields',
+              b: value,
+              c: '',
+              mergeA: true
+            });
           }
           itemIndex = nextIndex - 1;
           continue;
@@ -1427,9 +1426,24 @@ function buildXlsx(rows, sheetName){
   const merges = [];
   let r = 0;
 
-  for (const row of rows) {
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+    const row = rows[rowIndex];
     r++;
     const cells = [];
+    const mergeA = row.kind === 'row' && row.mergeA === true;
+    const previousMergeA = rowIndex > 0 && rows[rowIndex - 1].kind === 'row' &&
+      rows[rowIndex - 1].mergeA === true && rows[rowIndex - 1].a === row.a;
+    const mergeAContinuation = mergeA && previousMergeA;
+    if (mergeA && !previousMergeA) {
+      let endIndex = rowIndex;
+      while (endIndex + 1 < rows.length &&
+             rows[endIndex + 1].kind === 'row' &&
+             rows[endIndex + 1].mergeA === true &&
+             rows[endIndex + 1].a === row.a) endIndex++;
+      if (endIndex > rowIndex) {
+        merges.push('A' + r + ':A' + (r + endIndex - rowIndex));
+      }
+    }
     const styleFor = row.kind === 'title' ? 1 : row.kind === 'head' ? 2 : (row.kind === 'section' || row.kind === 'parent') ? 3 : row.kind === 'subrow' ? 5 : 4;
     const vals = [row.a, row.b, row.c];
 
@@ -1438,6 +1452,8 @@ function buildXlsx(rows, sheetName){
       cells.push(`<c r="A${r}" s="${styleFor}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(vals[0])}</t></is></c>`);
     } else {
       for (let i = 0; i < 3; i++) {
+        // Only the top-left cell is written for a vertically merged range.
+        if (i === 0 && mergeAContinuation) continue;
         const v = vals[i];
         if (v === '' || v == null) {
           cells.push(`<c r="${colName(i)}${r}" s="${styleFor}"/>`);
@@ -1671,7 +1687,8 @@ function render(rows, meta, pageCount){
   const tbody = $('tbl').querySelector('tbody');
   tbody.innerHTML = '';
 
-  for (const r of rows) {
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+    const r = rows[rowIndex];
     const tr = document.createElement('tr');
     if (r.kind === 'title') {
       tr.className = 'title';
@@ -1687,7 +1704,24 @@ function render(rows, meta, pageCount){
       tr.innerHTML = `<td>${xmlEsc(r.a)}</td><td></td><td></td>`;
     } else {
       if (r.kind === 'subrow') tr.className = 'subrow';
-      tr.innerHTML = `<td class="req">${xmlEsc(r.a)}</td><td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
+      if (r.kind === 'row' && r.mergeA === true) {
+        const previous = rowIndex > 0 ? rows[rowIndex - 1] : null;
+        const isContinuation = previous && previous.kind === 'row' &&
+          previous.mergeA === true && previous.a === r.a;
+        if (isContinuation) {
+          tr.innerHTML = `<td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
+        } else {
+          let rowSpan = 1;
+          while (rowIndex + rowSpan < rows.length) {
+            const next = rows[rowIndex + rowSpan];
+            if (next.kind !== 'row' || next.mergeA !== true || next.a !== r.a) break;
+            rowSpan++;
+          }
+          tr.innerHTML = `<td class="req merged-req" rowspan="${rowSpan}">${xmlEsc(r.a)}</td><td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
+        }
+      } else {
+        tr.innerHTML = `<td class="req">${xmlEsc(r.a)}</td><td class="spec">${xmlEsc(r.b)}</td><td class="rem">${xmlEsc(r.c)}</td>`;
+      }
     }
     tbody.appendChild(tr);
   }
@@ -1831,6 +1865,9 @@ function refineCSRows(sourceRows){
   for (let i = 0; i < rows.length;) {
     const row = rows[i];
     if (row.kind !== 'row') { out.push(row); i++; continue; }
+    // Preserve explicit vertically merged groups without reinterpreting their
+    // repeated Requirement label as a new parent-child hierarchy.
+    if (row.mergeA === true) { out.push(row); i++; continue; }
 
     // Group consecutive Parent – Child headings for any parent name.
     const first = splitParent(row.a);
