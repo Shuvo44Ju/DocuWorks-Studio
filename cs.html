@@ -583,6 +583,13 @@ function similarity(a, b){
 function stripLabelPrefix(text, label){
   if (!label) return text;
   const t = normWs(text);
+  if (label === 'Maintenance & Calibration Support') {
+    const maintenancePrefix = t.match(/^&\s*calibration\b[,;:\s-]*(.*)$/i);
+    if (maintenancePrefix) {
+      const rest = normWs(maintenancePrefix[1]);
+      return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : t;
+    }
+  }
   const aliases = {
     'Level Indicator': ['Level Indicator', 'Level'],
     'Weighing Dia.': ['Weighing Dia.', 'Weighing Diameter', 'Weighing Dia'],
