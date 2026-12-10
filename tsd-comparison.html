@@ -858,18 +858,19 @@ async function downloadComparisonExcel(A,B,selectedSections){
    const escaped="'"+sheetName.replace(/'/g,"''")+"'";
    chartSpecs.push({
     sheet:sheetName,
-    title:"Monthly BDT Order Value Comparison",
-    xTitle:"Month",
-    yTitle:"Order Value (BDT)",
-    categories:escaped+"!$F$7:$F$18",
+    title:"Annual BDT Total Comparison",
+    xTitle:"Financial year",
+    yTitle:"BDT (Millions)",
+    categories:escaped+"!$B$6:$C$6",
     series:[
-     {nameRef:escaped+"!$G$6",ref:escaped+"!$G$7:$G$18"},
-     {nameRef:escaped+"!$I$6",ref:escaped+"!$I$7:$I$18"}
+     {nameRef:escaped+"!$A$8",ref:escaped+"!$B$8:$C$8",colour:"#0F766E"}
     ],
     anchor:{col:0,row:9},
     width:470,
     height:255,
-    numberFormat:"#,##0.00"
+    numberFormat:"#,##0.0,,",
+    dataLabels:true,
+    legend:false
    });
    return;
   }
@@ -914,6 +915,8 @@ async function downloadComparisonExcel(A,B,selectedSections){
     height:chart.height,
     legend:"b",
     numberFormat:chart.numberFormat,
+    dataLabels:!!chart.dataLabels,
+    legend:chart.legend===false?false:"b",
     gapWidth:90,
     gridlines:true
    });
