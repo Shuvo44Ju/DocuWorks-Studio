@@ -813,9 +813,11 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
  ws["B8"].z='#,##0.00';ws["C8"].z='#,##0.00';ws["D8"].z='#,##0.00';
  for(let r=6;r<=17;r++){ws[XLSX.utils.encode_cell({r, c:6})].z='#,##0.00';ws[XLSX.utils.encode_cell({r, c:8})].z='#,##0.00';}
  ws["G18"].z='#,##0.00';ws["I18"].z='#,##0.00';
- ws["!pageSetup"]={orientation:"landscape",paperSize:9,fitToWidth:1,fitToHeight:1};
- ws["!printArea"]="A1:J21";
- ws["!margins"]={left:0.25,right:0.25,top:0.35,bottom:0.35,header:0.15,footer:0.15};
+ const orientation=el.printOrientation?.value==="portrait"?"portrait":"landscape";
+ const margin=orientation==="portrait"?0.45:0.25;
+ ws["!pageSetup"]={orientation,paperSize:9,fitToWidth:1,fitToHeight:1};
+ ws["!printArea"]="A1:J23";
+ ws["!margins"]={left:margin,right:margin,top:orientation==="portrait"?0.4:0.25,bottom:orientation==="portrait"?0.4:0.25,header:0.15,footer:0.15};
  const sheetName=safeSheetName("Annual & monthly BDT order value comparison",usedNames);
  XLSX.utils.book_append_sheet(wb,ws,sheetName);
  return sheetName;
@@ -823,24 +825,51 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
 async function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
  if(!selectedSections||!selectedSections.length)throw new Error("Select at least one report section before downloading Excel.");
- const wb=XLSX.utils.book_new(),usedNames=new Set(),yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSpecs=[];
- addReportSummarySheet(wb,A,B,usedNames,selectedSections);
+ const wb=XLSX.utils.book_new(),usedNames=new Set();
+ const yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSpecs=[];
+ const isAnnual=section=>(section.querySelector(".section-title")?.textContent||"").trim()==="Annual & monthly BDT order value comparison";
+ const onlyAnnual=selectedSections.length===1&&isAnnual(selectedSections[0]);
+ if(!onlyAnnual)addReportSummarySheet(wb,A,B,usedNames,selectedSections);
  selectedSections.forEach(section=>{
-  const exported=addSelectedReportSheet(wb,section,A,B,usedNames);
   const title=(section.querySelector(".section-title")?.textContent||"").trim();
+  if(isAnnual(section)){
+   const sheetName=addAnnualMonthlyValueSheet(wb,A,B,usedNames);
+   const escaped="'"+sheetName.replace(/'/g,"''")+"'";
+   chartSpecs.push({
+    sheet:sheetName,
+    title:"Monthly BDT Order Value Comparison",
+    xTitle:"Month",
+    yTitle:"Order Value (BDT)",
+    categories:escaped+"!$F$7:$F$18",
+    series:[
+     {nameRef:escaped+"!$G$6",ref:escaped+"!$G$7:$G$18"},
+     {nameRef:escaped+"!$I$6",ref:escaped+"!$I$7:$I$18"}
+    ],
+    anchor:{col:0,row:9},
+    width:510,
+    height:255,
+    numberFormat:"#,##0.00"
+   });
+   return;
+  }
+  const exported=addSelectedReportSheet(wb,section,A,B,usedNames);
   exported.chartPositions.forEach(position=>{
    if(position.type==="monthly-records"){
     const escaped="'"+exported.sheetName.replace(/'/g,"''")+"'";
     chartSpecs.push({
      sheet:exported.sheetName,
      title:"Monthly record count trend",
+     xTitle:"Month",
+     yTitle:"Records",
      categories:escaped+"!$Z$2:$Z$13",
      series:[
-      {nameRef:escaped+"!$AA$1",ref:escaped+"!$AA$2:$AA$13",colour:"#0F766E"},
-      {nameRef:escaped+"!$AB$1",ref:escaped+"!$AB$2:$AB$13",colour:"#B45309"}
+      {nameRef:escaped+"!$AA$1",ref:escaped+"!$AA$2:$AA$13"},
+      {nameRef:escaped+"!$AB$1",ref:escaped+"!$AB$2:$AB$13"}
      ],
      anchor:{col:0,row:position.row},
-     width:940,height:270
+     width:940,
+     height:270,
+     numberFormat:"#,##0"
     });
    }
   });
@@ -852,10 +881,20 @@ async function downloadComparisonExcel(A,B,selectedSections){
   if(typeof addExcelChart!=="function")throw new Error("The Excel chart component did not load. Check your internet connection, refresh the page, and try again. No incomplete Excel file was downloaded.");
   for(const chart of chartSpecs){
    buffer=await addExcelChart(buffer,{
-    type:"column",title:chart.title,xTitle:"Month",yTitle:"Records",
-    categories:chart.categories,series:chart.series,sheet:chart.sheet,
-    anchor:chart.anchor,width:chart.width,height:chart.height,
-    legend:"b",numberFormat:"#,##0",gapWidth:90,gridlines:true
+    type:"column",
+    title:chart.title,
+    xTitle:chart.xTitle,
+    yTitle:chart.yTitle,
+    categories:chart.categories,
+    series:chart.series,
+    sheet:chart.sheet,
+    anchor:chart.anchor,
+    width:chart.width,
+    height:chart.height,
+    legend:"b",
+    numberFormat:chart.numberFormat,
+    gapWidth:90,
+    gridlines:true
    });
   }
  }
