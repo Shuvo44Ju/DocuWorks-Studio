@@ -372,8 +372,29 @@ function metrics(book){
  const values=rec.map(r=>toNum(r.valueBDT)),valued=values.filter(v=>v!==0);
  const total=values.reduce((a,b)=>a+b,0);
  const monthly=Array(12).fill(0),monthlyValue=Array(12).fill(0),monthValueItems=Array.from({length:12},()=>[]),excludedValueItems=[],valueDateField=book.columns.submittedDate!=null?"submittedDate":null;let dated=0,offYear=0,undated=0,valueOffYear=0,valueUndated=0;
- for(let i=0;i<rec.length;i++){const r=rec[i],d=dateField?parseDate(r[dateField]):null,vd=valueDateField?parseDate(r[valueDateField]):null;if(!d)undated++;else{dated++;if(!year||d.getFullYear()===year)monthly[d.getMonth()]++;else offYear++}if(!vd){valueUndated++;if(values[i]!==0)excludedValueItems.push({record:r,value:values[i],reason:"Missing or unreadable Submitted to Factory Accounts date",rawDate:valueDateField?S(r[valueDateField]):""});continue}if(year&&vd.getFullYear()!==year){valueOffYear++;if(values[i]!==0)excludedValueItems.push({record:r,value:values[i],reason:"Submitted to Factory Accounts date is outside workbook year ("+vd.getFullYear()+")",rawDate:vd.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})});continue}monthlyValue[vd.getMonth()]+=values[i];if(values[i]!==0)monthValueItems[vd.getMonth()].push({record:r,value:values[i],date:vd})}
- const cerMap=new Map();for(const r of rec){const cerKey=norm(r.cer);if(!cerKey)continue;const entry=cerMap.get(cerKey)||{ordered:false};if(parseDate(r.submittedDate))entry.ordered=true;cerMap.set(cerKey,entry)}const uniqueCers=cerMap.size,cerCount=n,orderedCers=[...cerMap.values()].filter(x=>x.ordered).length,pendingCers=Math.max(0,uniqueCers-orderedCers),cerOrderCoverage=uniqueCers?orderedCers/uniqueCers*100:0;
+ // Count each CER once. A blank-CER row is counted individually only when it has a valid Submitted to Factory Accounts date.
+ const cerMap=new Map(),blankSubmittedRows=[];
+ for(const r of rec){
+  const d=parseDate(r.submittedDate),cerKey=norm(r.cer);
+  if(!cerKey){if(d)blankSubmittedRows.push({record:r,date:d});continue}
+  const current=cerMap.get(cerKey);
+  if(!current)cerMap.set(cerKey,{ordered:!!d,date:d||null,record:r});
+  else if(d){current.ordered=true;if(!current.date||d<current.date){current.date=d;current.record=r}}
+ }
+ const uniqueCers=cerMap.size,blankSubmittedCount=blankSubmittedRows.length,itemCount=uniqueCers+blankSubmittedCount;
+ for(const entry of cerMap.values()){
+  if(!entry.date){undated++;continue}
+  dated++;
+  if(!year||entry.date.getFullYear()===year)monthly[entry.date.getMonth()]++;
+  else offYear++;
+ }
+ for(const entry of blankSubmittedRows){
+  dated++;
+  if(!year||entry.date.getFullYear()===year)monthly[entry.date.getMonth()]++;
+  else offYear++;
+ }
+ for(let i=0;i<rec.length;i++){const r=rec[i],vd=valueDateField?parseDate(r[valueDateField]):null;if(!vd){valueUndated++;if(values[i]!==0)excludedValueItems.push({record:r,value:values[i],reason:"Missing or unreadable Submitted to Factory Accounts date",rawDate:valueDateField?S(r[valueDateField]):""});continue}if(year&&vd.getFullYear()!==year){valueOffYear++;if(values[i]!==0)excludedValueItems.push({record:r,value:values[i],reason:"Submitted to Factory Accounts date is outside workbook year ("+vd.getFullYear()+")",rawDate:vd.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})});continue}monthlyValue[vd.getMonth()]+=values[i];if(values[i]!==0)monthValueItems[vd.getMonth()].push({record:r,value:values[i],date:vd})}
+ const orderedCers=[...cerMap.values()].filter(x=>x.ordered).length,pendingCers=Math.max(0,uniqueCers-orderedCers),cerOrderCoverage=uniqueCers?orderedCers/uniqueCers*100:0;
  const fill={};for(const key of ["item","cer","valueLocal","valueBDT","tracking","currency","resp"])fill[key]=n?rec.filter(r=>S(r[key])!=="").length/n*100:0;
  const dept=book.columns.dept==null?[]:countBy(rec,"dept"),resp=book.columns.resp==null?[]:countBy(rec,"resp"),cur=book.columns.currency==null?[]:countBy(rec,"currency",v=>S(v).toUpperCase()||"(blank)");
  const deptVal=new Map();if(book.columns.dept!=null)for(let i=0;i<rec.length;i++){const d=S(rec[i].dept)||"(blank)";deptVal.set(d,(deptVal.get(d)||0)+values[i])}
@@ -381,7 +402,7 @@ function metrics(book){
  const hasStatus=book.columns.status!=null,hasMachine=book.columns.machine!=null,hasInstall=book.columns.install!=null;
  const st={ordered:0,notOrdered:0,blank:0,cancelled:0,other:0},mc={received:0,notReceived:0,partial:0,blank:0,other:0},ins={done:0,ongoing:0,notDone:0,blank:0,other:0};
  for(const r of rec){st[statusType(r.status)]++;mc[machineType(r.machine)]++;ins[installType(r.install)]++}
- return {n,cerCount,valued:valued.length,total,monthly,monthlyValue,monthValueItems,excludedValueItems,dated,offYear,undated,dateField,valueDateField,valueOffYear,valueUndated,uniqueCers,orderedCers,pendingCers,cerOrderCoverage,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:book.columns.poDate!=null,hasPRdate:book.columns.prDate!=null,hasSubmittedDate:book.columns.submittedDate!=null};
+ return {n, itemCount, blankSubmittedCount, cerCount, valued:valued.length,total,monthly,monthlyValue,monthValueItems,excludedValueItems,dated,offYear,undated,dateField,valueDateField,valueOffYear,valueUndated,uniqueCers,orderedCers,pendingCers,cerOrderCoverage,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:book.columns.poDate!=null,hasPRdate:book.columns.prDate!=null,hasSubmittedDate:book.columns.submittedDate!=null};
 }
 function pctChange(a,b){return b?((a-b)/Math.abs(b))*100:(a?100:0)}
 function niceTop(v){if(v<=1)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
@@ -390,13 +411,13 @@ function section(no,title,desc,body){return '<section class="section"><div class
 function badgeFor(change){if(change==null)return '<span class="tag same">New</span>';if(change>5)return '<span class="tag new">+'+change.toFixed(0)+'%</span>';if(change<-5)return '<span class="tag gone">'+change.toFixed(0)+'%</span>';return '<span class="tag same">Stable</span>'}
 function build(A,B){
  const mA=metrics(A),mB=metrics(B),yA=String(A.year||"Newer"),yB=String(B.year||"Older");
- const dTotal=pctChange(mA.total,mB.total),dRows=pctChange(mA.n,mB.n),covA=mA.n?mA.valued/mA.n*100:0,covB=mB.n?mB.valued/mB.n*100:0;
+ const dTotal=pctChange(mA.total,mB.total),dRows=pctChange(mA.itemCount,mB.itemCount),covA=mA.n?mA.valued/mA.n*100:0,covB=mB.n?mB.valued/mB.n*100:0;
  const out=[];
  out.push('<div class="report-head"><div class="report-kicker">Procurement comparison report</div><h2>'+esc(yA)+' vs '+esc(yB)+'</h2><p>Workbook-level comparison generated from the uploaded Excel data.</p><div class="report-meta"><span class="meta-pill">'+esc(A.fileName)+'</span><span class="meta-pill">'+esc(A.sheetName)+' · '+fmtNum(mA.n)+' rows</span><span class="meta-pill">'+esc(B.fileName)+'</span><span class="meta-pill">'+esc(B.sheetName)+' · '+fmtNum(mB.n)+' rows</span></div><div class="print-report-title"></div></div>');
- out.push('<div class="kpi-grid"><div class="kpi"><div class="kpi-label">'+esc(yA)+' total items</div><div class="kpi-value">'+fmtNum(mA.n)+'</div><div class="kpi-note">vs '+fmtNum(mB.n)+' in '+esc(yB)+' · Unique CERs: '+fmtNum(mA.uniqueCers)+' vs '+fmtNum(mB.uniqueCers)+' · Total Items includes blank-CER rows</div></div><div class="kpi"><div class="kpi-label">'+esc(yA)+' BDT order value</div><div class="kpi-value">'+fmtMoney(mA.total)+'</div><div class="kpi-note">vs '+fmtMoney(mB.total)+' in '+esc(yB)+'</div></div><div class="kpi"><div class="kpi-label">CER-to-order coverage</div><div class="kpi-value">'+fmtPct(mA.cerOrderCoverage)+'</div><div class="kpi-note">'+fmtNum(mA.orderedCers)+' of '+fmtNum(mA.uniqueCers)+' unique CERs ordered · '+fmtNum(mA.pendingCers)+' pending</div></div></div>');
+ out.push('<div class="kpi-grid"><div class="kpi"><div class="kpi-label">'+esc(yA)+' total items</div><div class="kpi-value">'+fmtNum(mA.itemCount)+'</div><div class="kpi-note">vs '+fmtNum(mB.itemCount)+' in '+esc(yB)+' · Unique CERs: '+fmtNum(mA.uniqueCers)+' vs '+fmtNum(mB.uniqueCers)+' · Total Items includes blank-CER rows</div></div><div class="kpi"><div class="kpi-label">'+esc(yA)+' BDT order value</div><div class="kpi-value">'+fmtMoney(mA.total)+'</div><div class="kpi-note">vs '+fmtMoney(mB.total)+' in '+esc(yB)+'</div></div><div class="kpi"><div class="kpi-label">CER-to-order coverage</div><div class="kpi-value">'+fmtPct(mA.cerOrderCoverage)+'</div><div class="kpi-note">'+fmtNum(mA.orderedCers)+' of '+fmtNum(mA.uniqueCers)+' unique CERs ordered · '+fmtNum(mA.pendingCers)+' pending</div></div></div>');
  
- const maxN=Math.max(mA.n,mB.n,1),maxV=Math.max(mA.valued,mB.valued,1),maxTotal=Math.max(mA.total,mB.total,1);
- const volCard='<div class="card"><h3>Records &amp; valued records</h3><p class="hint">Line items vs items carrying a BDT order value</p><div class="legend"><span><i style="background:var(--teal)"></i>'+esc(yA)+'</span><span><i style="background:var(--amber)"></i>'+esc(yB)+'</span></div>'+barRow("All records",mA.n,maxN,"t",fmtNum(mA.n))+barRow("All records",mB.n,maxN,"a",fmtNum(mB.n))+barRow("With BDT value",mA.valued,maxV,"t",fmtNum(mA.valued))+barRow("With BDT value",mB.valued,maxV,"a",fmtNum(mB.valued))+'</div>';
+ const maxN=Math.max(mA.itemCount,mB.itemCount,1),maxV=Math.max(mA.valued,mB.valued,1),maxTotal=Math.max(mA.total,mB.total,1);
+ const volCard='<div class="card"><h3>Records &amp; valued records</h3><p class="hint">Line items vs items carrying a BDT order value</p><div class="legend"><span><i style="background:var(--teal)"></i>'+esc(yA)+'</span><span><i style="background:var(--amber)"></i>'+esc(yB)+'</span></div>'+barRow("Counted items",mA.itemCount,maxN,"t",fmtNum(mA.itemCount))+barRow("Counted items",mB.itemCount,maxN,"a",fmtNum(mB.itemCount))+barRow("With BDT value",mA.valued,maxV,"t",fmtNum(mA.valued))+barRow("With BDT value",mB.valued,maxV,"a",fmtNum(mB.valued))+'</div>';
  const hA=Math.max(12,mA.total/maxTotal*140),hB=Math.max(12,mB.total/maxTotal*140);
  const totalCard='<div class="card"><h3>Total order value (BDT)</h3><p class="hint">Sum of the BDT order-value column</p><div class="total-bars"><div class="total-col"><div class="total-amount">'+fmtMoney(mA.total)+'</div><div class="total-bar" style="height:'+hA.toFixed(0)+'px;background:var(--teal)"></div><div class="total-year">'+esc(yA)+'</div></div><div class="total-col"><div class="total-amount">'+fmtMoney(mB.total)+'</div><div class="total-bar" style="height:'+hB.toFixed(0)+'px;background:var(--amber)"></div><div class="total-year">'+esc(yB)+'</div></div></div><div class="trend-note">Difference: <b>'+fmtMoney(mA.total-mB.total)+' ('+(dTotal>0?"+":"")+dTotal.toFixed(1)+'%)</b></div></div>';
  out.push(section("01","Volume &amp; value","More items, similar money — or not. Each bar is scaled to the larger value in its pair.",'<div class="grid-2">'+volCard+totalCard+'</div>'));
@@ -789,9 +810,9 @@ function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
    ["Metric",yA,yB,"Difference","","Month",yA+" (BDT)","In word",yB+" (BDT)","In word"],
    ...monthRows.map((monthRow,i)=>[
     i===0?"Total Items":i===1?"Unique CERs":i===2?"Annual BDT total":"",
-    i===0?mA.n:i===1?mA.uniqueCers:i===2?mA.total:"",
-    i===0?mB.n:i===1?mB.uniqueCers:i===2?mB.total:"",
-    i===0?mA.n-mB.n:i===1?mA.uniqueCers-mB.uniqueCers:i===2?mA.total-mB.total:"",
+    i===0?mA.itemCount:i===1?mA.uniqueCers:i===2?mA.total:"",
+    i===0?mB.itemCount:i===1?mB.uniqueCers:i===2?mB.total:"",
+    i===0?mA.itemCount-mB.itemCount:i===1?mA.uniqueCers-mB.uniqueCers:i===2?mA.total-mB.total:"",
     "",...monthRow
    ]),
    ["","","","","","Total amount",mA.total,bdtInWord(mA.total),mB.total,bdtInWord(mB.total)]
