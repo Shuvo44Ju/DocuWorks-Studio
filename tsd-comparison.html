@@ -795,68 +795,36 @@ function bdtInWord(value){
  return parts.join(" ")||"0 Lac";
 }
 function addAnnualMonthlyValueSheet(wb,A,B,usedNames){
- const yA=String(A.year||"Newer"),yB=String(B.year||"Older");
- const mA=metrics(A),mB=metrics(B);
- const monthRows=MONTH_LABELS.map((month,i)=>[
-   month,mA.monthlyValue[i]||0,bdtInWord(mA.monthlyValue[i]||0),
-   mB.monthlyValue[i]||0,bdtInWord(mB.monthlyValue[i]||0)
- ]);
+ const yA=String(A.year||"Newer"),yB=String(B.year||"Older"),mA=metrics(A),mB=metrics(B);
+ const monthSumA=mA.monthlyValue.reduce((x,y)=>x+y,0),monthSumB=mB.monthlyValue.reduce((x,y)=>x+y,0);
  const rows=[
-   ["PROCUREMENT REPORT"],
-   [yA+"  vs  "+yB+"   |   TSD Comparison Builder"],
-   ["Newer: "+S(A.fileName)+"  ·  Sheet: "+S(A.sheetName)+"  ·  "+fmtNum(mA.n)+" records     |     Older: "+S(B.fileName)+"  ·  Sheet: "+S(B.sheetName)+"  ·  "+fmtNum(mB.n)+" records"],
-   [],
-   ["ANNUAL SUMMARY","","","","","MONTH-BY-MONTH BDT ORDER VALUE"],
-   ["Metric",yA,yB,"Difference","","Month",yA+" (BDT)","In word",yB+" (BDT)","In word"],
-   ...monthRows.map((monthRow,i)=>[
-    i===0?"Total Items":i===1?"Unique CERs":i===2?"Annual BDT total":"",
-    i===0?mA.itemCount:i===1?mA.uniqueCers:i===2?mA.total:"",
-    i===0?mB.itemCount:i===1?mB.uniqueCers:i===2?mB.total:"",
-    i===0?mA.itemCount-mB.itemCount:i===1?mA.uniqueCers-mB.uniqueCers:i===2?mA.total-mB.total:"",
-    "",...monthRow
-   ]),
-   ["","","","","","Total amount",mA.total,bdtInWord(mA.total),mB.total,bdtInWord(mB.total)]
+ ["PROCUREMENT REPORT ("+yA+"  vs  "+yB+" )"],
+ ["ANNUAL SUMMARY","","","","","","MONTH-BY-MONTH BDT ORDER VALUE"],
+ ["",yA,yB,"Difference","Difference (%)","","Month","Item ("+yA+" )","Item ("+yB+" )",yA+" (BDT)","In word",yB+" (BDT)","In word","Difference of "+yA+"-"+yB+" (%)"],
+ ["Total Item (CER)",mA.itemCount,mB.itemCount,{f:"B4-C4",v:mA.itemCount-mB.itemCount},{f:"IFERROR((B4-C4)/C4,0)",v:mB.itemCount?(mA.itemCount-mB.itemCount)/mB.itemCount:0},"","Jan",mA.monthly[0]||0,mB.monthly[0]||0,mA.monthlyValue[0]||0,bdtInWord(mA.monthlyValue[0]||0),mB.monthlyValue[0]||0,bdtInWord(mB.monthlyValue[0]||0),{f:"IFERROR((J16-L16)/L16,0)",v:monthSumB?(monthSumA-monthSumB)/monthSumB:monthSumA?1:0}],
+ ["Annual BDT total",mA.total,mB.total,{f:"B5-C5",v:mA.total-mB.total},{f:"IFERROR((B5-C5)/C5,0)",v:mB.total?(mA.total-mB.total)/mB.total:0},"","Feb",mA.monthly[1]||0,mB.monthly[1]||0,mA.monthlyValue[1]||0,bdtInWord(mA.monthlyValue[1]||0),mB.monthlyValue[1]||0,bdtInWord(mB.monthlyValue[1]||0),""],
+ ["BDT in Crore",mA.total/10000000,mB.total/10000000,{f:"B6-C6",v:(mA.total-mB.total)/10000000},"","","Mar",mA.monthly[2]||0,mB.monthly[2]||0,mA.monthlyValue[2]||0,bdtInWord(mA.monthlyValue[2]||0),mB.monthlyValue[2]||0,bdtInWord(mB.monthlyValue[2]||0),""]
  ];
+ for(let i=3;i<12;i++)rows.push(["","","","","","",MONTH_LABELS[i],mA.monthly[i]||0,mB.monthly[i]||0,mA.monthlyValue[i]||0,bdtInWord(mA.monthlyValue[i]||0),mB.monthlyValue[i]||0,bdtInWord(mB.monthlyValue[i]||0),""]);
+ rows.push(["","","","","","","Total amount",{f:"SUM(H4:H15)",v:mA.monthly.reduce((x,y)=>x+y,0)},{f:"SUM(I4:I15)",v:mB.monthly.reduce((x,y)=>x+y,0)},{f:"SUM(J4:J15)",v:monthSumA},bdtInWord(monthSumA),{f:"SUM(L4:L15)",v:monthSumB},bdtInWord(monthSumB),""]);
  const ws=XLSX.utils.aoa_to_sheet(rows);
- ws["!merges"]=[
-   XLSX.utils.decode_range("A1:J1"),
-   XLSX.utils.decode_range("A2:J2"),
-   XLSX.utils.decode_range("A3:J3"),
-   XLSX.utils.decode_range("A5:D5"),
-   XLSX.utils.decode_range("F5:J5")
- ];
- ws["!cols"]=[
-   {wch:24},{wch:17},{wch:17},{wch:17},{wch:3},
-   {wch:14},{wch:19},{wch:18},{wch:19},{wch:18}
- ];
- ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:i===1?22:i===2?28:i===4?24:i===5?28:20}));
- const titleStyle={font:{name:"Arial",sz:16,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}};
- const subStyle={font:{name:"Arial",sz:10,color:{rgb:"DCE8F5"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"left"}};
- const bandStyle={font:{name:"Arial",sz:10,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"E8F0FA"}},alignment:{vertical:"center",horizontal:"center"}};
- const headerStyle={font:{name:"Arial",sz:9,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"315F91"}},alignment:{vertical:"center",horizontal:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"B7C9DC"}}}};
- const bodyStyle={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},alignment:{vertical:"center",horizontal:"right"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
- const labelStyle={font:{name:"Arial",sz:9,bold:true,color:{rgb:"26364B"}},alignment:{vertical:"center",horizontal:"left"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
- const altStyle={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},fill:{patternType:"solid",fgColor:{rgb:"F4F7FB"}},alignment:{vertical:"center",horizontal:"right"},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
- ws["A1"].s=titleStyle;ws["A2"].s=subStyle;ws["A3"].s=subStyle;
- ws["A5"].s=bandStyle;ws["F5"].s=bandStyle;
- for(let c=0;c<10;c++)ws[XLSX.utils.encode_cell({r:5,c})].s=headerStyle;
- for(let r=6;r<=18;r++){
-   for(let c=0;c<10;c++){
-     const cell=ws[XLSX.utils.encode_cell({r,c})];if(!cell)continue;
-     if(c===0||c===5)cell.s=labelStyle;
-     else cell.s=(r%2===0?altStyle:bodyStyle);
-   }
- }
- ws["B8"].z='#,##0.00';ws["C8"].z='#,##0.00';ws["D8"].z='#,##0.00';
- for(let r=6;r<=17;r++){ws[XLSX.utils.encode_cell({r, c:6})].z='#,##0.00';ws[XLSX.utils.encode_cell({r, c:8})].z='#,##0.00';}
- ws["G18"].z='#,##0.00';ws["I18"].z='#,##0.00';
- const orientation="landscape";
- ws["!pageSetup"]={orientation,paperSize:9,fitToWidth:1,fitToHeight:1};
- ws["!printArea"]="A1:J23";
- ws["!margins"]={left:0.25,right:0.25,top:0.25,bottom:0.25,header:0.15,footer:0.15};
- const sheetName=safeSheetName("Annual & monthly BDT order value comparison",usedNames);
- XLSX.utils.book_append_sheet(wb,ws,sheetName);
- return sheetName;
+ ws["!merges"]=[XLSX.utils.decode_range("A1:N1"),XLSX.utils.decode_range("A2:E2"),XLSX.utils.decode_range("G2:N2"),XLSX.utils.decode_range("N4:N16")];
+ ws["!cols"]=[{wch:28},{wch:16},{wch:16},{wch:16},{wch:16},{wch:3},{wch:13},{wch:12},{wch:12},{wch:20},{wch:21},{wch:20},{wch:21},{wch:17}];
+ ws["!rows"]=rows.map((_,i)=>({hpt:i===0?30:i===1?24:i===2?35:20}));
+ const titleStyle={font:{name:"Arial",sz:16,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"17365D"}},alignment:{vertical:"center",horizontal:"center"}};
+ const bandStyle={font:{name:"Arial",sz:11,bold:true,color:{rgb:"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"E8F0FA"}},alignment:{vertical:"center",horizontal:"center"},border:{bottom:{style:"thin",color:{rgb:"AABBD0"}}}};
+ const headerStyle={font:{name:"Arial",sz:10,bold:true,color:{rgb:"FFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"315F91"}},alignment:{vertical:"center",horizontal:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"B7C9DC"}}}};
+ const bodyStyle={font:{name:"Arial",sz:10,color:{rgb:"26364B"}},alignment:{vertical:"center",horizontal:"right"},border:{bottom:{style:"thin",color:{rgb:"DDE5EF"}}}};
+ const labelStyle={font:{name:"Arial",sz:10,bold:true,color:{rgb:"26364B"}},alignment:{vertical:"center",horizontal:"left"},border:{bottom:{style:"thin",color:{rgb:"DDE5EF"}}}};
+ const altStyle={font:{name:"Arial",sz:10,color:{rgb:"26364B"}},fill:{patternType:"solid",fgColor:{rgb:"F4F7FB"}},alignment:{vertical:"center",horizontal:"right"},border:{bottom:{style:"thin",color:{rgb:"DDE5EF"}}}};
+ ws["A1"].s=titleStyle;ws["A2"].s=bandStyle;ws["G2"].s=bandStyle;
+ for(let col=0;col<14;col++)ws[XLSX.utils.encode_cell({r:2,c:col})].s=headerStyle;
+ for(let r=3;r<=15;r++)for(let col=0;col<14;col++){const cell=ws[XLSX.utils.encode_cell({r,c:col})];if(cell)cell.s=(col===0||col===6)?labelStyle:(r%2===0?altStyle:bodyStyle);}
+ for(let r=3;r<=5;r++){ws[XLSX.utils.encode_cell({r,c:1})].z=r===5?"#,##0.00":"#,##0";ws[XLSX.utils.encode_cell({r,c:2})].z=r===5?"#,##0.00":"#,##0";ws[XLSX.utils.encode_cell({r,c:3})].z=r===5?"#,##0.00":"#,##0";if(r<5)ws[XLSX.utils.encode_cell({r,c:4})].z="0%";}
+ for(let r=3;r<=14;r++){ws[XLSX.utils.encode_cell({r,c:9})].z="#,##0.00";ws[XLSX.utils.encode_cell({r,c:11})].z="#,##0.00";}
+ ws["N4"].z="0.00%";ws["H16"].z="#,##0";ws["I16"].z="#,##0";ws["J16"].z="#,##0.00";ws["L16"].z="#,##0.00";
+ ws["!pageSetup"]={orientation:"landscape",paperSize:9,fitToWidth:1,fitToHeight:1};ws["!printArea"]="A1:N45";ws["!margins"]={left:0.2,right:0.2,top:0.25,bottom:0.25,header:0.1,footer:0.1};
+ const sheetName=safeSheetName("Annual & monthly BDT order value",usedNames);XLSX.utils.book_append_sheet(wb,ws,sheetName);return sheetName;
 }
 async function downloadComparisonExcel(A,B,selectedSections){
  if(!window.XLSX)throw new Error("The Excel export library did not load. Refresh the page and try again.");
@@ -871,22 +839,11 @@ async function downloadComparisonExcel(A,B,selectedSections){
   if(isAnnual(section)){
    const sheetName=addAnnualMonthlyValueSheet(wb,A,B,usedNames);
    const escaped="'"+sheetName.replace(/'/g,"''")+"'";
-   chartSpecs.push({
-    sheet:sheetName,
-    title:"Annual BDT Total Comparison",
-    xTitle:"Financial year",
-    yTitle:"BDT (Millions)",
-    categories:escaped+"!$B$6:$C$6",
-    series:[
-     {nameRef:escaped+"!$A$8",ref:escaped+"!$B$8:$C$8",colour:"#0F766E"}
-    ],
-    anchor:{col:0,row:9},
-    width:470,
-    height:255,
-    numberFormat:"#,##0.0,,",
-    dataLabels:true,
-    legend:false
-   });
+   chartSpecs.push(
+    {sheet:sheetName,title:"BDT in Crore",xTitle:"Financial year",yTitle:"BDT (Crore)",categories:escaped+"!$B$3:$C$3",series:[{nameRef:escaped+"!$A$6",ref:escaped+"!$B$6:$C$6",colour:"#0F766E"}],anchor:{col:0,row:17},width:470,height:255,numberFormat:"#,##0.00",dataLabels:true,legend:false},
+    {sheet:sheetName,title:"Total Item (CER)",xTitle:"Financial year",yTitle:"Items",categories:escaped+"!$B$3:$C$3",series:[{nameRef:escaped+"!$A$4",ref:escaped+"!$B$4:$C$4",colour:"#0F766E"}],anchor:{col:6,row:17},width:470,height:255,numberFormat:"#,##0",dataLabels:true,legend:false},
+    {sheet:sheetName,title:"Monthly BDT Order Value Comparison",xTitle:"Month",yTitle:"BDT",categories:escaped+"!$G$4:$G$15",series:[{nameRef:escaped+"!$J$3",ref:escaped+"!$J$4:$J$15",colour:"#0F766E"},{nameRef:escaped+"!$L$3",ref:escaped+"!$L$4:$L$15",colour:"#B45309"}],anchor:{col:0,row:32},width:940,height:270,numberFormat:"#,##0.00"}
+   );
    return;
   }
   const exported=addSelectedReportSheet(wb,section,A,B,usedNames);
