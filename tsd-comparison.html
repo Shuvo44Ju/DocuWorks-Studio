@@ -489,7 +489,8 @@ function build(A,B){
  }
  annualSvg+='<text x="'+(chartW/2)+'" y="13" text-anchor="middle" font-size="10" font-weight="700" fill="#60738e">Order Value (BDT) · Millions</text></svg>';
  const annualValueChart='<div class="annual-value-chart"><div class="annual-chart-heading"><div><h3>Monthly BDT Order Value Comparison</h3><p>Monthly order value for '+esc(yA)+' and '+esc(yB)+'. Values are shown in millions of BDT.</p></div><div class="annual-chart-legend"><span><i class="newer"></i>'+esc(yA)+'</span><span><i class="older"></i>'+esc(yB)+'</span></div></div>'+annualSvg+'</div>';
- function annualMiniChart(title,subtitle,valueA,valueB,format){
+ const fmtBDT=v=>Number(v||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+function annualMiniChart(title,subtitle,valueA,valueB,format){
  const max=niceTop(Math.max(1,valueA,valueB)),w=520,h=235,base=184,top=38,plot=base-top,barW=88,xs=[145,287],y=v=>base-(v/max)*plot;
  let s='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(title)+'">';
  for(let i=0;i<=4;i++){const v=max*i/4,yy=y(v);s+='<line x1="55" y1="'+yy+'" x2="480" y2="'+yy+'" stroke="#e5ebf2"/><text x="46" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="#718199">'+esc(format(v))+'</text>'}
