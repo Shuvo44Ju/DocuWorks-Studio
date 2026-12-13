@@ -402,7 +402,7 @@ function metrics(book){
  const hasStatus=book.columns.status!=null,hasMachine=book.columns.machine!=null,hasInstall=book.columns.install!=null;
  const st={ordered:0,notOrdered:0,blank:0,cancelled:0,other:0},mc={received:0,notReceived:0,partial:0,blank:0,other:0},ins={done:0,ongoing:0,notDone:0,blank:0,other:0};
  for(const r of rec){st[statusType(r.status)]++;mc[machineType(r.machine)]++;ins[installType(r.install)]++}
- return {n, itemCount, blankSubmittedCount, cerCount, valued:valued.length,total,monthly,monthlyValue,monthValueItems,excludedValueItems,dated,offYear,undated,dateField,valueDateField,valueOffYear,valueUndated,uniqueCers,orderedCers,pendingCers,cerOrderCoverage,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:book.columns.poDate!=null,hasPRdate:book.columns.prDate!=null,hasSubmittedDate:book.columns.submittedDate!=null};
+ return {n, itemCount, blankSubmittedCount, valued:valued.length,total,monthly,monthlyValue,monthValueItems,excludedValueItems,dated,offYear,undated,dateField,valueDateField,valueOffYear,valueUndated,uniqueCers,orderedCers,pendingCers,cerOrderCoverage,fill,dept,resp,cur,deptVal:[...deptVal.entries()],top,st,mc,ins,hasStatus,hasMachine,hasInstall,hasPOdate:book.columns.poDate!=null,hasPRdate:book.columns.prDate!=null,hasSubmittedDate:book.columns.submittedDate!=null};
 }
 function pctChange(a,b){return b?((a-b)/Math.abs(b))*100:(a?100:0)}
 function niceTop(v){if(v<=1)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
