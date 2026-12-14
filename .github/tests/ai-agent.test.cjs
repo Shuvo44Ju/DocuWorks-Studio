@@ -377,6 +377,35 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     row.b === "Volts: 220V±10%." && row.mergeA === true
   ), "a single Electrical Requirements child must be split consistently");
 
+  // DOCX rows sometimes put "Label: value" in the Requirement cell and
+  // leave the Description cell empty. Verify every known example from the
+  // reported U16/744 extraction, and make sure repeated headings are cleaned.
+  const inlineDocxBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"URS test",ursno:"IPL/URS/U16/744"},
+    [
+      {sl:"3.1",req:"Volts: 100-240 V AC",desc:"",source:"docx"},
+      {sl:"3.1",req:"Phase: Single phase",desc:"",source:"docx"},
+      {sl:"3.1",req:"Hz: 50/60 HZ",desc:"",source:"docx"},
+      {sl:"3.2",req:"Main services/Utilities",desc:"Integration: Coordination to be done with supplier for necessary equipment integration.\\nInstallation Layout: The installation layout should be added to the documentation.\\nUtility Information: Supplier will provide utility requirement information with their offer.",source:"docx"},
+      {sl:"4.1",req:"Qualification documents",desc:"IQ-OQ: Conduction by suppliers.\\nComponent List: List of components with part numbers.",source:"docx"},
+      {sl:"4.4",req:"Document Language",desc:"Document Language: Documents shall be in English version and each document shall be uniquely traceable.",source:"docx"}
+    ]
+  );
+  const inlineRows = inlineDocxBuilt.filter(row => row.kind === "row");
+  const hasRow = (label, value) => inlineRows.some(row => row.a === label && row.b === value);
+  assert.ok(hasRow("Volts", "100-240 V AC"), "Volts label/value must be separated");
+  assert.ok(hasRow("Phase", "Single phase"), "Phase label/value must be separated");
+  assert.ok(hasRow("Hz", "50/60 HZ"), "Hz label/value must be separated");
+  assert.ok(hasRow("Main Services / Utilities – Integration", "Coordination to be done with supplier for necessary equipment integration."), "Integration must become a requirement label");
+  assert.ok(hasRow("Main Services / Utilities – Installation Layout", "The installation layout should be added to the documentation."), "Installation Layout must become a requirement label");
+  assert.ok(hasRow("Main Services / Utilities – Utility Information", "Supplier will provide utility requirement information with their offer."), "Utility Information must become a requirement label");
+  assert.ok(hasRow("Qualification Documents – IQ-OQ", "Conduction by suppliers."), "IQ-OQ must become a qualification sub-requirement");
+  assert.ok(hasRow("Qualification Documents – Component List", "List of components with part numbers."), "Component List must become a qualification sub-requirement");
+  assert.ok(hasRow("Document Language", "Documents shall be in English version and each document shall be uniquely traceable."), "repeated Document Language prefix must be removed");
+  assert.ok(csPage.includes("const rowCells = (table, tr) =>"), "DOCX parser must preserve the Word table grid");
+  assert.ok(csPage.includes("gridSpan"), "DOCX parser must account for horizontally merged Word cells");
+  assert.ok(csPage.includes('id="sourceVerify"'), "DOCX source-to-output verification panel must be available");
+
   assert.deepEqual(
     JSON.parse(JSON.stringify(Array.from(parserSandbox.__csParser.splitMarkedText(
       "{a) Technical support shall be provided for one year. {b) Maintenance support shall be provided when required."
