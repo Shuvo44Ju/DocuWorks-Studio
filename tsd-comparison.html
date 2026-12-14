@@ -636,6 +636,16 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
   if(Number.isFinite(numeric)&&/[\d]/.test(raw)&&!/[A-Za-z]/.test(raw))return {text:numeric,format:format||"#,##0.00",span:1};
   return {text:raw,span:1};
  };
+ const isOwnership=title.toLowerCase().includes("ownership")&&title.toLowerCase().includes("workload");
+ if(isOwnership){
+  const ma=metrics(A),mb=metrics(B);
+  const kpi=(label,value,note)=>mk([{text:label,span:8},{text:value,span:8},{text:note,span:8}],"kpi");
+  rows.splice(3,0,
+   kpi(yA+" TOTAL ITEMS",fmtNum(ma.n),"vs "+fmtNum(mb.n)+" in "+yB+" · Unique CERs: "+fmtNum(ma.uniqueCers)+" vs "+fmtNum(mb.uniqueCers)+" · Total Items includes blank CER rows"),
+   kpi(yA+" BDT ORDER VALUE",fmtMoney(ma.total),"vs "+fmtMoney(mb.total)+" in "+yB),
+   kpi("CER-TO-ORDER COVERAGE",fmtPct(ma.cerOrderCoverage),fmtNum(ma.orderedCers)+" of "+fmtNum(ma.uniqueCers)+" unique CERs ordered · "+fmtNum(ma.pendingCers)+" pending")
+  );
+ }
  function tableRows(table){
   const out=[];
   const trs=[...table.querySelectorAll("tr")].filter(tr=>!tr.closest(".month-detail-row"));
@@ -664,13 +674,7 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
  }
  function render(node){
   if(!node||node.nodeType!==1)return [];
-  // Keep Ownership & Workload CER detail tables in the Excel export.
-  if(node.classList.contains("owner-cer-details")){
-   const caption=node.querySelector(".month-items-caption"),table=node.querySelector("table"),out=[];
-   if(caption)out.push(mk([{text:clean(caption),span:COLS}],"band"));
-   if(table)out.push(...tableRows(table));
-   return out;
-  }
+  // Match Print Preview: expanded CER detail accordions are print-hidden.
   if(node.classList.contains("month-detail-row")||node.classList.contains("month-detail-columns"))return [];
   if(node.classList.contains("print-hide"))return [];
   if(node.tagName==="DETAILS")return [];
@@ -767,13 +771,13 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
  });
  ws["!merges"]=merges;
  ws["!cols"]=[...Array.from({length:COLS},()=>({wch:4.6})),{wch:2},{wch:12},{wch:12},{wch:12}];
- ws["!rows"]=exportRows.map(row=>({hpt:row.kind==="title"?32:row.kind==="subtitle"?27:row.kind==="meta"?22:row.kind==="band"?22:row.kind==="header"?28:row.kind==="note"?25:row.kind==="chart-anchor"||row.kind==="chart-spacer"?14:21}));
+ ws["!rows"]=exportRows.map(row=>({hpt:row.kind==="title"?32:row.kind==="subtitle"?27:row.kind==="meta"?22:row.kind==="kpi"?38:row.kind==="band"?22:row.kind==="header"?28:row.kind==="note"?25:row.kind==="chart-anchor"||row.kind==="chart-spacer"?14:21}));
  const base={font:{name:"Arial",sz:9,color:{rgb:"26364B"}},alignment:{vertical:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"E3EAF2"}}}};
  exportRows.forEach((row,r)=>{
   for(let c=0;c<COLS;c++){
    const cell=ws[XLSX.utils.encode_cell({r,c})];if(!cell)continue;
    const kind=row.kind;
-   cell.s=kind==="title"?EXCEL_STYLE.title:kind==="subtitle"?EXCEL_STYLE.subtitle:kind==="meta"?EXCEL_STYLE.band:kind==="band"?EXCEL_STYLE.band:kind==="header"?EXCEL_STYLE.header:kind==="note"?{...base,font:{...base.font,color:{rgb:"64758E"},italic:true}}:(r%2===0?EXCEL_STYLE.alternate:EXCEL_STYLE.body);
+   cell.s=kind==="title"?EXCEL_STYLE.title:kind==="subtitle"?EXCEL_STYLE.subtitle:kind==="meta"?EXCEL_STYLE.band:kind==="band"?EXCEL_STYLE.band:kind==="header"?EXCEL_STYLE.header:kind==="note"?{...base,font:{...base.font,color:{rgb:"64758E"},italic:true}}:kind==="kpi"?{font:{name:"Arial",sz:c%8===0?9:11,bold:c%8!==0,color:{rgb:c%8===0?"64758E":"17365D"}},fill:{patternType:"solid",fgColor:{rgb:"F4F7FB"}},alignment:{vertical:"center",wrapText:true},border:{bottom:{style:"thin",color:{rgb:"DCE5F0"}}}}:(r%2===0?EXCEL_STYLE.alternate:EXCEL_STYLE.body);
    if(kind==="body"&&c%2===0)cell.s={...cell.s,alignment:{vertical:"center",wrapText:true,horizontal:"left"}};
    const meta=row.cells.find(x=>x.text===cell.v&&x.tone);
    if(meta){
@@ -800,7 +804,7 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
  }
  // Ownership has paired year columns and CER detail tables; use landscape for readability.
  const isOwnership=title.toLowerCase().includes("ownership")&&title.toLowerCase().includes("workload");
- const orientation=isOwnership?"landscape":(el.printOrientation?.value==="portrait"?"portrait":"landscape");
+ const orientation=(isOwnership||el.printOrientation?.value!=="portrait")?"landscape":"portrait";
  const pageMargin=orientation==="portrait"?0.47:0.35;
  ws["!pageSetup"]={orientation,paperSize:9,fitToWidth:1,fitToHeight:0};
  ws["!printTitleRows"]="1:3";
@@ -858,7 +862,8 @@ async function downloadComparisonExcel(A,B,selectedSections){
  const yA=String(A.year||"Newer"),yB=String(B.year||"Older"),chartSpecs=[];
  const isAnnual=section=>(section.querySelector(".section-title")?.textContent||"").trim()==="Annual & monthly BDT order value comparison";
  const onlyAnnual=selectedSections.length===1&&isAnnual(selectedSections[0]);
- if(!onlyAnnual)addReportSummarySheet(wb,A,B,usedNames,selectedSections);
+ const onlyOwnership=selectedSections.length===1&&(()=>{const t=(selectedSections[0].querySelector(".section-title")?.textContent||"").toLowerCase();return t.includes("ownership")&&t.includes("workload")})();
+ if(!onlyAnnual&&!onlyOwnership)addReportSummarySheet(wb,A,B,usedNames,selectedSections);
  selectedSections.forEach(section=>{
   const title=(section.querySelector(".section-title")?.textContent||"").trim();
   if(isAnnual(section)){
