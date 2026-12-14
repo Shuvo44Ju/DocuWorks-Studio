@@ -744,7 +744,32 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
   return out;
  }
  const body=sectionEl.querySelector(".section-body");
- if(body)[...body.children].forEach(node=>rows.push(...render(node)));
+ if(isOwnership&&body){
+  // Export the ownership comparison as two complete year blocks:
+  // Owner + item count for the newer year, then Owner + item count for the older year.
+  const split=body.querySelector(".split");
+  const yearLists=split?[...split.children]:[];
+  const owners=list=>[...(list?.querySelectorAll(".li")||[])].map(item=>({
+   name:clean(item.querySelector(".k"))||"Unassigned",
+   count:numberCell(clean(item.querySelector(".n")),"#,##0")
+  }));
+  const newer=owners(yearLists[0]),older=owners(yearLists[1]);
+  rows.push(mk([{text:yA+" RESPONSIBILITY",span:12},{text:yB+" RESPONSIBILITY",span:12}],"band"));
+  const count=Math.max(newer.length,older.length);
+  for(let i=0;i<count;i++){
+   const a=newer[i],b=older[i];
+   rows.push(mk([
+    {text:a?.name||"",span:8},
+    {...(a?.count||{text:"",span:4}),span:4,tone:"value"},
+    {text:b?.name||"",span:8},
+    {...(b?.count||{text:"",span:4}),span:4,tone:"value"}
+   ]));
+  }
+  const analysis=body.querySelector(".trend-note");
+  if(analysis){
+   rows.push(mk([{text:clean(analysis),span:COLS}],"note"));
+  }
+ }else if(body)[...body.children].forEach(node=>rows.push(...render(node)));
  if(rows.length===3)rows.push(mk([{text:"No detailed data was available for this report section.",span:COLS}],"note"));
  const chartPositions=[],exportRows=[];
  rows.forEach(row=>{
