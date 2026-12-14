@@ -1159,9 +1159,26 @@ function buildRows(meta, items){
     const outputStart = rows.length;
     for (let itemIndex = 0; itemIndex < curItems.length; itemIndex++) {
       const it = curItems[itemIndex];
-      if (!it.desc || !it.desc.trim()) continue;
+      let reqText = normWs(it.req || '');
+      let descText = normWs(it.desc || '');
+      if (!reqText && !descText) continue;
 
-      const anchorText = normWs((it.req || '') + ' ' + (it.desc || ''));
+      // Word often stores short attributes and their values together in the
+      // Requirement cell while leaving the Description cell empty. Split only
+      // an explicit, reasonably short "Label: value" pair; never discard a
+      // requirement-only row or fabricate a specification.
+      if (!descText) {
+        const inlinePair = reqText.match(/^([^:：]{2,60})[:：]\\s*(.+)$/);
+        if (inlinePair) {
+          reqText = normWs(inlinePair[1]);
+          descText = normWs(inlinePair[2]);
+        } else {
+          rows.push({ kind: 'row', a: reqText, b: '', c: '' });
+          continue;
+        }
+      }
+
+      const anchorText = normWs(reqText + ' ' + descText);
       const isPrintoutAnchor = isDesignRequirement(it.req) &&
         /balance\s+must\s+contain/i.test(anchorText) &&
         /print\s*out/i.test(anchorText);
@@ -1210,8 +1227,8 @@ function buildRows(meta, items){
         }
       }
 
-      const ilab = itemLabel(it.req);
-      const subs = it.source === 'docx' ? splitSubs(it.desc, it.req, false) : dedupe(splitSubs(it.desc, it.req));
+      const ilab = itemLabel(reqText);
+      const subs = it.source === 'docx' ? splitSubs(descText, reqText, false) : dedupe(splitSubs(descText, reqText));
       if (!subs.length) continue;
 
       if (subs.length === 1) {
@@ -1219,7 +1236,7 @@ function buildRows(meta, items){
         const lab = sl1
           ? (BARE_ITEMS.has(ilab) ? sl1 : ilab + ' \u2013 ' + sl1)
           : ilab;
-        let body = stripLabelPrefix(subs[0], sl1 || ilab, it.req);
+        let body = stripLabelPrefix(subs[0], sl1 || ilab, reqText);
         body = stripSubjectPrefix(body, sl1 ? ilab + ' \u2013 ' + sl1 : ilab);
         rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
       } else {
@@ -1229,7 +1246,7 @@ function buildRows(meta, items){
           if (BARE_ITEMS.has(ilab) && sl) lab = sl;
           else if (sl) lab = ilab + ' \u2013 ' + sl;
           else lab = ilab;
-          let body = stripLabelPrefix(s, sl || ilab, it.req);
+          let body = stripLabelPrefix(s, sl || ilab, reqText);
           body = stripSubjectPrefix(body, sl ? ilab + ' \u2013 ' + sl : ilab);
           rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
         }
