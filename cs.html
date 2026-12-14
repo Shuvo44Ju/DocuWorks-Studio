@@ -1180,8 +1180,12 @@ function buildRows(meta, items){
 
       // DOCX tables sometimes repeat the requirement label at the start of
       // the description cell. Remove that duplicate without changing the value.
-      if (descText && reqText) {
-        const escapedLabel = reqText.replace(/[.*+?^${}()|[\]\\]/g, '\\      const anchorText = normWs(reqText + ' ' + descText);');
+      if (descText && reqText && descText.slice(0, reqText.length).toLowerCase() === reqText.toLowerCase()) {
+        const remainder = descText.slice(reqText.length);
+        if (/^[:：]\s*/.test(remainder)) descText = remainder.replace(/^[:：]\s*/, '').trim();
+      }
+
+      const anchorText = normWs(reqText + ' ' + descText);');
         descText = descText.replace(new RegExp('^' + escapedLabel + '\\s*[:：]\\s*', 'i'), '').trim();
       }
 
