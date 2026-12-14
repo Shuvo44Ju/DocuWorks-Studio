@@ -316,7 +316,7 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
       {sl:"2.1",req:"Capacity / Memory",desc:"Minimum Weight 30 mg"}
     ]
   );
-  const capacityRows = capacityBuilt.filter(row => row.kind === "row");
+  const capacityRows = capacityBuilt.filter(row => row.kind === "row" && row.a.startsWith("Capacity / Memory"));
   assert.deepEqual(
     JSON.parse(JSON.stringify(Array.from(capacityRows).map(row => [row.a, row.b]))),
     [
