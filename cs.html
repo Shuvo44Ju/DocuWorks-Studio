@@ -927,7 +927,7 @@ function inferredSectionForRequirement(value){
   if (/^(?:qualificationdocuments|cleaningrequirements|complies21cfr|documentlanguage)/.test(compact))
     return { number: '4', title: 'Validation Aspects / Regulatory Requirements' };
   if (/^(?:calibrationmaintenance|maintenancecalibration|maintenancesupport)/.test(compact))
-    return { number: '5', title: 'Maintenance / Calibration' };
+    return { number: '5', title: 'Maintenance / Yearly Calibration' };
   return null;
 }
 function pageRows(pg, cols, carry){
