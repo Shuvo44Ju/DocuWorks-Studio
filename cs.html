@@ -1466,16 +1466,21 @@ async function readDocx(file){
       let activeRole = '';
       const approvalEnd = headerIndex >= 0 ? headerIndex : (revisionStart >= 0 ? revisionStart : matrix.length);
       for (const cells of matrix.slice(0, approvalEnd)) {
-        const values = cells.map(normWs).filter(Boolean);
-        if (!values.length || values.some(v => /^approval\s*panel$/i.test(v))) continue;
-        const roleIndex = values.findIndex(isRole);
-        if (roleIndex >= 0) activeRole = values[roleIndex];
-        const remaining = values.filter((v, index) => index !== roleIndex && !isRole(v));
-        const lines = remaining.flatMap(value => value.split(/\n+/).map(normWs).filter(Boolean));
-        if (!activeRole || !lines.length) continue;
-        const signature = lines.filter(isSignatureLine);
-        const person = lines.filter(value => !isSignatureLine(value));
-        if (person.length || signature.length) {
+        const lines = cells.flatMap(value => String(value || '').split(/\n+/)).map(normWs).filter(Boolean);
+        if (!lines.length) continue;
+        const person = [];
+        const signature = [];
+        for (const line of lines) {
+          if (/^approval\s*panel$/i.test(line)) continue;
+          if (isRole(line)) {
+            activeRole = line;
+            continue;
+          }
+          if (!activeRole) continue;
+          if (isSignatureLine(line)) signature.push(line);
+          else person.push(line);
+        }
+        if (activeRole && (person.length || signature.length)) {
           meta.approvalRows.push({
             role: activeRole,
             person: person.join(' — '),
