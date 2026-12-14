@@ -261,12 +261,9 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   );
   const docxHeaderAdjacent = parserSandbox.__csParser.extractDocxHeaderMeta([
     [
-      ["Facility/Utility/Equipment Name:"],
-      ["Portable pH Meter"],
-      ["User Department / Section:"],
-      ["Quality Control, IPQC"]
-    ],
-    [["URS No.: IPL/URS/U16/744"], ["Version No.: 01"]]
+      ["Facility/Utility/Equipment Name:", "Portable pH Meter", "User Department / Section:", "Quality Control, IPQC"],
+      ["URS No.: IPL/URS/U16/744", "Version No.: 01"]
+    ]
   ], "Facility/Utility/Equipment Name User Department / Section URS No.");
   assert.equal(docxHeaderAdjacent.equipment, "Portable pH Meter",
     "equipment name must be extracted when it is in a separate Word table cell");
@@ -274,10 +271,12 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     "department must be extracted from its adjacent Word table cell");
 
   const docxHeaderNextRow = parserSandbox.__csParser.extractDocxHeaderMeta([
-    [["Facility/Utility/Equipment Name:"], [""]],
-    [["Microbial Air Sampler"], [""]],
-    [["User Department / Section:"], [""]],
-    [["Quality Control (Microbiology)"], [""]]
+    [
+      ["Facility/Utility/Equipment Name:", ""],
+      ["Microbial Air Sampler", ""],
+      ["User Department / Section:", ""],
+      ["Quality Control (Microbiology)", ""]
+    ]
   ], "");
   assert.equal(docxHeaderNextRow.equipment, "Microbial Air Sampler",
     "equipment name must be read from the next Word table row when the value wraps");
