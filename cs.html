@@ -189,6 +189,11 @@
       </div>
     </div>
 
+    <details id="sourceVerify" style="display:none;margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px">
+      <summary style="cursor:pointer;font-weight:800;color:var(--ink-2)">Verify DOCX source-to-output mapping</summary>
+      <p style="font-size:13px;color:var(--muted);margin:10px 0">Compare the original Word table cells with the Requirement and Specification values extracted by the converter. Blank source cells are shown explicitly; nothing is inferred.</p>
+      <div id="sourceVerifyBody" style="max-height:460px;overflow:auto"></div>
+    </details>
     <div class="foot" id="foot"></div>
   </div>
 
@@ -1393,7 +1398,7 @@ async function readDocx(file){
 
   let cellText;
   const nestedTableLines = table => {
-    const matrix = direct(table, 'tr').map(tr => direct(tr, 'tc').map(cellText));
+    const matrix = direct(table, 'tr').map(tr => rowCells(table, tr));
     const headerIndex = matrix.findIndex(cells => {
       const text = normWs(cells.join(' ')).toLowerCase();
       return /\bparameter\b/.test(text) && /\bspecification\b/.test(text);
@@ -1432,11 +1437,38 @@ async function readDocx(file){
     return parts.join('\n');
   };
 
+  // Preserve the logical Word table grid, including merged and omitted cells.
+  const rowCells = (table, tr) => {
+    const grid = direct(table, 'tblGrid')[0];
+    const gridWidth = grid ? direct(grid, 'gridCol').length : 0;
+    const trPr = direct(tr, 'trPr')[0];
+    const gridValue = name => {
+      const node = trPr && direct(trPr, name)[0];
+      if (!node) return 0;
+      const raw = node.getAttributeNS(W, 'val') || node.getAttribute('w:val') || node.getAttribute('val') || '0';
+      return Math.max(0, parseInt(raw, 10) || 0);
+    };
+    const cells = Array(gridValue('gridBefore')).fill('');
+    for (const tc of direct(tr, 'tc')) {
+      const tcPr = direct(tc, 'tcPr')[0];
+      const spanNode = tcPr && direct(tcPr, 'gridSpan')[0];
+      const rawSpan = spanNode && (spanNode.getAttributeNS(W, 'val') || spanNode.getAttribute('w:val') || spanNode.getAttribute('val'));
+      const span = Math.max(1, parseInt(rawSpan || '1', 10) || 1);
+      cells.push(cellText(tc));
+      for (let i = 1; i < span; i++) cells.push('');
+    }
+    const after = gridValue('gridAfter');
+    const width = gridWidth || cells.length + after;
+    while (cells.length < width - after) cells.push('');
+    for (let i = 0; i < after; i++) cells.push('');
+    return cells;
+  };
+
   const body = direct(doc, 'body')[0] || doc.getElementsByTagNameNS(W, 'body')[0];
   if (!body) throw new Error('The Word document body is missing.');
   const tables = direct(body, 'tbl');
   const matrices = tables.map(table =>
-    direct(table, 'tr').map(tr => direct(tr, 'tc').map(cellText))
+    direct(table, 'tr').map(tr => rowCells(table, tr))
   );
 
   const meta = {};
@@ -1467,6 +1499,7 @@ async function readDocx(file){
 
   meta.approvalRows = [];
   meta.revisionRows = [];
+  meta.docxDiagnostics = [];
   const items = [];
 
   // Approval and revision blocks can be separate tables or rows before/after
@@ -1562,6 +1595,10 @@ async function readDocx(file){
       if (index <= headerIndex || index >= stopIndex) return;
       const values = cells.map(value => String(value || '').trim());
       if (!values.some(Boolean)) return;
+      const record = item => {
+        items.push(item);
+        meta.docxDiagnostics.push({ row: index + 1, cells: values.slice(), sl: item.sl || '', req: item.req || '', desc: item.desc || '' });
+      };
       if (isRequirementHeader(values)) return;
       const joined = rowsText(values);
       if (/^revision history$/i.test(joined) ||
@@ -1569,17 +1606,17 @@ async function readDocx(file){
       if (/^note\s*:/i.test(joined) && /approval/i.test(joined)) return;
 
       if (values.length === 1) {
-        items.push({ page: 1, sl: '', req: values[0], desc: '', source: 'docx' });
+        record({ page: 1, sl: '', req: values[0], desc: '', source: 'docx' });
       } else if (values.length === 2) {
         const left = normWs(values[0]), right = normWs(values[1]);
         if (isNumberedRowMarker(left)) {
           const split = splitCombinedRequirement(right);
-          items.push({ page: 1, sl: left, req: split.req, desc: split.desc, source: 'docx' });
+          record({ page: 1, sl: left, req: split.req, desc: split.desc, source: 'docx' });
         } else {
-          items.push({ page: 1, sl: '', req: left, desc: right, source: 'docx' });
+          record({ page: 1, sl: '', req: left, desc: right, source: 'docx' });
         }
       } else {
-        items.push({
+        record({
           page: 1,
           sl: normWs(values[0]),
           req: normWs(values[1]),
@@ -2003,6 +2040,7 @@ convertBtn.addEventListener('click', async () => {
     builtMeta = meta;
 
     render(rows, meta, pageCount);
+    renderDocxDiagnostics(meta.docxDiagnostics || []);
     setStatus('Done — ' + countRows(rows) + ' requirements extracted. Download the .xlsx or print it.', 'ok');
     convertBtn.style.display = 'none';
     resetBtn.style.display = 'inline-block';
@@ -2012,6 +2050,41 @@ convertBtn.addEventListener('click', async () => {
     convertBtn.disabled = false;
   }
 });
+
+function renderDocxDiagnostics(records){
+  const panel = $('sourceVerify');
+  const host = $('sourceVerifyBody');
+  host.innerHTML = '';
+  if (!records.length) { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+  const table = document.createElement('table');
+  table.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px';
+  const thead = document.createElement('thead');
+  const head = document.createElement('tr');
+  ['Word row','Original Word cells (left to right)','Mapped Requirement','Mapped Specification'].forEach(label => {
+    const th = document.createElement('th');
+    th.textContent = label;
+    th.style.cssText = 'position:sticky;top:0;background:#eaf0f7;text-align:left;padding:8px;border:1px solid #dbe3ec';
+    head.appendChild(th);
+  });
+  thead.appendChild(head); table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  for (const record of records) {
+    const tr = document.createElement('tr');
+    const source = (record.cells || []).map((value, index) =>
+      'C' + (index + 1) + ': ' + (value ? value : '[blank]')
+    ).join('  |  ');
+    for (const value of [String(record.row), source, record.req || '', record.desc || '']) {
+      const td = document.createElement('td');
+      td.textContent = value;
+      td.style.cssText = 'white-space:pre-wrap;vertical-align:top;padding:7px;border:1px solid #dbe3ec;min-width:120px';
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  host.appendChild(table);
+}
 
 function countRows(rows){ return rows.filter(r => r.kind === 'row' || r.kind === 'subrow').length; }
 
