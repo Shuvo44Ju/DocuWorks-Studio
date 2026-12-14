@@ -1612,20 +1612,20 @@ async function readDocx(file){
     recognizedMainTable = true;
   });
 
-  // Fallback for Word files where the table header is absent or merged.
-  // Only top-level tables with clear URS numbering/section evidence are used.
-  if (!recognizedMainTable) {
-    matrices.forEach(matrix => {
-      const fullText = matrix.map(rowsText).join(' ');
-      if (/approval\s*panel|prepared by|reviewed by|approved by|revision history/i.test(fullText)) return;
-      const evidence = matrix.filter(cells => cells.some(Boolean)).length >= 2 &&
-        matrix.some(cells =>
-          cells.some(value => isNumberedRowMarker(value) || isKnownRequirementHeading(value)) ||
-          !!sectionInfo(cells[0] || '', cells[1] || cells[0] || '', cells[2] || '')
-        );
-      if (evidence) addRequirementRows(matrix, -1);
-    });
-  }
+  // Recover headerless continuation tables too. Many URSs split one long
+  // requirement table into separate Word tables at page breaks, and only the
+  // first table carries the column headings.
+  matrices.forEach(matrix => {
+    if (headerIndexFor(matrix) >= 0) return;
+    const fullText = matrix.map(rowsText).join(' ');
+    if (/approval\s*panel|prepared by|reviewed by|approved by|revision history/i.test(fullText)) return;
+    const populated = matrix.filter(cells => cells.some(value => normWs(value)));
+    const evidence = populated.length >= 2 && populated.some(cells =>
+      cells.some(value => isNumberedRowMarker(value) || isKnownRequirementHeading(value)) ||
+      !!sectionInfo(cells[0] || '', cells[1] || cells[0] || '', cells[2] || '')
+    );
+    if (evidence) addRequirementRows(matrix, -1);
+  });
 
   return { meta, items, pages: 1 };
 }
