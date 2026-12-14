@@ -1185,10 +1185,6 @@ function buildRows(meta, items){
         if (/^[:：]\s*/.test(remainder)) descText = remainder.replace(/^[:：]\s*/, '').trim();
       }
 
-      const anchorText = normWs(reqText + ' ' + descText);');
-        descText = descText.replace(new RegExp('^' + escapedLabel + '\\s*[:：]\\s*', 'i'), '').trim();
-      }
-
       const anchorText = normWs(reqText + ' ' + descText);
       const isPrintoutAnchor = isDesignRequirement(it.req) &&
         /balance\s+must\s+contain/i.test(anchorText) &&
