@@ -1318,7 +1318,7 @@ function extractDocxHeaderMeta(matrices, allText){
     dept: /^(?:User\s*Department\s*\/?\s*Section|Department\s*\/?\s*Section)\s*:?\s*(.*)$/i
   };
   const looksLikeLabel = value =>
-    /^(?:Facility\s*\/\s*Utility\s*\/\s*Equipment\s*Name|Equipment\s*Name|User\s*Department|Department\s*\/?\s*Section|URS\s*No\.?|Version\s*No\.?)\s*:?$/i.test(normWs(value));
+    /^(?:Facility\s*\/\s*Utility\s*\/\s*Equipment\s*Name|Equipment\s*Name|User\s*Department\s*\/?\s*Section|Department\s*\/?\s*Section|URS\s*No\.?|Version\s*No\.?)\s*:?$/i.test(normWs(value));
   const readCellField = pattern => {
     for (let ri = 0; ri < rows.length; ri++) {
       const row = rows[ri] || [];
