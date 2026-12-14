@@ -383,10 +383,13 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   const inlineDocxBuilt = parserSandbox.__csParser.buildRows(
     {equipment:"URS test",ursno:"IPL/URS/U16/744"},
     [
+      {sl:"3",req:"Utility Services",desc:"",source:"docx"},
+      {sl:"3.1",req:"Electrical Requirements",desc:"",source:"docx"},
       {sl:"3.1",req:"Volts: 100-240 V AC",desc:"",source:"docx"},
       {sl:"3.1",req:"Phase: Single phase",desc:"",source:"docx"},
       {sl:"3.1",req:"Hz: 50/60 HZ",desc:"",source:"docx"},
       {sl:"3.2",req:"Main services/Utilities",desc:"Integration: Coordination to be done with supplier for necessary equipment integration.\\nInstallation Layout: The installation layout should be added to the documentation.\\nUtility Information: Supplier will provide utility requirement information with their offer.",source:"docx"},
+      {sl:"4",req:"Validation Aspects / Regulatory Requirements",desc:"",source:"docx"},
       {sl:"4.1",req:"Qualification documents",desc:"IQ-OQ: Conduction by suppliers.\\nComponent List: List of components with part numbers.",source:"docx"},
       {sl:"4.4",req:"Document Language",desc:"Document Language: Documents shall be in English version and each document shall be uniquely traceable.",source:"docx"}
     ]
