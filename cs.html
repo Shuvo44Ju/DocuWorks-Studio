@@ -1311,56 +1311,6 @@ function buildRows(meta, items){
   return rows;
 }
 
-function extractDocxHeaderMeta(matrices, allText){
-  const rows = (matrices || []).flat();
-  const labelPatterns = {
-    equipment: /^(?:Facility\s*\/\s*Utility\s*\/\s*Equipment\s*Name|Equipment\s*Name)\s*:?\s*(.*)$/i,
-    dept: /^(?:User\s*Department\s*\/?\s*Section|Department\s*\/?\s*Section)\s*:?\s*(.*)$/i
-  };
-  const looksLikeLabel = value =>
-    /^(?:Facility\s*\/\s*Utility\s*\/\s*Equipment\s*Name|Equipment\s*Name|User\s*Department\s*\/?\s*Section|Department\s*\/?\s*Section|URS\s*No\.?|Version\s*No\.?)\s*:?$/i.test(normWs(value));
-  const readCellField = pattern => {
-    for (let ri = 0; ri < rows.length; ri++) {
-      const row = rows[ri] || [];
-      for (let ci = 0; ci < row.length; ci++) {
-        const cell = normWs(row[ci] || '');
-        const match = cell.match(pattern);
-        if (!match) continue;
-        if (match[1] && normWs(match[1])) return normWs(match[1]);
-        // Header templates commonly place the field name and value in
-        // adjacent cells, or put the value directly below the label.
-        for (let j = ci + 1; j < row.length; j++) {
-          const candidate = normWs(row[j] || '');
-          if (!candidate) continue;
-          if (looksLikeLabel(candidate)) break;
-          return candidate;
-        }
-        const nextRow = rows[ri + 1] || [];
-        const below = normWs(nextRow[ci] || '');
-        if (below && !looksLikeLabel(below)) return below;
-        for (const candidateRaw of nextRow) {
-          const candidate = normWs(candidateRaw || '');
-          if (candidate && !looksLikeLabel(candidate)) return candidate;
-        }
-      }
-    }
-    return '';
-  };
-  const meta = {};
-  meta.equipment = readCellField(labelPatterns.equipment);
-  meta.dept = readCellField(labelPatterns.dept);
-  const text = String(allText || '').replace(/\u00a0/g, ' ');
-  if (!meta.equipment) {
-    const match = text.match(/(?:Facility\s*\/\s*Utility\s*\/\s*Equipment\s*Name|Equipment\s*Name)\s*:?\s*(.+?)(?=\s+(?:User\s+Department|URS\s*No\.?|Version\s*No\.?))/i);
-    if (match) meta.equipment = normWs(match[1]);
-  }
-  if (!meta.dept) {
-    const match = text.match(/User\s+Department\s*\/?\s*Section\s*:?\s*(.+?)(?=\s*(?:URS\s*No\.?|Version\s*No\.?|$))/i);
-    if (match) meta.dept = normWs(match[1]);
-  }
-  return meta;
-}
-
 /* ============================================================
    DOCX reading (bonus: URS files are often Word)
    ============================================================ */
@@ -1473,10 +1423,14 @@ async function readDocx(file){
     direct(table, 'tr').map(tr => rowCells(table, tr))
   );
 
+  const meta = {};
   const allText = Array.from(doc.getElementsByTagNameNS(W, 't'))
     .map(node => node.textContent || '').join(' ').replace(/\u00a0/g, ' ');
-  const meta = extractDocxHeaderMeta(matrices, allText);
-  let match = allText.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
+  let match = allText.match(/Facility\/Utility\/Equipment\s*Name\s*:?\s*([^:]{2,80}?)\s+User\s+Department/i);
+  if (match) meta.equipment = normWs(match[1]);
+  match = allText.match(/User\s+Department\s*\/?\s*Section\s*:?\s*([A-Za-z][A-Za-z0-9 ,&\/\(\)\-]{2,60}?)(?=\s*(?:URS\s*No|Version\s*No|$))/i);
+  if (match) meta.dept = normWs(match[1]);
+  match = allText.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
   if (match) meta.ursno = match[1];
   match = allText.match(/Version\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
   if (match) meta.version = match[1];
