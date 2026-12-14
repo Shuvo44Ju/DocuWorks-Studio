@@ -664,6 +664,13 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
  }
  function render(node){
   if(!node||node.nodeType!==1)return [];
+  // Keep Ownership & Workload CER detail tables in the Excel export.
+  if(node.classList.contains("owner-cer-details")){
+   const caption=node.querySelector(".month-items-caption"),table=node.querySelector("table"),out=[];
+   if(caption)out.push(mk([{text:clean(caption),span:COLS}],"band"));
+   if(table)out.push(...tableRows(table));
+   return out;
+  }
   if(node.classList.contains("month-detail-row")||node.classList.contains("month-detail-columns"))return [];
   if(node.classList.contains("print-hide"))return [];
   if(node.tagName==="DETAILS")return [];
@@ -791,9 +798,12 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
   chartData.forEach((values,r)=>values.forEach((value,c)=>{ws[XLSX.utils.encode_cell({r,c:c+25})]={v:value,t:typeof value==="number"?"n":"s"};}));
   ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(exportRows.length-1,12),c:27}});
  }
- const orientation=el.printOrientation?.value==="portrait"?"portrait":"landscape";
+ // Ownership has paired year columns and CER detail tables; use landscape for readability.
+ const isOwnership=title.toLowerCase().includes("ownership")&&title.toLowerCase().includes("workload");
+ const orientation=isOwnership?"landscape":(el.printOrientation?.value==="portrait"?"portrait":"landscape");
  const pageMargin=orientation==="portrait"?0.47:0.35;
  ws["!pageSetup"]={orientation,paperSize:9,fitToWidth:1,fitToHeight:0};
+ ws["!printTitleRows"]="1:3";
  ws["!margins"]={left:pageMargin,right:pageMargin,top:pageMargin,bottom:pageMargin,header:0.15,footer:0.15};
  ws["!printArea"]="A1:"+XLSX.utils.encode_col(COLS-1)+exportRows.length;
  const sheetName=safeSheetName((no?no+" ":"")+title,usedNames);
