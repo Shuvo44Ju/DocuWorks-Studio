@@ -1168,7 +1168,7 @@ function buildRows(meta, items){
       // an explicit, reasonably short "Label: value" pair; never discard a
       // requirement-only row or fabricate a specification.
       if (!descText) {
-        const inlinePair = reqText.match(/^([^:：]{2,60})[:：]\\s*(.+)$/);
+        const inlinePair = reqText.match(/^([^:：]{2,60})[:：]\s*(.+)$/);
         if (inlinePair) {
           reqText = normWs(inlinePair[1]);
           descText = normWs(inlinePair[2]);
@@ -1176,6 +1176,13 @@ function buildRows(meta, items){
           rows.push({ kind: 'row', a: reqText, b: '', c: '' });
           continue;
         }
+      }
+
+      // DOCX tables sometimes repeat the requirement label at the start of
+      // the description cell. Remove that duplicate without changing the value.
+      if (descText && reqText) {
+        const escapedLabel = reqText.replace(/[.*+?^${}()|[\]\\]/g, '\\      const anchorText = normWs(reqText + ' ' + descText);');
+        descText = descText.replace(new RegExp('^' + escapedLabel + '\\s*[:：]\\s*', 'i'), '').trim();
       }
 
       const anchorText = normWs(reqText + ' ' + descText);
