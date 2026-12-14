@@ -1445,20 +1445,27 @@ async function readDocx(file){
   meta.revisionRows = [];
   const items = [];
 
-  // Approval and revision tables are preserved as separate source sections.
+  // Approval and revision blocks can be separate tables or rows before/after
+  // the main requirement header inside the same Word table.
+  const revisionStartFor = matrix => matrix.findIndex(cells => {
+    const text = rowsText(cells).toLowerCase();
+    return /revision history/.test(text) ||
+      (/version\s*no/.test(text) && /reason for revision/.test(text) && /revision date/.test(text));
+  });
+
   matrices.forEach(matrix => {
     const fullText = matrix.map(rowsText).join(' ').toLowerCase();
+    const headerIndex = matrix.findIndex(isRequirementHeader);
     const isMainRequirementsTable = hasRequirementHeader(matrix);
-    const isApprovalTable = !isMainRequirementsTable &&
-      (/approval\s*panel/i.test(fullText) || /\bprepared by\b/i.test(fullText) ||
-       /\breviewed by\b/i.test(fullText) || /\bapproved by\b/i.test(fullText));
-    const isRevisionTable = !isMainRequirementsTable && !isApprovalTable &&
-      (/revision history/i.test(fullText) ||
-       (/version\s*no/i.test(fullText) && /reason for revision/i.test(fullText) && /revision date/i.test(fullText)));
+    const revisionStart = revisionStartFor(matrix);
+    const hasApprovalContent = /approval\s*panel|\bprepared by\b|\breviewed by\b|\bapproved by\b/i.test(fullText);
+    const hasRevisionContent = /revision history/i.test(fullText) ||
+      (/version\s*no/i.test(fullText) && /reason for revision/i.test(fullText) && /revision date/i.test(fullText));
 
-    if (isApprovalTable) {
+    if (hasApprovalContent) {
       let activeRole = '';
-      for (const cells of matrix) {
+      const approvalEnd = headerIndex >= 0 ? headerIndex : (revisionStart >= 0 ? revisionStart : matrix.length);
+      for (const cells of matrix.slice(0, approvalEnd)) {
         const values = cells.map(normWs).filter(Boolean);
         if (!values.length || values.some(v => /^approval\s*panel$/i.test(v))) continue;
         const roleIndex = values.findIndex(isRole);
@@ -1476,11 +1483,11 @@ async function readDocx(file){
           });
         }
       }
-      return;
     }
 
-    if (isRevisionTable) {
-      for (const cells of matrix) {
+    if (hasRevisionContent) {
+      const revisionRows = revisionStart >= 0 ? matrix.slice(revisionStart + 1) : matrix;
+      for (const cells of revisionRows) {
         const values = cells.map(normWs);
         const text = rowsText(values).toLowerCase();
         if (!text || (/version\s*no/.test(text) && /reason for revision/.test(text) && /revision date/.test(text))) continue;
@@ -1492,7 +1499,6 @@ async function readDocx(file){
           meta.revisionRows.push({ version: '', reason: nonempty[0], date: nonempty[1] || '' });
         }
       }
-      return;
     }
   });
 
@@ -1522,9 +1528,9 @@ async function readDocx(file){
     return found ? { req: normWs(found[1]), desc: normWs(found[2]) } : { req: text, desc: '' };
   };
 
-  const addRequirementRows = (matrix, headerIndex) => {
+  const addRequirementRows = (matrix, headerIndex, stopIndex = matrix.length) => {
     matrix.forEach((cells, index) => {
-      if (index <= headerIndex) return;
+      if (index <= headerIndex || index >= stopIndex) return;
       const values = cells.map(value => String(value || '').trim());
       if (!values.some(Boolean)) return;
       if (isRequirementHeader(values)) return;
@@ -1559,7 +1565,9 @@ async function readDocx(file){
   matrices.forEach(matrix => {
     if (!hasRequirementHeader(matrix)) return;
     const headerIndex = matrix.findIndex(isRequirementHeader);
-    addRequirementRows(matrix, headerIndex);
+    const revisionStart = revisionStartFor(matrix);
+    const stopIndex = revisionStart > headerIndex ? revisionStart : matrix.length;
+    addRequirementRows(matrix, headerIndex, stopIndex);
     recognizedMainTable = true;
   });
 
