@@ -1248,21 +1248,23 @@ function buildRows(meta, items){
 
       if (subs.length === 1) {
         const sl1 = subLabel(subs[0]);
-        const lab = sl1
+        const repeatsParent = !!sl1 && normWs(sl1).toLowerCase() === normWs(ilab).toLowerCase();
+        const lab = sl1 && !repeatsParent
           ? (BARE_ITEMS.has(ilab) ? sl1 : ilab + ' \u2013 ' + sl1)
           : ilab;
-        let body = stripLabelPrefix(subs[0], sl1 || ilab, reqText);
-        body = stripSubjectPrefix(body, sl1 ? ilab + ' \u2013 ' + sl1 : ilab);
+        let body = stripLabelPrefix(subs[0], sl1 && !repeatsParent ? sl1 : ilab, reqText);
+        body = stripSubjectPrefix(body, sl1 && !repeatsParent ? ilab + ' \u2013 ' + sl1 : ilab);
         rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
       } else {
         for (const s of subs) {
           const sl = subLabel(s);
+          const repeatsParent = !!sl && normWs(sl).toLowerCase() === normWs(ilab).toLowerCase();
           let lab;
-          if (BARE_ITEMS.has(ilab) && sl) lab = sl;
-          else if (sl) lab = ilab + ' \u2013 ' + sl;
+          if (BARE_ITEMS.has(ilab) && sl && !repeatsParent) lab = sl;
+          else if (sl && !repeatsParent) lab = ilab + ' \u2013 ' + sl;
           else lab = ilab;
-          let body = stripLabelPrefix(s, sl || ilab, reqText);
-          body = stripSubjectPrefix(body, sl ? ilab + ' \u2013 ' + sl : ilab);
+          let body = stripLabelPrefix(s, sl && !repeatsParent ? sl : ilab, reqText);
+          body = stripSubjectPrefix(body, sl && !repeatsParent ? ilab + ' \u2013 ' + sl : ilab);
           rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
         }
       }
