@@ -1476,7 +1476,7 @@ async function readDocx(file){
           });
         }
       }
-      continue;
+      return;
     }
 
     if (isRevisionTable) {
@@ -1492,7 +1492,7 @@ async function readDocx(file){
           meta.revisionRows.push({ version: '', reason: nonempty[0], date: nonempty[1] || '' });
         }
       }
-      continue;
+      return;
     }
   });
 
