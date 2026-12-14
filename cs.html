@@ -1439,9 +1439,9 @@ async function readDocx(file){
 
   const rowsText = cells => normWs(cells.join(' '));
   const headerWords = {
-    serial: /^(?:sl\.?\s*no\.?|serial(?:\s*number)?|s\.?\s*no\.?|item\s*no\.?)$/i,
-    requirement: /^(?:requirements?|user\s*requirements?|parameter(?:s)?|particulars?|item\s*description|requirement\s*\/\s*parameter)$/i,
-    description: /^(?:descriptions?|specifications?|requirement\s*description|details?|user\s*specification|acceptance\s*criteria)$/i
+    serial: /^(?:sl\.?\s*no\.?|serial(?:\s*number)?|s\.?\s*no\.?|item\s*no\.?)(?:\s|$)/i,
+    requirement: /^(?:requirements?|user\s*requirements?|parameter(?:s)?|particulars?|item\s*description|requirement\s*\/\s*parameter)(?:\s|$)/i,
+    description: /^(?:descriptions?|specifications?|requirement\s*description|details?|user\s*specification|acceptance\s*criteria)(?:\s|$)/i
   };
   const headerMap = cells => {
     const map = { serial: -1, requirement: -1, description: -1 };
@@ -1992,15 +1992,26 @@ convertBtn.addEventListener('click', async () => {
       meta = extracted.meta;
       items = extracted.items;
 
-      // A PDF can have a partial or badly positioned hidden text layer. If
-      // normal table parsing finds no rows, retry every page with OCR.
-      if (!items.length) {
-        updatePdfStatus('The PDF text layer did not reveal the requirement table. Retrying all pages with OCR…');
-        pages = await readPdf(pickedFile, updatePdfStatus, true);
+      // A selectable PDF can still have a damaged or incomplete text layer.
+      // Retry the whole document with OCR when the first pass looks implausibly
+      // small, then keep whichever pass recovered more actual table rows.
+      const rowQuality = list => list.reduce((score, item) =>
+        score + (item.req ? 1 : 0) + (item.desc ? 1 : 0) +
+          (isNumberedRowMarker(item.sl) ? 1 : 0), 0);
+      const likelyIncomplete = items.length < Math.max(3, pageCount * 2);
+      if (!items.length || likelyIncomplete) {
+        updatePdfStatus(items.length
+          ? 'The PDF text layer may be incomplete. Checking all pages with OCR…'
+          : 'The PDF text layer did not reveal the requirement table. Retrying all pages with OCR…');
+        const ocrPages = await readPdf(pickedFile, updatePdfStatus, true);
+        const ocrExtracted = extractPdfRows(ocrPages);
+        if (rowQuality(ocrExtracted.items) > rowQuality(items)) {
+          pages = ocrPages;
+          extracted = ocrExtracted;
+          meta = extracted.meta;
+          items = extracted.items;
+        }
         pageCount = pages.length;
-        extracted = extractPdfRows(pages);
-        meta = extracted.meta;
-        items = extracted.items;
       }
 
       if (!items.length) {
