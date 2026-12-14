@@ -1165,7 +1165,10 @@ function buildRows(meta, items){
     for (let itemIndex = 0; itemIndex < curItems.length; itemIndex++) {
       const it = curItems[itemIndex];
       let reqText = normWs(it.req || '');
-      let descText = normWs(it.desc || '');
+      // Keep Word paragraph boundaries: they mark separate labelled
+      // specifications (e.g. Integration, Installation Layout, Utility Info).
+      let descText = String(it.desc || '').replace(/\u00a0/g, ' ')
+        .split(/\r?\n/).map(normWs).filter(Boolean).join('\n');
       if (!reqText && !descText) continue;
 
       // Word often stores short attributes and their values together in the
