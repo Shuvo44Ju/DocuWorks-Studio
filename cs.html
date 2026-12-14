@@ -249,6 +249,7 @@ const ITEM_ALIAS = [
   [/^duration$/, 'Training'],
   [/^certificate requirement$/, 'Training'],
   [/^calibration\s*&\s*maintenance/, 'Maintenance & Calibration Support'],
+  [/^maintenance\s*\/?\s*calibration\b/, 'Maintenance / Calibration'],
   [/^maintenance & calibration/, 'Maintenance & Calibration Support'],
 ];
 
@@ -533,7 +534,7 @@ function splitParentListItems(parts, parentRequirement){
   return out;
 }
 
-function splitSubs(desc, parentRequirement){
+function splitSubs(desc, parentRequirement, splitSingleSentence = true){
   const raw = (desc || '').replace(/\r/g, '');
   const lines = raw.split('\n').map(normWs).filter(Boolean);
   if (!lines.length) return [];
@@ -560,7 +561,7 @@ function splitSubs(desc, parentRequirement){
   }
   out = splitParentListItems(out, parentRequirement);
   if (out.length > 1 && out[0].endsWith(':')) out = out.slice(1);
-  if (out.length === 1) out = splitSentences(out[0]);
+  if (out.length === 1 && splitSingleSentence) out = splitSentences(out[0]);
   return out.filter(Boolean);
 }
 function dedupe(subs){
@@ -906,6 +907,8 @@ function sectionInfo(sl, req, desc){
     return { number: '3', title: 'Utility Services' };
   if (/validation\s+aspects/.test(text))
     return { number: '4', title: 'Validation Aspects / Regulatory Requirements' };
+  if (/maintenance\s*\/\s*calibration/.test(text))
+    return { number: '5', title: 'Maintenance / Calibration' };
   if (/yearly\s+calibration/.test(text))
     return { number: '5', title: 'Maintenance / Yearly Calibration' };
   return null;
@@ -913,6 +916,8 @@ function sectionInfo(sl, req, desc){
 
 function inferredSectionForRequirement(value){
   const compact = normWs(value).toLowerCase().replace(/[\s/._&-]+/g, '');
+  if (/^(?:description|capacitymemory|utilization|roomcondition)/.test(compact))
+    return { number: '1', title: 'General Information' };
   if (/^(?:designparameters|design|controllingsystem|measuringcalibration|safetyalarms|powerfailurerecovery|materialofconstruction|reportingrequirements)/.test(compact))
     return { number: '2', title: 'Functional / Operational Requirements' };
   if (/^(?:electricalrequirements|mainservicesutilities)/.test(compact))
@@ -922,7 +927,7 @@ function inferredSectionForRequirement(value){
   if (/^(?:qualificationdocuments|cleaningrequirements|complies21cfr|documentlanguage)/.test(compact))
     return { number: '4', title: 'Validation Aspects / Regulatory Requirements' };
   if (/^(?:calibrationmaintenance|maintenancecalibration|maintenancesupport)/.test(compact))
-    return { number: '5', title: 'Maintenance / Yearly Calibration' };
+    return { number: '5', title: 'Maintenance / Calibration' };
   return null;
 }
 function pageRows(pg, cols, carry){
@@ -1111,7 +1116,17 @@ function buildRows(meta, items){
   rows.push({ kind: 'head', a: 'Requirement', b: 'Incepta Specification / Description', c: 'Vendor Remarks' });
   rows.push({ kind: 'section', a: 'Vendor / Product Information', b: '', c: '' });
   for (const k of ['Manufacturer', 'Local Agent', 'Origin', 'Model'])
-    rows.push({ kind: 'row', a: k, b: 'NA', c: '' });
+    rows.push({ kind: 'row', a: k, b: '', c: '' });
+
+  if (Array.isArray(meta.approvalRows) && meta.approvalRows.length) {
+    rows.push({ kind: 'section', a: 'Approval Panel', b: '', c: '' });
+    for (const approval of meta.approvalRows) {
+      rows.push({ kind: 'row', a: approval.role || 'Approval', b: approval.person || '', c: approval.details || '' });
+    }
+  }
+  if (meta.approvalNote) {
+    rows.push({ kind: 'row', a: 'Note', b: meta.approvalNote, c: '' });
+  }
 
   let curSec = null;
   let curItems = [];
@@ -1196,7 +1211,7 @@ function buildRows(meta, items){
       }
 
       const ilab = itemLabel(it.req);
-      const subs = dedupe(splitSubs(it.desc, it.req));
+      const subs = it.source === 'docx' ? splitSubs(it.desc, it.req, false) : dedupe(splitSubs(it.desc, it.req));
       if (!subs.length) continue;
 
       if (subs.length === 1) {
@@ -1206,7 +1221,7 @@ function buildRows(meta, items){
           : ilab;
         let body = stripLabelPrefix(subs[0], sl1 || ilab, it.req);
         body = stripSubjectPrefix(body, sl1 ? ilab + ' \u2013 ' + sl1 : ilab);
-        rows.push({ kind: 'row', a: lab, b: repairCommonOcrArtifacts(body), c: '' });
+        rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
       } else {
         for (const s of subs) {
           const sl = subLabel(s);
@@ -1216,7 +1231,7 @@ function buildRows(meta, items){
           else lab = ilab;
           let body = stripLabelPrefix(s, sl || ilab, it.req);
           body = stripSubjectPrefix(body, sl ? ilab + ' \u2013 ' + sl : ilab);
-          rows.push({ kind: 'row', a: lab, b: repairCommonOcrArtifacts(body), c: '' });
+          rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
         }
       }
     }
@@ -1301,6 +1316,17 @@ function buildRows(meta, items){
     if ((it.req || '').trim() || (it.desc || '').trim()) curItems.push(it);
   }
   flush();
+  if (Array.isArray(meta.revisionRows) && meta.revisionRows.length) {
+    rows.push({ kind: 'section', a: 'Revision History', b: '', c: '' });
+    for (const revision of meta.revisionRows) {
+      rows.push({
+        kind: 'row',
+        a: revision.version ? 'Version No.: ' + revision.version : 'Revision',
+        b: revision.reason ? 'Reason for revision: ' + revision.reason : '',
+        c: revision.date ? 'Revision date: ' + revision.date : ''
+      });
+    }
+  }
   return rows;
 }
 
@@ -1315,46 +1341,241 @@ async function readDocx(file){
   const xml = new TextDecoder('utf-8').decode(docXml);
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-
-  const items = [];
-  const tables = doc.getElementsByTagNameNS(W, 'tbl');
-  for (const tbl of tables) {
-    for (const tr of tbl.getElementsByTagNameNS(W, 'tr')) {
-      const cells = [];
-      for (const tc of tr.getElementsByTagNameNS(W, 'tc')) {
-        const paras = [];
-        for (const p of tc.getElementsByTagNameNS(W, 'p')) {
-          // Walk the paragraph's children so <w:br/> becomes a real newline
-          // (Word stores a soft line break that way, not as a new paragraph).
-          let txt = '';
-          const walk = node => {
-            for (const ch of node.childNodes) {
-              if (ch.nodeType !== 1) continue;
-              const ln = ch.localName;
-              if (ln === 't') txt += ch.textContent;
-              else if (ln === 'br') txt += '\n';
-              else if (ln === 'tab') txt += ' ';
-              else walk(ch);
-            }
-          };
-          walk(p);
-          if (txt.trim()) paras.push(txt.split('\n').map(normWs).filter(Boolean).join('\n'));
-        }
-        cells.push(paras.join('\n'));
-      }
-      if (cells.length >= 3) items.push({ page: 1, sl: cells[0], req: cells[1], desc: cells[2] });
-    }
+  if (doc.getElementsByTagName('parsererror').length) {
+    throw new Error('The Word document XML could not be read. Please re-save it as .docx and try again.');
   }
 
-  // metadata from the first paragraphs
+  // Only direct children are used for table rows and cells. getElementsByTagNameNS()
+  // is recursive and was the cause of nested design tables being mistaken for
+  // additional rows/cells of the outer requirements table.
+  const direct = (node, name) => Array.from(node ? node.childNodes : [])
+    .filter(child => child.nodeType === 1 && child.namespaceURI === W && child.localName === name);
+
+  const paragraphText = paragraph => {
+    let value = '';
+    const walk = node => {
+      for (const child of Array.from(node.childNodes || [])) {
+        if (child.nodeType !== 1) continue;
+        const name = child.localName;
+        if (name === 't' || name === 'delText') value += child.textContent || '';
+        else if (name === 'br' || name === 'cr') value += '\n';
+        else if (name === 'tab') value += ' ';
+        else if (name !== 'pPr' && name !== 'rPr' && name !== 'sectPr') walk(child);
+      }
+    };
+    walk(paragraph);
+    return value.replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim();
+  };
+
+  let cellText;
+  const nestedTableLines = table => {
+    const matrix = direct(table, 'tr').map(tr => direct(tr, 'tc').map(cellText));
+    const headerIndex = matrix.findIndex(cells => {
+      const text = normWs(cells.join(' ')).toLowerCase();
+      return /\bparameter\b/.test(text) && /\bspecification\b/.test(text);
+    });
+    const lines = [];
+    matrix.forEach((cells, index) => {
+      const values = cells.map(normWs).filter(Boolean);
+      if (!values.length || index === headerIndex) return;
+      if (values.length >= 2) {
+        const label = values[0];
+        const specification = values.slice(1).join(' | ');
+        lines.push(label && specification ? label + ': ' + specification : values.join(' | '));
+      } else {
+        lines.push(values[0]);
+      }
+    });
+    return lines;
+  };
+
+  cellText = cell => {
+    const parts = [];
+    const walkBlocks = node => {
+      for (const child of Array.from(node.childNodes || [])) {
+        if (child.nodeType !== 1) continue;
+        if (child.localName === 'p') {
+          const value = paragraphText(child);
+          if (value) parts.push(value);
+        } else if (child.localName === 'tbl') {
+          parts.push(...nestedTableLines(child));
+        } else if (!['tcPr', 'trPr', 'tblPr', 'pPr', 'rPr'].includes(child.localName)) {
+          walkBlocks(child);
+        }
+      }
+    };
+    walkBlocks(cell);
+    return parts.join('\n');
+  };
+
+  const body = direct(doc, 'body')[0] || doc.getElementsByTagNameNS(W, 'body')[0];
+  if (!body) throw new Error('The Word document body is missing.');
+  const tables = direct(body, 'tbl');
+  const matrices = tables.map(table =>
+    direct(table, 'tr').map(tr => direct(tr, 'tc').map(cellText))
+  );
+
   const meta = {};
-  const allText = Array.from(doc.getElementsByTagNameNS(W, 't')).map(t => t.textContent).join(' ');
-  let m = allText.match(/Facility\/Utility\/Equipment\s*Name\s*:?\s*([^:]{2,80}?)\s+User\s+Department/i);
-  if (m) meta.equipment = normWs(m[1]);
-  m = allText.match(/User\s+Department\s*\/?\s*Section\s*:?\s*([A-Za-z][A-Za-z0-9 ,&\/\(\)\-]{2,60}?)(?=\s*(?:URS\s*No|Version\s*No|$))/i);
-  if (m) meta.dept = normWs(m[1]);
-  m = allText.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
-  if (m) meta.ursno = m[1];
+  const allText = Array.from(doc.getElementsByTagNameNS(W, 't'))
+    .map(node => node.textContent || '').join(' ').replace(/\u00a0/g, ' ');
+  let match = allText.match(/Facility\/Utility\/Equipment\s*Name\s*:?\s*([^:]{2,80}?)\s+User\s+Department/i);
+  if (match) meta.equipment = normWs(match[1]);
+  match = allText.match(/User\s+Department\s*\/?\s*Section\s*:?\s*([A-Za-z][A-Za-z0-9 ,&\/\(\)\-]{2,60}?)(?=\s*(?:URS\s*No|Version\s*No|$))/i);
+  if (match) meta.dept = normWs(match[1]);
+  match = allText.match(/URS\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
+  if (match) meta.ursno = match[1];
+  match = allText.match(/Version\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
+  if (match) meta.version = match[1];
+  match = allText.match(/Note\s*:\s*Effective\s+from\s+the\s+Date\s+of\s+Approval\s+of\s+QA\.?/i);
+  if (match) meta.approvalNote = normWs(match[0]);
+
+  const rowsText = cells => normWs(cells.join(' '));
+  const isRequirementHeader = cells => {
+    const text = rowsText(cells).toLowerCase();
+    return /sl\.?\s*no/.test(text) && /requirements?/.test(text) && /descriptions?/.test(text);
+  };
+  const hasRequirementHeader = matrix => matrix.some(isRequirementHeader) ||
+    (/sl\.?\s*no/i.test(matrix.map(rowsText).join(' ')) &&
+     /requirements?/i.test(matrix.map(rowsText).join(' ')) &&
+     /descriptions?/i.test(matrix.map(rowsText).join(' ')));
+  const isRole = value => /^(prepared by|reviewed by|approved by)$/i.test(normWs(value));
+  const isSignatureLine = value => /^(?:signature|date)\s*:/i.test(normWs(value));
+
+  meta.approvalRows = [];
+  meta.revisionRows = [];
+  const items = [];
+
+  // Approval and revision tables are preserved as separate source sections.
+  matrices.forEach(matrix => {
+    const fullText = matrix.map(rowsText).join(' ').toLowerCase();
+    const isMainRequirementsTable = hasRequirementHeader(matrix);
+    const isApprovalTable = !isMainRequirementsTable &&
+      (/approval\s*panel/i.test(fullText) || /\bprepared by\b/i.test(fullText) ||
+       /\breviewed by\b/i.test(fullText) || /\bapproved by\b/i.test(fullText));
+    const isRevisionTable = !isMainRequirementsTable && !isApprovalTable &&
+      (/revision history/i.test(fullText) ||
+       (/version\s*no/i.test(fullText) && /reason for revision/i.test(fullText) && /revision date/i.test(fullText)));
+
+    if (isApprovalTable) {
+      let activeRole = '';
+      for (const cells of matrix) {
+        const values = cells.map(normWs).filter(Boolean);
+        if (!values.length || values.some(v => /^approval\s*panel$/i.test(v))) continue;
+        const roleIndex = values.findIndex(isRole);
+        if (roleIndex >= 0) activeRole = values[roleIndex];
+        const remaining = values.filter((v, index) => index !== roleIndex && !isRole(v));
+        const lines = remaining.flatMap(value => value.split(/\n+/).map(normWs).filter(Boolean));
+        if (!activeRole || !lines.length) continue;
+        const signature = lines.filter(isSignatureLine);
+        const person = lines.filter(value => !isSignatureLine(value));
+        if (person.length || signature.length) {
+          meta.approvalRows.push({
+            role: activeRole,
+            person: person.join(' — '),
+            details: signature.join('\n')
+          });
+        }
+      }
+      continue;
+    }
+
+    if (isRevisionTable) {
+      for (const cells of matrix) {
+        const values = cells.map(normWs);
+        const text = rowsText(values).toLowerCase();
+        if (!text || (/version\s*no/.test(text) && /reason for revision/.test(text) && /revision date/.test(text))) continue;
+        const nonempty = values.filter(Boolean);
+        if (!nonempty.length) continue;
+        if (nonempty.length >= 3) {
+          meta.revisionRows.push({ version: nonempty[0], reason: nonempty[1], date: nonempty[2] });
+        } else {
+          meta.revisionRows.push({ version: '', reason: nonempty[0], date: nonempty[1] || '' });
+        }
+      }
+      continue;
+    }
+  });
+
+  const splitCombinedRequirement = value => {
+    const text = normWs(value);
+    const labels = [
+      'Description',
+      'Capacity\\s*\\/\\s*Memory',
+      'Utilization',
+      'Room\\s+condition',
+      'Design\\s+parameters?\\s*\\/\\s*Dimensions?',
+      'Controlling\\s+system',
+      'Measuring\\s*\\/\\s*Calibration\\s+parameters?',
+      'Safety\\s*&\\s*Alarms',
+      'Power\\s+failure\\s*&\\s*recovery',
+      'Material\\s+of\\s+construction(?:\\s*\\(MOC\\))?',
+      'Ink\\s+Jet\\s*\\/\\s*USB\\s*\\/\\s*SD\\s+Card\\s+supported\\s+print\\s*out\\s+option',
+      'Electrical\\s+requirements',
+      'Main\\s+services\\s*\\/\\s*Utilities',
+      'Qualification\\s+documents',
+      'Cleaning\\s+requirements',
+      'Complies\\s+21\\s+CFR\\s+part\\s+11(?:\\s+or\\s+Data\\s+integrity)?',
+      'Document\\s+language',
+      'Maintenance\\s*&?\\s*Calibration\\s+support'
+    ].join('|');
+    const found = text.match(new RegExp('^(' + labels + ')(?:\\s*[:：–—-]\\s*|\\s+)([\\s\\S]+)$', 'i'));
+    return found ? { req: normWs(found[1]), desc: normWs(found[2]) } : { req: text, desc: '' };
+  };
+
+  const addRequirementRows = (matrix, headerIndex) => {
+    matrix.forEach((cells, index) => {
+      if (index <= headerIndex) return;
+      const values = cells.map(value => String(value || '').trim());
+      if (!values.some(Boolean)) return;
+      if (isRequirementHeader(values)) return;
+      const joined = rowsText(values);
+      if (/^revision history$/i.test(joined) ||
+          /^(?:version\s*no\.?|reason for revision|revision date)$/i.test(joined)) return;
+      if (/^note\s*:/i.test(joined) && /approval/i.test(joined)) return;
+
+      if (values.length === 1) {
+        items.push({ page: 1, sl: '', req: values[0], desc: '', source: 'docx' });
+      } else if (values.length === 2) {
+        const left = normWs(values[0]), right = normWs(values[1]);
+        if (isNumberedRowMarker(left)) {
+          const split = splitCombinedRequirement(right);
+          items.push({ page: 1, sl: left, req: split.req, desc: split.desc, source: 'docx' });
+        } else {
+          items.push({ page: 1, sl: '', req: left, desc: right, source: 'docx' });
+        }
+      } else {
+        items.push({
+          page: 1,
+          sl: normWs(values[0]),
+          req: normWs(values[1]),
+          desc: values.slice(2).filter(Boolean).join('\n'),
+          source: 'docx'
+        });
+      }
+    });
+  };
+
+  let recognizedMainTable = false;
+  matrices.forEach(matrix => {
+    if (!hasRequirementHeader(matrix)) return;
+    const headerIndex = matrix.findIndex(isRequirementHeader);
+    addRequirementRows(matrix, headerIndex);
+    recognizedMainTable = true;
+  });
+
+  // Fallback for Word files where the table header is absent or merged.
+  // Only top-level tables with clear URS numbering/section evidence are used.
+  if (!recognizedMainTable) {
+    matrices.forEach(matrix => {
+      const fullText = matrix.map(rowsText).join(' ');
+      if (/approval\s*panel|prepared by|reviewed by|approved by|revision history/i.test(fullText)) return;
+      const evidence = matrix.some(cells =>
+        cells.some(value => isNumberedRowMarker(value) || isKnownRequirementHeading(value)) ||
+        !!sectionInfo(cells[0] || '', cells[1] || cells[0] || '', cells[2] || '')
+      );
+      if (evidence) addRequirementRows(matrix, -1);
+    });
+  }
 
   return { meta, items, pages: 1 };
 }
