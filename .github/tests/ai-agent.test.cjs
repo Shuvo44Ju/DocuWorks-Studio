@@ -316,18 +316,17 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
       {sl:"2.1",req:"Capacity / Memory",desc:"Minimum Weight 30 mg"}
     ]
   );
-  const capacityRows = capacityBuilt.filter(row => row.mergeA === true);
+  const capacityRows = capacityBuilt.filter(row => row.kind === "row");
   assert.deepEqual(
     JSON.parse(JSON.stringify(Array.from(capacityRows).map(row => [row.a, row.b]))),
     [
-      ["Capacity / Memory", "Maximum Weight: 320 g"],
-      ["Capacity / Memory", "Minimum Weight: 30 mg"]
+      ["Capacity / Memory – Maximum Weight", "320 g"],
+      ["Capacity / Memory – Minimum Weight", "30 mg"]
     ],
-    "parent requirement should merge in column A while child labels and values stay together in column B"
+    "child labels must remain in the Requirement column with their values in the Specification column"
   );
 
-  // A Design parent may contain a plain specification followed by labelled
-  // child rows. Keep the parent merged and move each child label into column B.
+  // Labelled child specifications remain complete Requirement labels.
   const balanceBuilt = parserSandbox.__csParser.buildRows(
     {equipment:"Precision Balance",ursno:"IPUURS/MBO/085"},
     [
@@ -342,23 +341,23 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
       {sl:"2.1",req:"Design parameters",desc:"Storage: Shall have ISO log for adjustment, tests and setting changes."}
     ]
   );
-  const balanceRows = balanceBuilt.filter(row => row.kind === "row" && row.a === "Design");
+  const balanceRows = balanceBuilt.filter(row => row.kind === "row");
   assert.deepEqual(
     JSON.parse(JSON.stringify(balanceRows.map(row => [row.a, row.b, row.mergeA === true]))),
     [
-      ["Design", "Capacity: Maximum 6.2 kg and minimum 14 g.", true],
-      ["Design", "Readability: 10 mg.", true],
-      ["Design", "Repeatability: 10 mg.", true],
-      ["Design", "Linearity: Deviation: 20 mg.", true],
-      ["Design", "Shall have improved stability with level lock feet.", true],
-      ["Design", "Dimensions: 170x200 mm.", true],
-      ["Design", "Sample ID: Shall have configurable sample and task IDs.", true],
-      ["Design", "Storage: Shall have ISO log for adjustment, tests and setting changes.", true]
+      ["Design – Capacity", "Maximum 6.2 kg and minimum 14 g.", false],
+      ["Design – Readability", "10 mg.", false],
+      ["Design – Repeatability", "10 mg.", false],
+      ["Design – Linearity", "Deviation: 20 mg.", false],
+      ["Design", "Shall have improved stability with level lock feet.", false],
+      ["Design – Dimensions", "170x200 mm.", false],
+      ["Design – Sample ID", "Shall have configurable sample and task IDs.", false],
+      ["Design – Storage", "Shall have ISO log for adjustment, tests and setting changes.", false]
     ],
-    "Design should be a single merged parent and generic child labels should remain with their values in column B"
+    "explicit child labels must stay in column A, not be moved into the specification cell"
   );
 
-  // A one-child hierarchy is still split into parent and child columns.
+  // A single child label follows the same Requirement / Specification layout.
   const singleChildBuilt = parserSandbox.__csParser.buildRows(
     {equipment:"Precision Balance",ursno:"IPUURS/MBO/085"},
     [
@@ -369,13 +368,13 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     ]
   );
   assert.ok(singleChildBuilt.some(row =>
-    row.kind === "row" && row.a === "Design" &&
-    row.b === "Weighing Pan Dimension (WxD): 170x200 mm." && row.mergeA === true
-  ), "a single Design child must be split into parent and child columns");
+    row.kind === "row" && row.a === "Design – Weighing Pan Dimension (WxD)" &&
+    row.b === "170x200 mm." && row.mergeA !== true
+  ), "a single Design child label must remain in the Requirement column");
   assert.ok(singleChildBuilt.some(row =>
-    row.kind === "row" && row.a === "Electrical Requirements" &&
-    row.b === "Volts: 220V±10%." && row.mergeA === true
-  ), "a single Electrical Requirements child must be split consistently");
+    row.kind === "row" && row.a === "Electrical Requirements – Volts" &&
+    row.b === "220V±10%." && row.mergeA !== true
+  ), "a single Electrical Requirements child label must remain in the Requirement column");
 
   // DOCX rows sometimes put "Label: value" in the Requirement cell and
   // leave the Description cell empty. Verify every known example from the
