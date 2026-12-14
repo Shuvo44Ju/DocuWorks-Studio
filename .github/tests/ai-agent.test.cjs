@@ -403,7 +403,7 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(hasRow("Main Services / Utilities – Utility Information", "Supplier will provide utility requirement information with their offer."), "Utility Information must become a requirement label");
   assert.ok(hasRow("Qualification Documents – IQ-OQ", "Conduction by suppliers."), "IQ-OQ must become a qualification sub-requirement");
   assert.ok(hasRow("Qualification Documents – Component List", "List of components with part numbers."), "Component List must become a qualification sub-requirement");
-  assert.ok(hasRow("Document Language", "Documents shall be in English version and each document shall be uniquely traceable."), "repeated Document Language prefix must be removed");
+  assert.ok(hasRow("Document Language", "Documents shall be in English version and each document shall be uniquely traceable."), "repeated Document Language prefix must be removed; actual rows: " + JSON.stringify(inlineRows));
   assert.ok(csPage.includes("const rowCells = (table, tr) =>"), "DOCX parser must preserve the Word table grid");
   assert.ok(csPage.includes("gridSpan"), "DOCX parser must account for horizontally merged Word cells");
   assert.ok(csPage.includes('id="sourceVerify"'), "DOCX source-to-output verification panel must be available");
