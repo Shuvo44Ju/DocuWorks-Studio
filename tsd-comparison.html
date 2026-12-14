@@ -803,7 +803,7 @@ function addSelectedReportSheet(wb,sectionEl,A,B,usedNames){
   ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(exportRows.length-1,12),c:27}});
  }
  // Ownership has paired year columns and CER detail tables; use landscape for readability.
- const isOwnership=title.toLowerCase().includes("ownership")&&title.toLowerCase().includes("workload");
+
  const orientation=(isOwnership||el.printOrientation?.value!=="portrait")?"landscape":"portrait";
  const pageMargin=orientation==="portrait"?0.47:0.35;
  ws["!pageSetup"]={orientation,paperSize:9,fitToWidth:1,fitToHeight:0};
