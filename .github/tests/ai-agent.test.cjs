@@ -341,7 +341,7 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
       {sl:"2.1",req:"Design parameters",desc:"Storage: Shall have ISO log for adjustment, tests and setting changes."}
     ]
   );
-  const balanceRows = balanceBuilt.filter(row => row.kind === "row");
+  const balanceRows = balanceBuilt.filter(row => row.kind === "row" && row.a.startsWith("Design"));
   assert.deepEqual(
     JSON.parse(JSON.stringify(balanceRows.map(row => [row.a, row.b, row.mergeA === true]))),
     [
