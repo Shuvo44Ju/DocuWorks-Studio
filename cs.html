@@ -1438,14 +1438,25 @@ async function readDocx(file){
   if (match) meta.approvalNote = normWs(match[0]);
 
   const rowsText = cells => normWs(cells.join(' '));
-  const isRequirementHeader = cells => {
-    const text = rowsText(cells).toLowerCase();
-    return /sl\.?\s*no/.test(text) && /requirements?/.test(text) && /descriptions?/.test(text);
+  const headerWords = {
+    serial: /^(?:sl\.?\s*no\.?|serial(?:\s*number)?|s\.?\s*no\.?|item\s*no\.?)$/i,
+    requirement: /^(?:requirements?|user\s*requirements?|parameter(?:s)?|particulars?|item\s*description|requirement\s*\/\s*parameter)$/i,
+    description: /^(?:descriptions?|specifications?|requirement\s*description|details?|user\s*specification|acceptance\s*criteria)$/i
   };
-  const hasRequirementHeader = matrix => matrix.some(isRequirementHeader) ||
-    (/sl\.?\s*no/i.test(matrix.map(rowsText).join(' ')) &&
-     /requirements?/i.test(matrix.map(rowsText).join(' ')) &&
-     /descriptions?/i.test(matrix.map(rowsText).join(' ')));
+  const headerMap = cells => {
+    const map = { serial: -1, requirement: -1, description: -1 };
+    cells.forEach((value, index) => {
+      const v = normWs(value).replace(/[.:]+$/, '');
+      for (const key of Object.keys(headerWords)) if (headerWords[key].test(v)) map[key] = index;
+    });
+    return map;
+  };
+  const isRequirementHeader = cells => {
+    const m = headerMap(cells);
+    return m.requirement >= 0 && m.description >= 0;
+  };
+  const headerIndexFor = matrix => matrix.findIndex(isRequirementHeader);
+  const hasRequirementHeader = matrix => headerIndexFor(matrix) >= 0;
   const isRole = value => /^(prepared by|reviewed by|approved by)$/i.test(normWs(value));
   const isSignatureLine = value => /^(?:signature|date)\s*:/i.test(normWs(value));
 
@@ -1464,7 +1475,7 @@ async function readDocx(file){
 
   matrices.forEach(matrix => {
     const fullText = matrix.map(rowsText).join(' ').toLowerCase();
-    const headerIndex = matrix.findIndex(isRequirementHeader);
+    const headerIndex = headerIndexFor(matrix);
     const isMainRequirementsTable = hasRequirementHeader(matrix);
     const revisionStart = revisionStartFor(matrix);
     const hasApprovalContent = /approval\s*panel|\bprepared by\b|\breviewed by\b|\bapproved by\b/i.test(fullText);
@@ -1543,39 +1554,51 @@ async function readDocx(file){
   };
 
   const addRequirementRows = (matrix, headerIndex, stopIndex = matrix.length) => {
+    const map = headerIndex >= 0 ? headerMap(matrix[headerIndex]) : null;
+    let lastItem = null;
     matrix.forEach((cells, index) => {
       if (index <= headerIndex || index >= stopIndex) return;
       const values = cells.map(value => String(value || '').trim());
       if (!values.some(Boolean)) return;
-      const record = item => {
-        items.push(item);
-        meta.docxDiagnostics.push({ row: index + 1, cells: values.slice(), sl: item.sl || '', req: item.req || '', desc: item.desc || '' });
-      };
-      if (isRequirementHeader(values)) return;
       const joined = rowsText(values);
-      if (/^revision history$/i.test(joined) ||
-          /^(?:version\s*no\.?|reason for revision|revision date)$/i.test(joined)) return;
+      if (isRequirementHeader(values)) return;
+      if (/^(?:revision history|version\s*no\.?|reason for revision|revision date)$/i.test(joined)) return;
       if (/^note\s*:/i.test(joined) && /approval/i.test(joined)) return;
 
-      if (values.length === 1) {
-        record({ page: 1, sl: '', req: values[0], desc: '', source: 'docx' });
+      let sl = '', req = '', desc = '';
+      if (map) {
+        sl = map.serial >= 0 ? normWs(values[map.serial] || '') : '';
+        req = map.requirement >= 0 ? normWs(values[map.requirement] || '') : '';
+        desc = map.description >= 0 ? normWs(values[map.description] || '') : '';
+        const used = new Set([map.serial, map.requirement, map.description].filter(n => n >= 0));
+        const extras = values.filter((v, i) => v && !used.has(i));
+        if (extras.length) desc = [desc, ...extras].filter(Boolean).join('\n');
+      } else if (values.length >= 3) {
+        sl = normWs(values[0]); req = normWs(values[1]);
+        desc = values.slice(2).filter(Boolean).join('\n');
       } else if (values.length === 2) {
         const left = normWs(values[0]), right = normWs(values[1]);
         if (isNumberedRowMarker(left)) {
+          sl = left;
           const split = splitCombinedRequirement(right);
-          record({ page: 1, sl: left, req: split.req, desc: split.desc, source: 'docx' });
-        } else {
-          record({ page: 1, sl: '', req: left, desc: right, source: 'docx' });
-        }
+          req = split.req; desc = split.desc;
+        } else { req = left; desc = right; }
       } else {
-        record({
-          page: 1,
-          sl: normWs(values[0]),
-          req: normWs(values[1]),
-          desc: values.slice(2).filter(Boolean).join('\n'),
-          source: 'docx'
-        });
+        const split = splitCombinedRequirement(normWs(values[0]));
+        req = split.req; desc = split.desc;
       }
+
+      if (!req && !sl && desc && lastItem) {
+        lastItem.desc = [lastItem.desc, desc].filter(Boolean).join('\n');
+        return;
+      }
+      if (!req && desc) { req = desc; desc = ''; }
+      if (!req && !desc) return;
+
+      const item = { page: 1, sl, req, desc, source: 'docx' };
+      items.push(item);
+      lastItem = item;
+      meta.docxDiagnostics.push({ row: index + 1, cells: values.slice(), sl, req, desc });
     });
   };
 
@@ -1595,10 +1618,11 @@ async function readDocx(file){
     matrices.forEach(matrix => {
       const fullText = matrix.map(rowsText).join(' ');
       if (/approval\s*panel|prepared by|reviewed by|approved by|revision history/i.test(fullText)) return;
-      const evidence = matrix.some(cells =>
-        cells.some(value => isNumberedRowMarker(value) || isKnownRequirementHeading(value)) ||
-        !!sectionInfo(cells[0] || '', cells[1] || cells[0] || '', cells[2] || '')
-      );
+      const evidence = matrix.filter(cells => cells.some(Boolean)).length >= 2 &&
+        matrix.some(cells =>
+          cells.some(value => isNumberedRowMarker(value) || isKnownRequirementHeading(value)) ||
+          !!sectionInfo(cells[0] || '', cells[1] || cells[0] || '', cells[2] || '')
+        );
       if (evidence) addRequirementRows(matrix, -1);
     });
   }
