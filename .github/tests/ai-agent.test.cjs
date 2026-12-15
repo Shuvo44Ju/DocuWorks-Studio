@@ -321,7 +321,7 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
       source:"docx"
     }]
   );
-  const part11Rows = part11Built.filter(row => row.kind === "row" && row.a === "21 CFR Part 11");
+  const part11Rows = part11Built.filter(row => row.kind === "row" && row.a.startsWith("21 CFR Part 11"));
   assert.equal(part11Rows.length, 1, "21 CFR Part 11 continuation text must remain one complete source requirement");
   assert.match(part11Rows[0].b, /\(URS\)/);
   assert.match(part11Rows[0].b, /\(CSV\)/);
