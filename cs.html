@@ -289,6 +289,11 @@ const SUB_RULES = [
   [/^shall\s+have\s+a\s+non-thermal\s+printer\b/i, 'Printer'],
   [/^shall\s+have\s+password-protected\s+date\s+and\s+time\b/i, 'Date & Time Protection'],
   [/^shall\s+have\s+the\s+option\s+to\s+connect\s+with\s+lims\b/i, 'LIMS Connectivity'],
+  [/^maximum\s+\d+[- ]point\s+calibration\b/i, 'Calibration Points'],
+  [/^\d+\s+predefined\s+and\s+at\s+least\s+\d+\s+user-defined\s+buffer\s+group\b/i, 'Buffer Group'],
+  [/^store\s+at\s+least\s+\d+.*(?:exported|export)\b/i, 'Data Storage & Export'],
+  [/^at\s+least\s+\d+\s+measurements?\b/i, 'Memory Capacity'],
+
   [/^maximum\s+(?:weight|capacity)\b/, 'Maximum Weight'],
   [/^minimum\s+(?:weight|capacity)\b/, 'Minimum Weight'],
   [/^sampling capacity/, 'Sampling Capacity'],
