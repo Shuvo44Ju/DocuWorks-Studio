@@ -301,11 +301,14 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     ]
   );
   assert.ok(markerBuilt.some(row =>
-    row.kind === "row" && row.a === "Design – pH Range" &&
+    row.kind === "parent" && row.a === "Design"
+  ), "clearly labelled Design sub-requirements should use one parent heading");
+  assert.ok(markerBuilt.some(row =>
+    row.kind === "subrow" && row.a === "pH Range" &&
     row.b === "(a) pH range shall be -2.000 to 20.000."
   ), "letter marker and original pH range wording must stay together in Column B");
   assert.ok(markerBuilt.some(row =>
-    row.kind === "row" && row.a === "Design – pH Resolution" &&
+    row.kind === "subrow" && row.a === "pH Resolution" &&
     row.b === "(b) pH resolution shall be 0.001."
   ), "letter marker and original pH resolution wording must stay together in Column B");
   assert.ok(!markerBuilt.some(row => row.a === "(a)" || row.a === "(b)"),
