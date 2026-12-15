@@ -267,6 +267,12 @@ function itemLabel(raw){
 }
 
 const SUB_RULES = [
+  // Cleaning requirements: label the actual subject, not just the repeated parent.
+  [/^require(?:s)?\s+sanitization\b/i, 'Sanitization'],
+  [/^smooth\s+and\s+easily\s+cleanable\b/i, 'Surface Finish'],
+  [/^sanitization\b/i, 'Sanitization'],
+  [/^surface\s+finish\b/i, 'Surface Finish'],
+  [/^cleaning\s+procedure\b/i, 'Cleaning Procedure'],
   [/^pH\s+range\b/i, 'pH Range'],
   [/^pH\s+resolution\b/i, 'pH Resolution'],
   [/^pH\s+accuracy\b/i, 'pH Accuracy'],
@@ -366,6 +372,9 @@ const SUB_RULES = [
   [/^configuration/, 'Configuration'],
   [/^weight/, 'Weight'],
   [/^dimensions/, 'Dimensions'],
+  // Keep the combined training topic intact; classify only explicit source subjects.
+  [/^as\s+per\s+supplier\s+recommendation\b/i, 'Duration'],
+  [/^a\s+certified\s+trainer\b/i, 'Certificate Requirement'],
   [/^operation\s+and\s+cleaning\s+procedure\b/i, 'Operation and Cleaning Procedure'],
   [/^(?:and\s+)?operation\b/, 'Operation'],
   [/^calibration\b/, 'Calibration'],
