@@ -348,6 +348,7 @@ const SUB_RULES = [
   [/^configuration/, 'Configuration'],
   [/^weight/, 'Weight'],
   [/^dimensions/, 'Dimensions'],
+  [/^operation\s+and\s+cleaning\s+procedure\b/i, 'Operation and Cleaning Procedure'],
   [/^(?:and\s+)?operation\b/, 'Operation'],
   [/^calibration\b/, 'Calibration'],
   [/^cleaning\b/, 'Cleaning'],
@@ -441,17 +442,17 @@ function splitSentences(text){
 /* ---------- split a description into sub-items ---------- */
 function extractLeadingListMarker(value){
   const text = normWs(value);
-  const match = text.match(/^(\([a-z0-9]{1,3}\)|(?:[a-z]|\d{1,2}|[ivxlcdm]{1,4})[.)}])\s+([\s\S]+)$/i);
+  const match = text.match(/^(\([A-Za-z]\)|\(\d{1,2}\)|\([ivxlcdm]{2,4}\)|[A-Za-z][.)}]|\d{1,2}[.)}]|[ivxlcdm]{2,4}[.)}])\s+([\s\S]+)$/);
   return match ? { marker: match[1], text: normWs(match[2]) } : { marker: '', text };
 }
 
 function splitMarkedText(value, preserveMarkers = false){
   // OCR can confuse the opening parenthesis in (a) with a curly brace.
-  const text = normWs(value).replace(/(^|\s)\{(?=[a-z0-9]{1,3}[\)}\]])/gi, '$1(');
+  const text = normWs(value).replace(/(^|\s)\{(?=[A-Za-z0-9][)}\]])/g, '$1(');
   if (!text) return [];
   // Supports inline and line-start enumerators: a), (a), a., (i), 1), 1.
   // A closing brace is accepted because OCR commonly reads ")" as "}".
-  const markerRe = /(^|\s)(?:\(([a-z0-9]{1,3})[\)}\]]|([a-z]|\d{1,2}|[ivxlcdm]{1,4})[.)}])(?=\s+)/gi;
+  const markerRe = /(^|\s)(?:\(([A-Za-z]|\d{1,2}|[ivxlcdm]{2,4})[\)}\]]|([A-Za-z]|\d{1,2}|[ivxlcdm]{2,4})[.)}])(?=\s+)/g;
   const matches = [...text.matchAll(markerRe)];
   if (!matches.length) return [text];
 
@@ -537,8 +538,9 @@ function splitParentListItems(parts, parentRequirement){
     if (!value) continue;
 
     if (parent === 'Training') {
-      // Keep this recognised compound title intact.
-      if (/^operation\s+and\s+cleaning\s+procedure\b/i.test(value)) {
+      // Keep this recognised compound title intact, including its original list marker.
+      const trainingText = value.replace(/^\([A-Za-z]\)\s+/, '');
+      if (/^operation\s+and\s+cleaning\s+procedure\b/i.test(trainingText)) {
         out.push(value);
         continue;
       }
@@ -566,7 +568,7 @@ function splitSubs(desc, parentRequirement, splitSingleSentence = true){
   const groups = [];
   let cur = null;
   for (const l of lines) {
-    const isMarker = /^(?:[►»›•▪◦●○·]+|(?:\([a-z0-9]{1,3}\)|(?:[a-z]|\d{1,2}|[ivxlcdm]{1,4})[.)}]))\s+/i.test(l);
+    const isMarker = /^(?:[►»›•▪◦●○·]+|(?:\([A-Za-z]\)|\(\d{1,2}\)|\([ivxlcdm]{2,4}\)|[A-Za-z][.)}]|\d{1,2}[.)}]|[ivxlcdm]{2,4}[.)}]))\s+/.test(l);
     const isLabelled = /^[A-Z][A-Za-z0-9 /&\-\.\(\)×]{1,45}:\s/.test(l);
     if (isMarker || isLabelled || cur === null) {
       if (cur !== null) groups.push(cur);
@@ -938,7 +940,7 @@ function sectionInfo(sl, req, desc){
   return null;
 }
 
-function inferredSectionForRequirement(value){
+function inferredSectionForRequirement(value, currentSection){
   const compact = normWs(value).toLowerCase().replace(/[\s/._&-]+/g, '');
   if (/^(?:description|capacitymemory|utilization|roomcondition)/.test(compact))
     return { number: '1', title: 'General Information' };
@@ -954,8 +956,12 @@ function inferredSectionForRequirement(value){
     return { number: '5', title: 'Documentation, Drawing & Certificates' };
   if (/^(?:topic|duration|certificaterequirement|training)/.test(compact))
     return { number: '6', title: 'Training' };
-  if (/^(?:calibrationmaintenance|maintenancecalibration|maintenancesupport)/.test(compact))
-    return { number: '5', title: 'Maintenance / Yearly Calibration' };
+  if (/^(?:calibrationmaintenance|maintenancecalibration|maintenancesupport)/.test(compact)) {
+    const followsTraining = /^\s*6\./.test(normWs(currentSection || ''));
+    return followsTraining
+      ? { number: '7', title: 'Maintenance / Calibration' }
+      : { number: '5', title: 'Maintenance / Yearly Calibration' };
+  }
   return null;
 }
 function pageRows(pg, cols, carry){
@@ -1132,6 +1138,16 @@ function collectItems(pages, cols){
   }
   return items;
 }
+function stripRepeatedLabelColon(text, label){
+  const value = normWs(text);
+  const heading = normWs(label);
+  if (!value || !heading) return value;
+  if (value.slice(0, heading.length).toLowerCase() !== heading.toLowerCase()) return value;
+  const remainder = value.slice(heading.length);
+  const match = remainder.match(/^[:：]\s*([\s\S]*)$/);
+  return match && normWs(match[1]) ? normWs(match[1]) : value;
+}
+
 /* ============================================================
    Build the CS-file rows
    ============================================================ */
@@ -1277,8 +1293,10 @@ function buildRows(meta, items){
         const lab = sl1 && !repeatsParent
           ? (BARE_ITEMS.has(ilab) ? sl1 : ilab + ' \u2013 ' + sl1)
           : ilab;
+        const childLabel = sl1 && !repeatsParent ? sl1 : '';
+        const markedText = childLabel ? stripRepeatedLabelColon(sourceText, childLabel) : sourceText;
         let body = entry.marker
-          ? entry.marker + ' ' + sourceText
+          ? entry.marker + ' ' + markedText
           : stripLabelPrefix(sourceText, sl1 && !repeatsParent ? sl1 : ilab, reqText);
         if (!entry.marker) body = stripSubjectPrefix(body, sl1 && !repeatsParent ? ilab + ' \u2013 ' + sl1 : ilab);
         rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
@@ -1292,8 +1310,10 @@ function buildRows(meta, items){
           if (BARE_ITEMS.has(ilab) && sl && !repeatsParent) lab = sl;
           else if (sl && !repeatsParent) lab = ilab + ' \u2013 ' + sl;
           else lab = ilab;
+          const childLabel = sl && !repeatsParent ? sl : '';
+          const markedText = childLabel ? stripRepeatedLabelColon(sourceText, childLabel) : sourceText;
           let body = entry.marker
-            ? entry.marker + ' ' + sourceText
+            ? entry.marker + ' ' + markedText
             : stripLabelPrefix(sourceText, sl && !repeatsParent ? sl : ilab, reqText);
           if (!entry.marker) body = stripSubjectPrefix(body, sl && !repeatsParent ? ilab + ' \u2013 ' + sl : ilab);
           rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
@@ -1319,7 +1339,7 @@ function buildRows(meta, items){
     // Once inside a section, preserve every parsed requirement row. OCR
     // serials are advisory only: a missed/garbled decimal point must not make
     // an otherwise readable row disappear.
-    const inferredSection = inferredSectionForRequirement(it.req);
+    const inferredSection = inferredSectionForRequirement(it.req, curSec);
     if (inferredSection && (!curSec || !curSec.startsWith(inferredSection.number + '.'))) {
       flush();
       curSec = inferredSection.number + '. ' + inferredSection.title;
