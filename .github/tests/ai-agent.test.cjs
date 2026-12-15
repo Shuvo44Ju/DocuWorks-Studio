@@ -339,12 +339,15 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     ]
   );
   assert.ok(trainingBuilt.some(row =>
-    row.kind === "row" &&
-    row.a === "Training – Operation and Cleaning Procedure" &&
+    row.kind === "parent" && row.a === "Training"
+  ), "clearly labelled training topics should use one Training parent heading");
+  assert.ok(trainingBuilt.some(row =>
+    row.kind === "subrow" &&
+    row.a === "Operation and Cleaning Procedure" &&
     row.b === "(a) Operation and Cleaning Procedure of the equipment."
   ), "Operation and Cleaning Procedure must remain one complete training topic");
   assert.ok(trainingBuilt.some(row =>
-    row.kind === "row" && row.a === "Training – Troubleshooting" &&
+    row.kind === "subrow" && row.a === "Troubleshooting" &&
     row.b === "(b) Troubleshooting of the equipment."
   ), "Troubleshooting remains a separate training topic");
 
