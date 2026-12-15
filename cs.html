@@ -99,7 +99,7 @@
   table.cs td.req{width:30%;font-weight:600;color:var(--ink-2)}
   table.cs td.req.merged-req{vertical-align:middle}
   table.cs td.spec{width:52%}
-  table.cs td.rem{width:18%;color:#9aa8b6}
+  table.cs td.rem{width:18%;color:#9aa8b6;white-space:pre-line}
   table.cs tr.sec td{background:#d9e1f2;font-weight:800;color:#1f4e78;font-size:12.5px}
   table.cs tr.parent td{background:#d9e1f2;font-weight:800;color:#1f4e78;font-size:13px}
   table.cs tr.subrow td.req{padding-left:30px;font-weight:600;color:#334b63}
@@ -279,6 +279,10 @@ const SUB_RULES = [
   [/^electrode\b/i, 'Electrode'],
   [/^shall\s+have\s+a\s+reading\s+stable\/?ready\s+indicator\b/i, 'Reading Stability Indicator'],
   [/^shall\s+have\s+a\s+clear\s+color\s+display\b/i, 'Display'],
+  [/^shall\s+have\s+a\s+temperature\s+sensor\s+and\s+automatic\s+temperature\s+compensation\b/i, 'Temperature Compensation'],
+  [/^shall\s+have\s+a\s+non-thermal\s+printer\b/i, 'Printer'],
+  [/^shall\s+have\s+password-protected\s+date\s+and\s+time\b/i, 'Date & Time Protection'],
+  [/^shall\s+have\s+the\s+option\s+to\s+connect\s+with\s+lims\b/i, 'LIMS Connectivity'],
   [/^maximum\s+(?:weight|capacity)\b/, 'Maximum Weight'],
   [/^minimum\s+(?:weight|capacity)\b/, 'Minimum Weight'],
   [/^sampling capacity/, 'Sampling Capacity'],
@@ -287,10 +291,24 @@ const SUB_RULES = [
   [/^\d+\s+hours?\s+per\s+day/, 'Daily Operating Duration'],
   [/^\d+\s+days?\s+per\s+week/, 'Weekly Operating Schedule'],
   [/^room temperature/, 'Room Temperature'],
+  [/^pH$/i, 'pH'],
   [/^temperature\b/, 'Temperature'],
   [/^relative humidity/, 'Relative Humidity'],
   [/^zoning/, 'Zoning'],
   [/^pressure/, 'Pressure'],
+  [/^microprocessor\s+controlled\b/i, 'Microprocessor Control'],
+  [/^touch\s*\/\s*push\s+button\s+operated\b/i, 'Operation'],
+  [/^proper\s+earthing\b/i, 'Earthing'],
+  [/^shall\s+have\s+a\s+warning\s+message\s+for\s+out-of-range\b/i, 'Out-of-Range Alarm'],
+  [/^bluetooth\b/i, 'Bluetooth'],
+  [/^rs232\b/i, 'RS232 Interface'],
+  [/^ethernet\b/i, 'Ethernet (LAN)'],
+  [/^usb-a\b/i, 'USB-A'],
+  [/^usb-c\b/i, 'USB-C'],
+  [/^shall\s+have\s+a\s+power\s+adapter\b/i, 'Power Adapter'],
+  [/^flameproof\s+and\s+wiring\b/i, 'Electrical Safety / Concealed Wiring'],
+  [/^robust\s+and\s+chemical-resistant\s+housing\b/i, 'Housing'],
+  [/^setting\s+parameters\s+and\s+sample\s+data\b/i, 'Data Restoration'],
   [/^design\b/, 'Design'],
   [/^readability\b/, 'Readability'],
   [/^tare\s+range\b/, 'Tare Range'],
@@ -1165,7 +1183,9 @@ function buildRows(meta, items){
   if (Array.isArray(meta.approvalRows) && meta.approvalRows.length) {
     rows.push({ kind: 'section', a: 'Approval Panel', b: '', c: '' });
     for (const approval of meta.approvalRows) {
-      rows.push({ kind: 'row', a: approval.role || 'Approval', b: approval.person || '', c: approval.details || '' });
+      const approvalDetails = String(approval.details || '')
+        .replace(/(Signature\s*:)[ \t]*(Date\s*:)/i, '$1\n$2');
+      rows.push({ kind: 'row', a: approval.role || 'Approval', b: approval.person || '', c: approvalDetails });
     }
   }
   if (meta.approvalNote) {
