@@ -557,6 +557,45 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   ), "the next unrelated Design requirement must remain outside the printout group");
 
 
+  // Specific design, safety, utility and interface topics should not collapse
+  // into generic parent labels. Original specification wording remains intact.
+  const labelledBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"pH Meter",ursno:"IPL/URS/MB/107"},
+    [
+      {sl:"2",req:"Functional / Operational Requirements",desc:""},
+      {sl:"2.1",req:"Design parameters",desc:"(p) Shall have a temperature sensor and automatic temperature compensation.\n(q) Shall have a non-thermal printer for printing the sample data.\n(r) Shall have password-protected date and time.\n(s) Shall have the option to connect with LIMS."},
+      {sl:"2.2",req:"Safety & Alarms",desc:"(a) Proper earthing should be provided.\n(b) Shall have a warning message for out-of-range."},
+      {sl:"2.3",req:"Reporting requirements",desc:"(a) Bluetooth (optional)\n(b) RS232\n(c) Ethernet (LAN)\n(d) USB-A\n(e) USB-C"},
+      {sl:"3",req:"Utility Services",desc:""},
+      {sl:"3.1",req:"Electrical Requirements",desc:"(a) Shall have a power adapter for the power supply.\n(b) Flameproof and wiring should be concealed, ensuring superior electrical safety for the operator."}
+    ]
+  );
+  const labelledRows = labelledBuilt.filter(row => row.kind === "row");
+  const labelled = (label, text) => labelledRows.some(row => row.a === label && row.b === text);
+  assert.ok(labelled("Design – Temperature Compensation", "(p) Shall have a temperature sensor and automatic temperature compensation."));
+  assert.ok(labelled("Design – Printer", "(q) Shall have a non-thermal printer for printing the sample data."));
+  assert.ok(labelled("Design – Date & Time Protection", "(r) Shall have password-protected date and time."));
+  assert.ok(labelled("Design – LIMS Connectivity", "(s) Shall have the option to connect with LIMS."));
+  assert.ok(labelled("Safety & Alarms – Earthing", "(a) Proper earthing should be provided."));
+  assert.ok(labelled("Safety & Alarms – Out-of-Range Alarm", "(b) Shall have a warning message for out-of-range."));
+  assert.ok(labelled("Reporting / Print Out – Bluetooth", "(a) Bluetooth (optional)"));
+  assert.ok(labelled("Reporting / Print Out – RS232 Interface", "(b) RS232"));
+  assert.ok(labelled("Reporting / Print Out – Ethernet (LAN)", "(c) Ethernet (LAN)"));
+  assert.ok(labelled("Reporting / Print Out – USB-A", "(d) USB-A"));
+  assert.ok(labelled("Reporting / Print Out – USB-C", "(e) USB-C"));
+  assert.ok(labelled("Electrical Requirements – Power Adapter", "(a) Shall have a power adapter for the power supply."));
+  assert.ok(labelled("Electrical Requirements – Electrical Safety / Concealed Wiring", "(b) Flameproof and wiring should be concealed, ensuring superior electrical safety for the operator."));
+
+  const approvalBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"pH Meter",ursno:"IPL/URS/MB/107",
+      approvalRows:[{role:"Prepared by",person:"Example Person",details:"Signature: Date:"}]},
+    []
+  );
+  assert.ok(approvalBuilt.some(row =>
+    row.kind === "row" && row.a === "Prepared by" && row.c === "Signature:\nDate:"
+  ), "signature and date prompts should be shown on separate lines in Vendor Remarks");
+  assert.ok(csPage.includes("white-space:pre-line"), "approval prompts should display on separate lines in the browser preview");
+
   const inlineScripts = [...csPage.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).filter(script => script.trim());
   assert.ok(inlineScripts.length > 0, "CS Maker inline script should be present");
