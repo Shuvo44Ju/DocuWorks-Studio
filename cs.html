@@ -395,9 +395,10 @@ function subLabel(text){
   // OCR sometimes prefixes a training item with a decorative bullet (»)
   // and a conjunction. Normalize those only for heading recognition; keep
   // the original requirement text unchanged in the specification column.
-  const headingText = extractLeadingListMarker(text).text;
+  const headingText = normWs(text);
+  const headingMarkerFreeText = extractLeadingListMarker(headingText).text;
   // Retain the original training-list prefix cleanup while supporting extra OCR bullet glyphs.
-  const legacyTrainingHeadingText = headingText.replace(/^[»›•▪◦·]+\s*/u, '');
+  const legacyTrainingHeadingText = headingMarkerFreeText.replace(/^[»›•▪◦·]+\s*/u, '');
   const normalizedHeadingText = legacyTrainingHeadingText.replace(/^[►»›•▪◦●○·]+\s*/u, '');
   const t = normalizedHeadingText.replace(/^and\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\b)/i, '').toLowerCase();
   for (const [pat, lab] of SUB_RULES) if (pat.test(t)) return lab;
@@ -444,7 +445,7 @@ function extractLeadingListMarker(value){
   return match ? { marker: match[1], text: normWs(match[2]) } : { marker: '', text };
 }
 
-function splitMarkedText(value){
+function splitMarkedText(value, preserveMarkers = false){
   // OCR can confuse the opening parenthesis in (a) with a curly brace.
   const text = normWs(value).replace(/(^|\s)\{(?=[a-z0-9]{1,3}[\)}\]])/gi, '$1(');
   if (!text) return [];
@@ -474,7 +475,7 @@ function splitMarkedText(value){
     const to = i + 1 < marks.length ? marks[i + 1].start : text.length;
     const marker = text.slice(marks[i].start, marks[i].end);
     const part = normWs(text.slice(from, to));
-    if (part) out.push(marker + ' ' + part);
+    if (part) out.push(preserveMarkers ? marker + ' ' + part : part);
   }
   return out.length ? out : [text];
 }
@@ -577,7 +578,7 @@ function splitSubs(desc, parentRequirement, splitSingleSentence = true){
   let out = [];
   for (const group of groups) {
     const joined = normWs(group.join(' '));
-    for (const marked of splitMarkedText(joined)) {
+    for (const marked of splitMarkedText(joined, true)) {
       for (const bullet of splitBulletText(marked)) {
         out.push(...splitKnownLabelTransitions(bullet));
       }
@@ -954,7 +955,7 @@ function inferredSectionForRequirement(value){
   if (/^(?:topic|duration|certificaterequirement|training)/.test(compact))
     return { number: '6', title: 'Training' };
   if (/^(?:calibrationmaintenance|maintenancecalibration|maintenancesupport)/.test(compact))
-    return { number: '7', title: 'Maintenance / Calibration' };
+    return { number: '5', title: 'Maintenance / Yearly Calibration' };
   return null;
 }
 function pageRows(pg, cols, carry){
