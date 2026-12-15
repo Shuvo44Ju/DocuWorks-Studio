@@ -291,6 +291,25 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(builtSections.includes("2. Functional / Operational Requirements"));
   assert.ok(builtSections.includes("4. Validation Aspects / Regulatory Requirements"));
   assert.ok(builtSections.includes("5. Maintenance / Yearly Calibration"));
+
+  // Enumerated URS statements keep their markers and source wording in Column B.
+  const markerBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"pH Meter",ursno:"IPL/URS/MB/107"},
+    [
+      {sl:"2",req:"Functional / Operational Requirements",desc:""},
+      {sl:"2.1",req:"Design parameters / Dimensions",desc:"(a) pH range shall be -2.000 to 20.000.\n(b) pH resolution shall be 0.001."}
+    ]
+  );
+  assert.ok(markerBuilt.some(row =>
+    row.kind === "row" && row.a === "Design – pH Range" &&
+    row.b === "(a) pH range shall be -2.000 to 20.000."
+  ), "letter marker and original pH range wording must stay together in Column B");
+  assert.ok(markerBuilt.some(row =>
+    row.kind === "row" && row.a === "Design – pH Resolution" &&
+    row.b === "(b) pH resolution shall be 0.001."
+  ), "letter marker and original pH resolution wording must stay together in Column B");
+  assert.ok(!markerBuilt.some(row => row.a === "(a)" || row.a === "(b)"),
+    "letter-only markers must never become Requirement labels");
   assert.ok(built.some(row => row.kind === "row" && row.a === "Description" && /First page requirement/.test(row.b)));
 
   // Printout fields retain the same Requirement value on every row;
