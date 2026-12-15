@@ -241,7 +241,7 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   assert.ok(csPage.includes("if (pg.num === 1) {"));
   assert.ok(csPage.includes("if (!hasRequirementsTable) continue;"));
   assert.ok(csPage.includes("function isNumberedRowMarker(value)"));
-  assert.ok(csPage.includes("function inferredSectionForRequirement(value)"));
+  assert.ok(csPage.includes("function inferredSectionForRequirement(value, currentSection)"));
   assert.ok(csPage.includes("pg.height * 0.765"));
   assert.ok(csPage.includes("const bodyReqLeft = requirementStarts.length"));
   assert.ok(csPage.includes("revision history|reason for revision|revision date|version no"));
