@@ -382,10 +382,10 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
     ]
   );
   assert.ok(roomBuilt.some(row =>
-    row.kind === "row" && row.a === "Room Temperature" && row.b === "(a) ≤ 250C."
+    (row.kind === "row" || row.kind === "subrow") && row.a === "Room Temperature" && row.b === "(a) ≤ 250C."
   ), "Repeated Room Temperature label moves to Column A and is not duplicated in Column B");
   assert.ok(roomBuilt.some(row =>
-    row.kind === "row" && row.a === "Relative Humidity" && row.b === "(b) ≤ 60%."
+    (row.kind === "row" || row.kind === "subrow") && row.a === "Relative Humidity" && row.b === "(b) ≤ 60%."
   ), "Repeated Relative Humidity label moves to Column A and is not duplicated in Column B");
   assert.ok(built.some(row => row.kind === "row" && row.a === "Description" && /First page requirement/.test(row.b)));
 
@@ -489,8 +489,11 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
       {sl:"4.4",req:"Document Language",desc:"Document Language: Documents shall be in English version and each document shall be uniquely traceable.",source:"docx"}
     ]
   );
-  const inlineRows = inlineDocxBuilt.filter(row => row.kind === "row");
-  const hasRow = (label, value) => inlineRows.some(row => row.a === label && row.b === value);
+  const inlineRows = inlineDocxBuilt.filter(row => row.kind === "row" || row.kind === "subrow");
+  const hasRow = (label, value) => inlineRows.some(row =>
+    (row.a === label || (row.kind === "subrow" && label.endsWith(" – " + row.a))) &&
+    row.b === value
+  );
   assert.ok(hasRow("Volts", "100-240 V AC"), "Volts label/value must be separated");
   assert.ok(hasRow("Phase", "Single phase"), "Phase label/value must be separated");
   assert.ok(hasRow("Hz", "50/60 HZ"), "Hz label/value must be separated");
@@ -576,8 +579,11 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
       {sl:"3.1",req:"Electrical Requirements",desc:"(a) Shall have a power adapter for the power supply.\n(b) Flameproof and wiring should be concealed, ensuring superior electrical safety for the operator."}
     ]
   );
-  const labelledRows = labelledBuilt.filter(row => row.kind === "row");
-  const labelled = (label, text) => labelledRows.some(row => row.a === label && row.b === text);
+  const labelledRows = labelledBuilt.filter(row => row.kind === "row" || row.kind === "subrow");
+  const labelled = (label, text) => labelledRows.some(row =>
+    (row.a === label || (row.kind === "subrow" && label.endsWith(" – " + row.a))) &&
+    row.b === text
+  );
   assert.ok(labelled("Design – Temperature Compensation", "(p) Shall have a temperature sensor and automatic temperature compensation."));
   assert.ok(labelled("Design – Printer", "(q) Shall have a non-thermal printer for printing the sample data."));
   assert.ok(labelled("Design – Date & Time Protection", "(r) Shall have password-protected date and time."));
