@@ -1346,22 +1346,54 @@ function buildRows(meta, items){
         if (!entry.marker) body = stripSubjectPrefix(body, sl1 && !repeatsParent ? ilab + ' \u2013 ' + sl1 : ilab);
         rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
       } else {
-        for (const s of subs) {
+        // When a source requirement contains several clearly labelled
+        // sub-requirements, show a single parent heading followed by indented
+        // child rows. This avoids repeating long labels such as
+        // "Capacity / Memory –" on every line and makes the hierarchy clear.
+        const preparedSubs = subs.map(s => {
           const entry = extractLeadingListMarker(s);
           const sourceText = entry.text || s;
           const sl = subLabel(sourceText);
           const repeatsParent = !!sl && normWs(sl).toLowerCase() === normWs(ilab).toLowerCase();
-          let lab;
-          if (BARE_ITEMS.has(ilab) && sl && !repeatsParent) lab = sl;
-          else if (sl && !repeatsParent) lab = ilab + ' \u2013 ' + sl;
-          else lab = ilab;
-          const childLabel = sl && !repeatsParent ? sl : '';
-          const markedText = childLabel ? stripRepeatedLabelColon(sourceText, childLabel) : sourceText;
-          let body = entry.marker
-            ? entry.marker + ' ' + markedText
-            : stripLabelPrefix(sourceText, sl && !repeatsParent ? sl : ilab, reqText);
-          if (!entry.marker) body = stripSubjectPrefix(body, sl && !repeatsParent ? ilab + ' \u2013 ' + sl : ilab);
-          rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
+          return { entry, sourceText, sl, repeatsParent };
+        });
+        const canGroupHierarchy = preparedSubs.length > 1 &&
+          preparedSubs.every(x => x.sl && !x.repeatsParent);
+
+        if (canGroupHierarchy) {
+          rows.push({ kind: 'parent', a: ilab, b: '', c: '' });
+          for (const item of preparedSubs) {
+            const childLabel = item.sl;
+            const markedText = stripRepeatedLabelColon(item.sourceText, childLabel);
+            let body = item.entry.marker
+              ? item.entry.marker + ' ' + markedText
+              : stripLabelPrefix(item.sourceText, childLabel, reqText);
+            if (!item.entry.marker) body = stripSubjectPrefix(body, ilab + ' \u2013 ' + childLabel);
+            rows.push({
+              kind: 'subrow',
+              a: childLabel,
+              b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body),
+              c: ''
+            });
+          }
+        } else {
+          for (const item of preparedSubs) {
+            const entry = item.entry;
+            const sourceText = item.sourceText;
+            const sl = item.sl;
+            const repeatsParent = item.repeatsParent;
+            let lab;
+            if (BARE_ITEMS.has(ilab) && sl && !repeatsParent) lab = sl;
+            else if (sl && !repeatsParent) lab = ilab + ' \u2013 ' + sl;
+            else lab = ilab;
+            const childLabel = sl && !repeatsParent ? sl : '';
+            const markedText = childLabel ? stripRepeatedLabelColon(sourceText, childLabel) : sourceText;
+            let body = entry.marker
+              ? entry.marker + ' ' + markedText
+              : stripLabelPrefix(sourceText, sl && !repeatsParent ? sl : ilab, reqText);
+            if (!entry.marker) body = stripSubjectPrefix(body, sl && !repeatsParent ? ilab + ' \u2013 ' + sl : ilab);
+            rows.push({ kind: 'row', a: lab, b: it.source === 'docx' ? body : repairCommonOcrArtifacts(body), c: '' });
+          }
         }
       }
     }
