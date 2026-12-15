@@ -430,14 +430,25 @@ function subLabel(text){
   // the original requirement text unchanged in the specification column.
   const headingText = normWs(text);
   const headingMarkerFreeText = extractLeadingListMarker(headingText).text;
-  // Retain the original training-list prefix cleanup while supporting extra OCR bullet glyphs.
   const legacyTrainingHeadingText = headingMarkerFreeText.replace(/^[»›•▪◦·]+\s*/u, '');
   const normalizedHeadingText = legacyTrainingHeadingText.replace(/^[►»›•▪◦●○·]+\s*/u, '');
-  const t = normalizedHeadingText.replace(/^and\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\b)/i, '').toLowerCase();
-  for (const [pat, lab] of SUB_RULES) if (pat.test(t)) return lab;
-  // Generic child-label detection for short labels outside the known dictionary.
-  const m = normWs(text).match(/^([A-Za-z][A-Za-z0-9 /&\-\.\(\)×]{1,45}?)(?:\s*[:：;]\s+)(?=\S)/);
-  if (m) return titlecase(m[1].replace(/[.:;]+$/, ''));
+  const normalized = normalizedHeadingText.replace(/^and\s+(?=(?:operation|calibration|cleaning|maintenance|troubleshooting)\b)/i, '');
+
+  // Many URS descriptions begin with a source label followed by the actual
+  // specification (e.g. "Calibration: Maximum 5-point calibration" or
+  // "Data management: Store at least 1000 sample data..."). Classify the
+  // text after that label first, otherwise the generic prefix would mask the
+  // more useful child heading. The source description itself is never changed.
+  const labelled = normalized.match(/^([A-Za-z][A-Za-z0-9 /&\-\.\(\)×]{1,45}?)\s*[:：;]\s*(\S[\s\S]*)$/);
+  const candidates = labelled ? [labelled[2], normalized] : [normalized];
+  for (const candidate of candidates) {
+    const t = candidate.toLowerCase();
+    for (const [pat, lab] of SUB_RULES) if (pat.test(t)) return lab;
+  }
+
+  // If the text after a source label has no more specific known heading,
+  // retain that original label as the child heading.
+  if (labelled) return titlecase(labelled[1].replace(/[.:;]+$/, ''));
   return null;
 }
 
