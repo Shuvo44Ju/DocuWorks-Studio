@@ -256,7 +256,7 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   const parserSandbox = {};
   vm.runInNewContext(
     csPage.slice(parserStart, parserEnd) +
-      "\nglobalThis.__csParser = { collectItems, buildRows, splitMarkedText, repairCommonOcrArtifacts };",
+      "\nglobalThis.__csParser = { collectItems, buildRows, splitMarkedText, splitSubs, repairCommonOcrArtifacts };",
     parserSandbox
   );
   const word = (str, x, y) => ({str, x, y, w:20, h:8});
@@ -310,6 +310,77 @@ test("URS-to-CS Maker uses local OCR for scanned and text-layer-incomplete PDFs"
   ), "letter marker and original pH resolution wording must stay together in Column B");
   assert.ok(!markerBuilt.some(row => row.a === "(a)" || row.a === "(b)"),
     "letter-only markers must never become Requirement labels");
+
+  // Multi-letter abbreviations in parentheses are ordinary source text, not list markers.
+  const part11Built = parserSandbox.__csParser.buildRows(
+    {equipment:"pH Meter",ursno:"IPL/URS/MB/107"},
+    [{
+      sl:"4.3",
+      req:"Complies 21 CFR Part 11",
+      desc:"The System will have the in-built 21 CFR Part 11-compliant firmware and the PC or server-based data logging software.\n(URS) for the application software has been prepared in accordance with the applicable Computer System Validation\n(CSV) SOP. The URS is attached to this document.",
+      source:"docx"
+    }]
+  );
+  const part11Rows = part11Built.filter(row => row.kind === "row" && row.a === "21 CFR Part 11");
+  assert.equal(part11Rows.length, 1, "21 CFR Part 11 continuation text must remain one complete source requirement");
+  assert.match(part11Rows[0].b, /\(URS\)/);
+  assert.match(part11Rows[0].b, /\(CSV\)/);
+
+  // The combined training topic is one requirement; its list marker remains beside the source wording.
+  const trainingBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"pH Meter",ursno:"IPL/URS/MB/107"},
+    [
+      {sl:"6",req:"Training",desc:""},
+      {sl:"6.1",req:"Topic",desc:"(a) Operation and Cleaning Procedure of the equipment.\n(b) Troubleshooting of the equipment.",source:"docx"},
+      {sl:"6.2",req:"Duration",desc:"(a) As per supplier recommendation for both theoretical and hands-on training sessions.",source:"docx"}
+    ]
+  );
+  assert.ok(trainingBuilt.some(row =>
+    row.kind === "row" &&
+    row.a === "Training – Operation and Cleaning Procedure" &&
+    row.b === "(a) Operation and Cleaning Procedure of the equipment."
+  ), "Operation and Cleaning Procedure must remain one complete training topic");
+  assert.ok(trainingBuilt.some(row =>
+    row.kind === "row" && row.a === "Training – Troubleshooting" &&
+    row.b === "(b) Troubleshooting of the equipment."
+  ), "Troubleshooting remains a separate training topic");
+
+  // A Maintenance heading after Training is section 7, while older templates may still use section 5.
+  const maintenanceAfterTraining = parserSandbox.__csParser.buildRows(
+    {equipment:"pH Meter",ursno:"IPL/URS/MB/107"},
+    [
+      {sl:"5",req:"Documentation, Drawing & Certificates",desc:""},
+      {sl:"6",req:"Training",desc:""},
+      {sl:"6.1",req:"Topic",desc:"Operation and Cleaning Procedure",source:"docx"},
+      {sl:"7.1",req:"Maintenance & Calibration support",desc:"(a) Technical support shall be provided for at least one year.",source:"docx"}
+    ]
+  );
+  assert.ok(maintenanceAfterTraining.some(row =>
+    row.kind === "section" && row.a === "7. Maintenance / Calibration"
+  ), "Maintenance after section 6 Training must be section 7");
+  const legacyMaintenance = parserSandbox.__csParser.buildRows(
+    {equipment:"Precision Balance",ursno:"IPL/URS/MBD/085"},
+    [{sl:"5",req:"Maintenance & Calibration support",desc:"(a) Technical support shall be provided.",source:"docx"}]
+  );
+  assert.ok(legacyMaintenance.some(row =>
+    row.kind === "section" && row.a === "5. Maintenance / Yearly Calibration"
+  ), "Legacy URSs without sections 5/6 preserved keep maintenance section 5");
+
+  // When Column A already names a child item, remove only its duplicated \"Label:\" prefix from Column B.
+  const roomBuilt = parserSandbox.__csParser.buildRows(
+    {equipment:"pH Meter",ursno:"IPL/URS/MB/107"},
+    [
+      {sl:"1",req:"General Information",desc:""},
+      {sl:"1.4",req:"Room Condition",desc:"(a) Room temperature: ≤ 250C.",source:"docx"},
+      {sl:"1.4",req:"Room Condition",desc:"(b) Relative humidity: ≤ 60%.",source:"docx"}
+    ]
+  );
+  assert.ok(roomBuilt.some(row =>
+    row.kind === "row" && row.a === "Room Temperature" && row.b === "(a) ≤ 250C."
+  ), "Repeated Room Temperature label moves to Column A and is not duplicated in Column B");
+  assert.ok(roomBuilt.some(row =>
+    row.kind === "row" && row.a === "Relative Humidity" && row.b === "(b) ≤ 60%."
+  ), "Repeated Relative Humidity label moves to Column A and is not duplicated in Column B");
   assert.ok(built.some(row => row.kind === "row" && row.a === "Description" && /First page requirement/.test(row.b)));
 
   // Printout fields retain the same Requirement value on every row;
