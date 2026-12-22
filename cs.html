@@ -1825,8 +1825,11 @@ async function readDocx(file){
     return found ? { req: normWs(found[1]), desc: normWs(found[2]) } : { req: text, desc: '' };
   };
 
-  const addRequirementRows = (matrix, headerIndex, stopIndex = matrix.length) => {
-    const map = headerIndex >= 0 ? headerMap(matrix[headerIndex]) : null;
+  const addRequirementRows = (matrix, headerIndex, stopIndex = matrix.length, inheritedColumnMap = null) => {
+    // Page-break continuation tables often omit their header row. Reuse the
+    // original table's detected column positions instead of assuming columns
+    // 1/2/3 are Serial No. / Requirement / Description.
+    const map = headerIndex >= 0 ? headerMap(matrix[headerIndex]) : inheritedColumnMap;
     let lastItem = null;
     matrix.forEach((cells, index) => {
       if (index <= headerIndex || index >= stopIndex) return;
@@ -1875,12 +1878,14 @@ async function readDocx(file){
   };
 
   let recognizedMainTable = false;
+  let continuationColumnMap = null;
   matrices.forEach(matrix => {
     if (!hasRequirementHeader(matrix)) return;
     const headerIndex = matrix.findIndex(isRequirementHeader);
     const revisionStart = revisionStartFor(matrix);
     const stopIndex = revisionStart > headerIndex ? revisionStart : matrix.length;
-    addRequirementRows(matrix, headerIndex, stopIndex);
+    continuationColumnMap = headerMap(matrix[headerIndex]);
+    addRequirementRows(matrix, headerIndex, stopIndex, continuationColumnMap);
     recognizedMainTable = true;
   });
 
@@ -1896,7 +1901,7 @@ async function readDocx(file){
       cells.some(value => isNumberedRowMarker(value) || isKnownRequirementHeading(value)) ||
       !!sectionInfo(cells[0] || '', cells[1] || cells[0] || '', cells[2] || '')
     );
-    if (evidence) addRequirementRows(matrix, -1);
+    if (evidence) addRequirementRows(matrix, -1, matrix.length, continuationColumnMap);
   });
 
   return { meta, items, pages: null };
