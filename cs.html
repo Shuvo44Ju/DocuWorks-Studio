@@ -1719,7 +1719,12 @@ async function readDocx(file){
     const map = { serial: -1, requirement: -1, description: -1 };
     cells.forEach((value, index) => {
       const v = normWs(value).replace(/[.:]+$/, '');
-      for (const key of Object.keys(headerWords)) if (headerWords[key].test(v)) map[key] = index;
+      for (const key of Object.keys(headerWords)) {
+        // Duplicate header labels can appear in Word tables with split or
+        // merged grid columns (e.g. two adjacent "Sl. No" cells). Keep the
+        // first physical column instead of silently shifting the mapping.
+        if (map[key] < 0 && headerWords[key].test(v)) map[key] = index;
+      }
     });
     return map;
   };
