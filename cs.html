@@ -1394,6 +1394,33 @@ function buildRows(meta, items){
         }
       }
 
+      // Some DOCX parent rows contain several explicitly named sub-requirements
+      // as separate paragraphs. Preserve their hierarchy instead of collapsing
+      // Integration / Installation Layout / Utility Information or
+      // IQ-OQ / Component List into one long specification cell.
+      if (it.source === 'docx' &&
+          ['Main Services / Utilities', 'Qualification Documents'].includes(ilab)) {
+        const paragraphs = descText.split(/\\r?\\n/).map(normWs).filter(Boolean);
+        const prepared = paragraphs.map(paragraph => {
+          const entry = extractLeadingListMarker(paragraph);
+          const sourceText = entry.text || paragraph;
+          const childLabel = subLabel(sourceText);
+          return { entry, sourceText, childLabel };
+        });
+        if (prepared.length && prepared.every(item => item.childLabel)) {
+          for (const item of prepared) {
+            const specification = stripRepeatedLabelColon(item.sourceText, item.childLabel);
+            rows.push({
+              kind: 'row',
+              a: ilab + ' – ' + item.childLabel,
+              b: item.entry.marker ? item.entry.marker + ' ' + specification : specification,
+              c: ''
+            });
+          }
+          continue;
+        }
+      }
+
       // In a DOCX requirements table, one physical Word row is one source
       // requirement. Paragraphs and (a)/(b)/(c) entries inside its Description
       // cell are supporting specifications, not separate CS rows.
