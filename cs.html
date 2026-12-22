@@ -965,8 +965,15 @@ function isKnownRequirementHeading(value){
 
 function sectionInfo(sl, req, desc){
   const description = normWs(desc);
-  if (description.length > 2 && !/^[\d\s|.,:;_~\-–—=]+$/.test(description)) return null;
   const raw = normWs((sl || '') + ' ' + (req || ''));
+  // Word section bands can be merged across the whole row, causing the same
+  // heading to appear in Serial, Requirement and Description. Do not mistake
+  // that repeated heading for a real description cell.
+  const repeatedSectionCell = !!description &&
+    (description.toLowerCase() === normWs(sl).toLowerCase() ||
+     description.toLowerCase() === normWs(req).toLowerCase());
+  if (description.length > 2 && !repeatedSectionCell &&
+      !/^[\d\s|.,:;_~\-–—=]+$/.test(description)) return null;
   const explicit = raw.match(/^\s*(\d{1,2})[.)]\s+([\s\S]+)$/);
   const text = (explicit ? explicit[2] : raw).toLowerCase();
   const number = explicit ? explicit[1] : '';
@@ -978,6 +985,8 @@ function sectionInfo(sl, req, desc){
   if (/documentation\s*[,/&]\s*drawing\s*&?\s*certificates|documentation\s*,?\s*drawing\s*&?\s*certificates/.test(text))
     return make(5, 'Documentation, Drawing & Certificates');
   if (/^\s*training\b/.test(text)) return make(6, 'Training');
+  if (/maintenance\s*\/\s*yearly\s+calibration/.test(text))
+    return make(5, 'Maintenance / Yearly Calibration');
   if (/maintenance\s*\/\s*calibration|maintenance\s*&\s*calibration|yearly\s+calibration/.test(text))
     return make(7, 'Maintenance / Calibration');
   return null;
