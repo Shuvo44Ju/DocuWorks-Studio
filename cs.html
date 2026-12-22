@@ -1255,6 +1255,7 @@ function buildRows(meta, items){
     };
 
     const outputStart = rows.length;
+    let trainingParentAdded = false;
     for (let itemIndex = 0; itemIndex < curItems.length; itemIndex++) {
       const it = curItems[itemIndex];
       let reqText = normWs(it.req || '');
@@ -1337,9 +1338,33 @@ function buildRows(meta, items){
 
       const ilab = itemLabel(reqText);
 
+      // Training is the one explicit exception to whole-cell DOCX grouping:
+      // the URS uses "Topic" and "Duration" as source row labels, while the
+      // actual training topics are enumerated inside the description. Keep
+      // one Training parent and retain each complete marked topic as a child.
+      if (it.source === 'docx' && ilab === 'Training') {
+        if (!trainingParentAdded) {
+          rows.push({ kind: 'parent', a: 'Training', b: '', c: '' });
+          trainingParentAdded = true;
+        }
+        const trainingSubs = dedupe(splitSubs(descText, reqText, false));
+        for (const sub of trainingSubs) {
+          const entry = extractLeadingListMarker(sub);
+          const sourceText = entry.text || sub;
+          const childLabel = subLabel(sourceText) || titlecase(sourceText);
+          rows.push({
+            kind: 'subrow',
+            a: childLabel,
+            b: entry.marker ? entry.marker + ' ' + sourceText : sourceText,
+            c: ''
+          });
+        }
+        continue;
+      }
+
       // In a DOCX requirements table, one physical Word row is one source
       // requirement. Paragraphs and (a)/(b)/(c) entries inside its Description
-      // cell are supporting specifications, not separate requirements.
+      // cell are supporting specifications, not separate CS rows.
       // Keep the complete cell together so dimensions, grouped utilities,
       // qualification lists and maintenance text are never scattered into
       // unrelated CS rows. PDF extraction retains its existing sub-item logic.
