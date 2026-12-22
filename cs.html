@@ -1362,6 +1362,27 @@ function buildRows(meta, items){
         continue;
       }
 
+      // Bare parent groups such as Room Condition contain repeated labelled
+      // specifications in the Description cell. Promote each known child label
+      // to Column A and remove only that repeated "Label:" prefix from Column B.
+      if (it.source === 'docx' && BARE_ITEMS.has(ilab)) {
+        const entry = extractLeadingListMarker(descText);
+        const sourceText = entry.text || descText;
+        const childLabel = subLabel(sourceText);
+        const specification = childLabel
+          ? stripRepeatedLabelColon(sourceText, childLabel)
+          : sourceText;
+        if (childLabel && specification !== sourceText) {
+          rows.push({
+            kind: 'row',
+            a: childLabel,
+            b: entry.marker ? entry.marker + ' ' + specification : specification,
+            c: ''
+          });
+          continue;
+        }
+      }
+
       // In a DOCX requirements table, one physical Word row is one source
       // requirement. Paragraphs and (a)/(b)/(c) entries inside its Description
       // cell are supporting specifications, not separate CS rows.
