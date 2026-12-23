@@ -54,9 +54,10 @@ function parseURS(bodyDoc,headerDocs){
   });
   return{info,rows};
 }
+const MARK=/^(\([a-z0]\)?|0\))\s*/i;
 function emit(rows,label,list){
   let lead='',lettered=false;
-  const isLetter=t=>/^\([a-z]\)/i.test(t),clean=t=>t.replace(/^\([a-z]\)\s*/i,'').replace(/:$/,'');
+  const isLetter=t=>MARK.test(t),clean=t=>t.replace(MARK,'').replace(/:$/,'');
   list.forEach((t,n)=>{
     const next=list[n+1];
     if(/:$/.test(t)||(lettered&&isLetter(t)&&next&&!isLetter(next))){lettered=isLetter(t);lead=clean(t)+': ';return;}
@@ -82,18 +83,32 @@ function parsePDF(pages){
     ref:find(/Ref\. Doc\. No\.?\s*:\s*(.+?)(?:\s*Page|$)/i),
     dept:find(/NAME OF THE USER\s*(.+)/i)
   };
+  const items_near=(l,r)=>lines.some(o=>o.p===l.p&&Math.abs(o.y-l.y)<=15&&r.test(join(o.items)));
+  // Name and department printed on the line under their captions (scanned URS layout)
+  const under=(re,other)=>{
+    const P=pages[0],cap=P.find(i=>re.test(i.str));if(!cap)return'';
+    const split=(P.find(i=>/^User /i.test(i.str))||{x:1e9}).x-10;
+    const side=i=>i.str.trim()&&(other?i.x>=split:i.x<split)&&i.y<cap.y-8&&i.y>cap.y-30;
+    return join(P.filter(side).sort((a,b)=>a.x-b.x));
+  };
+  if(!info.name||/^User /i.test(info.name))info.name=under(/Equipment/i,false);
+  if(!info.dept)info.dept=under(/^User /i,true);
+  info.urs=info.urs.replace(/^IPUURS/,'IPL/URS');
+  // y position of the table heading on each page; anything above it is the page header
+  const headY={};lines.forEach(l=>{if(headY[l.p]===undefined&&items_near(l,/Requirements?/i)&&l.items.some(i=>/^Descriptions?$/i.test(i.str.trim())))headY[l.p]=l.y;});
   const rows=[];let descX=0,label=[],list=[],lastDesc=null,lastLabel=null,done=false,skip=true,page=-1;
   const flush=()=>{if(list.length)emit(rows,label.join(' '),list);list=[];label=[];lastDesc=lastLabel=null;};
   lines.forEach(l=>{
     if(done)return;
     const text=join(l.items);
     if(l.p!==page){page=l.p;skip=true;lastDesc=null;}
-    const head=/Requirements?/i.test(text)&&l.items.find(i=>/^Descriptions?$/i.test(i.str.trim()));
+    const head=items_near(l,/Requirements?/i)&&l.items.find(i=>/^Descriptions?$/i.test(i.str.trim()));
     if(head){descX=head.x-25;skip=false;return;}
     if(/Revision history/i.test(text)){done=true;return;}
     if(!descX)return;
+    if(l.y>(headY[l.p]??1e9)-14||/^(Format No|mitigation plan)/i.test(text))return;
     if(skip){if(/USER REQUIREMENT|Ref\. Doc|Equipment Name|URS No|Sl\. No/i.test(text))return;skip=false;}
-    if(l.items[0].x<descX-140&&/^\d+\.(?!\d)/.test(text)){flush();rows.push({section:text.replace(/^\d+\.\s*/,'')});return;}
+    if(l.items[0].x<descX-120&&/^'?\d+\.(?!\d)/.test(text)){flush();rows.push({section:text.replace(/^'?\d+\.\s*/,'')});return;}
     const left=l.items.filter(i=>i.x<descX&&!/^\d+(\.\d+)*\.?$/.test(i.str.trim()));
     const right=l.items.filter(i=>i.x>=descX);
     if(left.length){
@@ -107,7 +122,7 @@ function parsePDF(pages){
     const t=join(bullet?right.slice(1):right);
     if(!t)return;
     const prev=list[list.length-1];
-    const fresh=!prev||bullet||/^\([a-z]\)/i.test(t)||/[.:]$/.test(prev)||(lastDesc&&lastDesc.y-l.y>26);
+    const fresh=!prev||bullet||MARK.test(t)||/[.:]$/.test(prev)||(lastDesc&&lastDesc.y-l.y>26);
     if(fresh)list.push(t);else list[list.length-1]+=' '+t;
     lastDesc=l;
   });
@@ -172,7 +187,7 @@ $('file').onchange=async e=>{
       });
     });
     $('dl').disabled=!data.rows.length;
-    $('msg').textContent=data.rows.length?data.rows.length+' rows found. Check them against the URS.':'No requirement table found in this file.';
+    $('msg').textContent=data.rows.length?data.rows.length+' rows found. Check them against the URS. For a scanned PDF, check every number and symbol (°C, ±, ≤).':'No requirement table found in this file.';
   }catch(err){$('dl').disabled=true;$('msg').textContent='Could not read this file. Please use a .docx or .pdf URS.';}
 };
 $('dl').onclick=async()=>{
