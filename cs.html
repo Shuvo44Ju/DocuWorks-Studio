@@ -16,7 +16,12 @@ button{padding:8px 16px;margin-top:12px}
 </head>
 <body>
 <h2>URS → Compliance Sheet</h2>
-<p>Choose a URS (.docx or .pdf). The file stays on your computer. Click any cell to correct it before downloading.</p>
+<p>Choose a URS (.docx or .pdf). Without a Gemini key, the file stays on your computer. Click any cell to correct it before downloading.</p>
+<details><summary>AI reading with Gemini (optional, free tier has daily limits)</summary>
+<p>Your whole URS is sent to Google. On the free tier Google may use it to improve its products, so get company approval first. Leave the key empty to keep the file on your computer.</p>
+<input type="password" id="key" placeholder="Your Gemini API key" autocomplete="off">
+<select id="model"><option value="gemini-3.8-flash">Flash (better reading)</option><option value="gemini-3.5-flash-lite">Flash-Lite (more per day)</option></select>
+</details>
 <input type="file" id="file" accept=".docx,.pdf">
 <button id="dl" disabled>Download CS (Excel)</button>
 <p id="msg"></p>
@@ -138,6 +143,8 @@ const fix=t=>t.replace(/Saplmer/g,'Sampler').replace(/Audit trial/gi,'Audit trai
 // Common row names for lines that have no "Name:" in the URS
 const NAMES=[[/flow ?rate/,'Flow Rate'],[/temperature|room temp/,'Temperature'],[/humidity/,'Relative Humidity'],[/capacity/,'Capacity'],[/dimension/,'Dimensions'],[/weight/,'Weight'],[/volt/,'Voltage'],[/\bhz\b|frequency of power/,'Frequency'],[/phase\b/,'Phase'],[/batter/,'Battery'],[/display|screen/,'Display'],[/alarm/,'Alarm'],[/emergency/,'Emergency Stop'],[/audit tra/,'Audit Trail'],[/password|user (management|level|access)|access control/,'Access Control'],[/back ?up/,'Data Backup'],[/print/,'Printing'],[/\busb\b|data transfer/,'Data Transfer'],[/21[- ]?cfr/,'21 CFR Part 11'],[/\bgmp\b/,'GMP Compliance'],[/stainless|\bss ?3\d\d|material of/,'Material'],[/calibrat/,'Calibration'],[/\biq\b|\boq\b|\bpq\b|qualification/,'Qualification'],[/manual/,'Manuals'],[/spare/,'Spare Parts'],[/training/,'Training'],[/warranty/,'Warranty'],[/certificate/,'Certificates'],[/install/,'Installation'],[/clean|sanitiz/,'Cleaning'],[/noise/,'Noise Level'],[/pressure/,'Pressure'],[/speed|\brpm\b/,'Speed'],[/accuracy/,'Accuracy']];
 const guess=t=>(NAMES.find(([r])=>r.test(t.toLowerCase()))||[])[1];
+// Short name from the line itself, so column 1 never just repeats the section label
+const shortName=t=>{const w=t.replace(/\(.*?\)/g,' ').replace(/^(the\s+)?(system|equipment|supplier|it)?\s*/i,'').replace(/^(should|shall|will|must)\s+(be\s+|have\s+)?(an?\s+|the\s+)?/i,'').split(/[\s,.:;]+/).filter(x=>x&&!/^(a|an|the|of|for|to|in|is|are|be)$/i.test(x)).slice(0,3).join(' ');return w.charAt(0).toUpperCase()+w.slice(1);};
 function tidy(rows,equipment){
   const out=[];let num=0,group='',n=0;
   const item=(g,name,text)=>{
@@ -151,9 +158,49 @@ function tidy(rows,equipment){
     const label=r.req.replace(/\.(\s|$)/g,'$1').trim();
     const parts=fix(r.spec).replace(/^The equipment[^:]*:\s*/i,'').split(/:\s+|\s+:/);
     const value=parts.pop(),name=parts.filter(t=>t.length<=40).slice(-2).join(' – ');
-    item(label,name||guess(value)||label,name?value:fix(r.spec));
+    // skip any name already used in this group, or one that only repeats the heading
+    const same=x=>x&&(x===label||out.slice(out.map(o=>o.type).lastIndexOf('group')+1).some(o=>o.name===x));
+    const short=[name,guess(value),shortName(value)].find(x=>x&&!same(x))||shortName(value)||label;
+    item(label,short,name?value:fix(r.spec));
   });
   return out;
+}
+// GEMINI
+const PROMPT=`Convert this User Requirement Specification (URS) into a vendor compliance sheet.
+Read every page, including the table rows. For scanned pages read the page image, not only the hidden text.
+Return JSON only: {"name":equipment name,"urs":URS number,"dept":user department,"items":[{"type":"sec"|"group"|"item","name":string,"text":string}]}
+Rules:
+- "sec": a numbered main heading, e.g. "1. General Information". "group": a sub-heading from the Requirements column, e.g. "Controlling System". "item": one requirement.
+- For an item, "name" is a specific short name of 1-4 words for THAT line, e.g. "Flow Rate", "Audit Trail", "Recovery Time". Never repeat the group name down the rows, and do not give two items in a group the same name.
+- "text" is the requirement, lettered (a), (b), (c) restarting in each group. A single description line has no letter.
+- One requirement per item. Split combined standards into separate items.
+- Keep every number, unit and symbol exactly as printed (°C, ±, ≤, ≥). Never invent, drop or merge requirements. Correct only obvious spelling mistakes.
+- Do not include signatures, approval names or revision history.`;
+async function askGemini(part,key,model){
+  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',
+    headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({contents:[{parts:[part,{text:PROMPT}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})});
+  const json=await res.json();
+  if(!res.ok)throw new Error(res.status===429?'Gemini free limit reached. Wait and try again, or choose Flash-Lite.':'Gemini: '+(json.error?.message||res.status));
+  const c=json.candidates?.[0];
+  if(c?.finishReason!=='STOP')throw new Error('Gemini did not finish the whole document. Please try again.');
+  const out=JSON.parse(c.content.parts.map(p=>p.text||'').join(''));
+  const items=(out.items||[]).map(i=>({type:['sec','group'].includes(i.type)?i.type:'item',name:String(i.name||''),text:String(i.text||'')}));
+  return{info:{name:String(out.name||''),urs:String(out.urs||''),dept:String(out.dept||''),ref:''},items};
+}
+const toBase64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f);});
+// Word files are sent as plain text, one table cell separated by " | "
+async function docxText(file){
+  const zip=await JSZip.loadAsync(file),out=[];
+  for(const n of Object.keys(zip.files).filter(n=>/^word\/(header\d*|document)\.xml$/.test(n)).sort().reverse()){
+    const d=new DOMParser().parseFromString(await zip.file(n).async('string'),'application/xml');
+    const walk=e=>{for(const c of e.childNodes){
+      if(c.nodeName==='w:p'){const t=paraText(c);if(t)out.push(t);}
+      else if(c.nodeName==='w:tr')out.push(Array.from(c.getElementsByTagName('w:tc')).map(x=>lines(x).join('\n')).join(' | '));
+      else walk(c);}};
+    walk(d.documentElement);
+  }
+  return out.join('\n');
 }
 // PAGE
 let data;
@@ -161,6 +208,14 @@ const $=id=>document.getElementById(id);
 $('file').onchange=async e=>{
   try{
     const file=e.target.files[0];
+    if(!file)return;
+    $('dl').disabled=true;$('out').innerHTML='';
+    const key=$('key').value.trim(),pdfFile=/\.pdf$/i.test(file.name);
+    if(key){
+      $('msg').textContent='Gemini is reading the URS. This can take a minute…';
+      const part=pdfFile?{inline_data:{mime_type:'application/pdf',data:await toBase64(file)}}:{text:await docxText(file)};
+      data=await askGemini(part,key,$('model').value);
+    }else{
     if(/\.pdf$/i.test(file.name)){
       pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise,pages=[];
@@ -176,6 +231,8 @@ $('file').onchange=async e=>{
       data=parseURS(await xml('word/document.xml'),headers);
     }
     data.items=tidy(data.rows,data.info.name);
+    }
+    e.target.value='';
     $('out').innerHTML='';
     data.items.forEach(r=>{
       const tr=$('out').insertRow();
@@ -186,9 +243,9 @@ $('file').onchange=async e=>{
         td.oninput=()=>r[k]=td.textContent;
       });
     });
-    $('dl').disabled=!data.rows.length;
-    $('msg').textContent=data.rows.length?data.rows.length+' rows found. Check them against the URS. For a scanned PDF, check every number and symbol (°C, ±, ≤).':'No requirement table found in this file.';
-  }catch(err){$('dl').disabled=true;$('msg').textContent='Could not read this file. Please use a .docx or .pdf URS.';}
+    $('dl').disabled=!data.items.length;
+    $('msg').textContent=data.items.length?data.items.filter(i=>i.type==='item').length+' requirements found. Check every one against the URS, especially numbers and symbols.':'No requirement table found in this file.';
+  }catch(err){$('dl').disabled=true;e.target.value='';$('msg').textContent=/Gemini/.test(err.message)?err.message:'Could not read this file. Please use a .docx or .pdf URS.';}
 };
 $('dl').onclick=async()=>{
   const i=data.info,wb=new ExcelJS.Workbook();
