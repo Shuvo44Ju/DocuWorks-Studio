@@ -1816,6 +1816,51 @@ async function readDocx(file){
   if (match) meta.ursno = match[1];
   match = metadataText.match(/Version\s*No\.?\s*:?\s*([A-Za-z0-9\/\-\.]+)/i);
   if (match) meta.version = match[1];
+
+  // Equipment names are not always stored in the document header. Many
+  // supplier URSs place metadata in a Word table, with the field label and
+  // value in separate cells (or on the following row). Read those cells
+  // directly before relying on flattened document text.
+  const readDocxMetadataField = labelPattern => {
+    for (let rowIndex = 0; rowIndex < matrices.length; rowIndex++) {
+      const cells = matrices[rowIndex] || [];
+      for (let cellIndex = 0; cellIndex < cells.length; cellIndex++) {
+        const cell = normWs(cells[cellIndex]);
+        if (!cell || !labelPattern.test(cell)) continue;
+        const labelMatch = cell.match(labelPattern);
+        let value = labelMatch
+          ? normWs(cell.slice(labelMatch[0].length).replace(/^[:：\\s-]+/, ''))
+          : '';
+        if (!value) {
+          for (let nextCell = cellIndex + 1; nextCell < cells.length && !value; nextCell++) {
+            value = normWs(cells[nextCell]);
+          }
+        }
+        if (!value && rowIndex + 1 < matrices.length) {
+          for (const nextCell of (matrices[rowIndex + 1] || [])) {
+            value = normWs(nextCell);
+            if (value) break;
+          }
+        }
+        value = value
+          .replace(/\\s+(?=(?:User\\s+Department\\/Section|URS\\s*No|Version\\s*No|Page\\s*No)\\b)[\\s\\S]*$/i, '')
+          .replace(/\\s+\\(URS\\)\\s*$/i, '')
+          .trim();
+        if (value && !labelPattern.test(value)) return value;
+      }
+    }
+    return '';
+  };
+  if (!meta.equipment) {
+    meta.equipment = readDocxMetadataField(/^(?:Facility\\s*\\/\\s*Utility\\s*\\/\\s*Equipment\\s*Name|Equipment\\s*Name|Name\\s+of\\s+(?:the\\s+)?Equipment)\\s*:?/i);
+  }
+  if (!meta.equipment) {
+    match = metadataText.match(/(?:Facility\\s*\\/\\s*Utility\\s*\\/\\s*Equipment\\s*Name|Equipment\\s*Name|Name\\s+of\\s+(?:the\\s+)?Equipment)\\s*:?\\s*(.+?)(?=\\s+(?:User\\s+Department\\/Section|URS\\s*No|Version\\s*No|Page\\s*No)\\b)/i);
+    if (match) meta.equipment = normWs(match[1]).replace(/\\s+\\(URS\\)\\s*$/i, '');
+  }
+  if (!meta.dept) {
+    meta.dept = readDocxMetadataField(/^User\\s+Department\\s*\\/\\s*Section\\s*:?/i);
+  }
   match = allText.match(/Note\s*:\s*Effective\s+from\s+the\s+Date\s+of\s+Approval\s+of\s+QA\.?/i);
   if (match) meta.approvalNote = normWs(match[0]);
 
