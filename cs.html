@@ -1375,7 +1375,7 @@ function buildRows(meta, items){
         // "Room temperature:" or "Relative humidity:" duplicated in Column B.
         const roomAttribute = sourceText.match(/^(room\s+temperature|relative\s+humidity)\s*[:：]\s*([\s\S]+)$/i);
         const childLabel = roomAttribute
-          ? (/^room\\s+temperature$/i.test(roomAttribute[1]) ? 'Room Temperature' : 'Relative Humidity')
+          ? (/^room\s+temperature$/i.test(roomAttribute[1]) ? 'Room Temperature' : 'Relative Humidity')
           : subLabel(sourceText);
         const specification = roomAttribute
           ? normWs(roomAttribute[2])
