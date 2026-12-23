@@ -1365,7 +1365,7 @@ function buildRows(meta, items){
       // Bare parent groups such as Room Condition contain repeated labelled
       // specifications in the Description cell. Promote each known child label
       // to Column A and remove only that repeated "Label:" prefix from Column B.
-      if (BARE_ITEMS.has(ilab) || /^room\\s+condition$/i.test(reqText)) {
+      if (BARE_ITEMS.has(ilab) || /^room\s+condition$/i.test(reqText)) {
         const entry = extractLeadingListMarker(descText);
         const sourceText = entry.text || descText;
 
@@ -1829,7 +1829,7 @@ async function readDocx(file){
         if (!cell || !labelPattern.test(cell)) continue;
         const labelMatch = cell.match(labelPattern);
         let value = labelMatch
-          ? normWs(cell.slice(labelMatch[0].length).replace(/^[:：\\s-]+/, ''))
+          ? normWs(cell.slice(labelMatch[0].length).replace(/^[:：\s-]+/, ''))
           : '';
         if (!value) {
           for (let nextCell = cellIndex + 1; nextCell < cells.length && !value; nextCell++) {
@@ -1843,8 +1843,8 @@ async function readDocx(file){
           }
         }
         value = value
-          .replace(/\\s+(?=(?:User\\s+Department\\/Section|URS\\s*No|Version\\s*No|Page\\s*No)\\b)[\\s\\S]*$/i, '')
-          .replace(/\\s+\\(URS\\)\\s*$/i, '')
+          .replace(/\s+(?=(?:User\s+Department\/Section|URS\s*No|Version\s*No|Page\s*No)\b)[\s\S]*$/i, '')
+          .replace(/\s+\(URS\)\s*$/i, '')
           .trim();
         if (value && !labelPattern.test(value)) return value;
       }
@@ -1852,14 +1852,14 @@ async function readDocx(file){
     return '';
   };
   if (!meta.equipment) {
-    meta.equipment = readDocxMetadataField(/^(?:Facility\\s*\\/\\s*Utility\\s*\\/\\s*Equipment\\s*Name|Equipment\\s*Name|Name\\s+of\\s+(?:the\\s+)?Equipment)\\s*:?/i);
+    meta.equipment = readDocxMetadataField(/^(?:Facility\s*\/\s*Utility\s*\/\s*Equipment\s*Name|Equipment\s*Name|Name\s+of\s+(?:the\s+)?Equipment)\s*:?/i);
   }
   if (!meta.equipment) {
-    match = metadataText.match(/(?:Facility\\s*\\/\\s*Utility\\s*\\/\\s*Equipment\\s*Name|Equipment\\s*Name|Name\\s+of\\s+(?:the\\s+)?Equipment)\\s*:?\\s*(.+?)(?=\\s+(?:User\\s+Department\\/Section|URS\\s*No|Version\\s*No|Page\\s*No)\\b)/i);
-    if (match) meta.equipment = normWs(match[1]).replace(/\\s+\\(URS\\)\\s*$/i, '');
+    match = metadataText.match(/(?:Facility\s*\/\s*Utility\s*\/\s*Equipment\s*Name|Equipment\s*Name|Name\s+of\s+(?:the\s+)?Equipment)\s*:?\s*(.+?)(?=\s+(?:User\s+Department\/Section|URS\s*No|Version\s*No|Page\s*No)\b)/i);
+    if (match) meta.equipment = normWs(match[1]).replace(/\s+\(URS\)\s*$/i, '');
   }
   if (!meta.dept) {
-    meta.dept = readDocxMetadataField(/^User\\s+Department\\s*\\/\\s*Section\\s*:?/i);
+    meta.dept = readDocxMetadataField(/^User\s+Department\s*\/\s*Section\s*:?/i);
   }
   match = allText.match(/Note\s*:\s*Effective\s+from\s+the\s+Date\s+of\s+Approval\s+of\s+QA\.?/i);
   if (match) meta.approvalNote = normWs(match[0]);
