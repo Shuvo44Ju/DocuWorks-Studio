@@ -1821,9 +1821,12 @@ async function readDocx(file){
   // supplier URSs place metadata in a Word table, with the field label and
   // value in separate cells (or on the following row). Read those cells
   // directly before relying on flattened document text.
+  const docxTableRows = matrices.flatMap(table =>
+    Array.isArray(table) ? table : []
+  );
   const readDocxMetadataField = labelPattern => {
-    for (let rowIndex = 0; rowIndex < matrices.length; rowIndex++) {
-      const cells = matrices[rowIndex] || [];
+    for (let rowIndex = 0; rowIndex < docxTableRows.length; rowIndex++) {
+      const cells = docxTableRows[rowIndex] || [];
       for (let cellIndex = 0; cellIndex < cells.length; cellIndex++) {
         const cell = normWs(cells[cellIndex]);
         if (!cell || !labelPattern.test(cell)) continue;
@@ -1836,8 +1839,8 @@ async function readDocx(file){
             value = normWs(cells[nextCell]);
           }
         }
-        if (!value && rowIndex + 1 < matrices.length) {
-          for (const nextCell of (matrices[rowIndex + 1] || [])) {
+        if (!value && rowIndex + 1 < docxTableRows.length) {
+          for (const nextCell of (docxTableRows[rowIndex + 1] || [])) {
             value = normWs(nextCell);
             if (value) break;
           }
