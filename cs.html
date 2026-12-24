@@ -47,7 +47,9 @@ function parseURS(bodyDoc,headerDocs){
   if(!info.dept&&tables[0]){const c=all(tables[0],'tc');if(c[1]&&!/Prepared/i.test(lines(c[1]).join(' ')))info.dept=lines(c[1]).join(' ');}
   const table=tables.find(t=>/Descriptions/i.test(t.textContent));
   if(!table)return{info,rows};
-  kids(table,'tr').slice(1).forEach(tr=>{
+  // the requirement list may be split into several tables (up to the revision history)
+  const later=tables.slice(tables.indexOf(table)+1).filter(t=>t.parentNode===table.parentNode&&!/Revision\s*history|Approval\s*Panel/i.test(t.textContent));
+  [...kids(table,'tr').slice(1),...later.flatMap(t=>kids(t,'tr'))].forEach(tr=>{
     const cells=kids(tr,'tc');
     if(!cells.length)return;
     const first=lines(cells[0]).join(' ').replace(/^\d+\s*\.\s*/,'');
@@ -112,16 +114,17 @@ function parsePDF(pages){
   };
   if(!info.name||/^User /i.test(info.name))info.name=under(/Equipment/i,false);
   if(!info.dept)info.dept=under(/^User /i,true);
+  if(/^Version/i.test(info.urs))info.urs='';
   info.urs=info.urs.replace(/^IPUURS/,'IPL/URS');
   // y position of the table heading on each page; anything above it is the page header
-  const headY={};lines.forEach(l=>{if(headY[l.p]===undefined&&items_near(l,/Requirements?/i)&&l.items.some(i=>/^Descriptions?$/i.test(i.str.trim())))headY[l.p]=l.y;});
+  const headY={};lines.forEach(l=>{if(headY[l.p]===undefined&&items_near(l,/Requirements?/i)&&l.items.some(i=>/^Descriptions\b/i.test(i.str.trim())))headY[l.p]=l.y;});
   const rows=[];let descX=0,label=[],list=[],lastDesc=null,lastLabel=null,done=false,skip=true,page=-1;
   const flush=()=>{if(list.length)emit(rows,label.join(' '),list);list=[];label=[];lastDesc=lastLabel=null;};
   lines.forEach(l=>{
     if(done)return;
     const text=join(l.items);
     if(l.p!==page){page=l.p;skip=true;lastDesc=null;}
-    const head=items_near(l,/Requirements?/i)&&l.items.find(i=>/^Descriptions?$/i.test(i.str.trim()));
+    const head=items_near(l,/Requirements?/i)&&l.items.find(i=>/^Descriptions\b/i.test(i.str.trim()));
     if(head){descX=head.x-25;skip=false;return;}
     if(/Revision history/i.test(text)){done=true;return;}
     if(!descX)return;
