@@ -38,28 +38,42 @@ const lines=c=>all(c,'p').map(paraText).filter(Boolean);
 function parseURS(bodyDoc,headerDocs){
   const info={},rows=[];
   const head=headerDocs.map(d=>all(d,'p').map(paraText).join('\n')).join('\n');
-  const grab=r=>(head.match(r)||[])[1]||'';
-  info.urs=grab(/URS No\.?\s*:\s*(.+)/i);
-  info.name=grab(/Equipment Name\s*:\s*(.+)/i);
-  info.ref=grab(/Ref\. Doc\. No\.?\s*:\s*(.+)/i);
+  const grab=r=>Array.from(head.matchAll(new RegExp(r,'gi')),m=>m[1].trim()).find(v=>v&&!/^(User |Facility|Page|URS |Version)/i.test(v))||'';
+  info.urs=grab('URS No\\.?\\s*:\\s*(?=(.+))');
+  info.name=grab('Equipment Name\\s*:\\s*(?=(.+))');
+  info.ref=grab('Ref\\. Doc\\. No\\.?\\s*:\\s*(?=(.+))');
   const tables=all(bodyDoc,'tbl');
-  info.dept='';
-  if(tables[0]){const c=all(tables[0],'tc');if(c[1])info.dept=lines(c[1]).join(' ');}
+  info.dept=grab('User Department\\s*/?\\s*Section\\s*:\\s*(?=(.+))');
+  if(!info.dept&&tables[0]){const c=all(tables[0],'tc');if(c[1]&&!/Prepared/i.test(lines(c[1]).join(' ')))info.dept=lines(c[1]).join(' ');}
   const table=tables.find(t=>/Descriptions/i.test(t.textContent));
   if(!table)return{info,rows};
   kids(table,'tr').slice(1).forEach(tr=>{
     const cells=kids(tr,'tc');
     if(!cells.length)return;
     const first=lines(cells[0]).join(' ').replace(/^\d+\s*\.\s*/,'');
-    if(first)rows.push({section:first});
+    if(first&&!/^[\d.\s]+$/.test(first))rows.push({section:first.replace(/:$/,'')});
     const label=cells.length>2?lines(cells[cells.length-2]).join(' '):'';
     if(cells.length<2)return;
     const last=cells[cells.length-1];
-    emit(rows,label,lines(last));
+    (info.source=info.source||[]).push(...lines(last));
+    let buffer=[];
+    const flush=()=>{if(buffer.length)emit(rows,label,buffer);buffer=[];};
+    Array.from(last.childNodes).forEach(node=>{
+      if(node.nodeName==='w:p'){const t=paraText(node);if(t)buffer.push(t);return;}
+      if(node.nodeName!=='w:tbl')return;
+      flush();
+      const grid=kids(node,'tr').map(r=>kids(r,'tc').flatMap(c=>{
+        const span=all(c,'gridSpan')[0];
+        return Array(span?+span.getAttribute('w:val'):1).fill(lines(c).join(' '));
+      }));
+      const titles=grid.shift()||[];
+      grid.forEach(g=>g.slice(1).forEach((v,n)=>{if(v)rows.push({req:label+' – '+g[0],spec:titles[n+1]+': '+v});}));
+    });
+    flush();
   });
   return{info,rows};
 }
-const MARK=/^(\([a-z0]\)?|0\))\s*/i;
+const MARK=/^(\([a-z0]\)?|[a-z0]\))\s*/i;
 function emit(rows,label,list){
   let lead='',lettered=false;
   const isLetter=t=>MARK.test(t),clean=t=>t.replace(MARK,'').replace(/:$/,'');
@@ -141,7 +155,7 @@ const norm=t=>t.replace(/\s+/g,'').replace(/\.+(?=\||$)/g,'').toLowerCase();
 const KNOWN={};Object.keys(STANDARD).forEach(k=>KNOWN[norm(k)]=STANDARD[k]);
 const fix=t=>t.replace(/Saplmer/g,'Sampler').replace(/Audit trial/gi,'Audit trail').replace(/iso-propyl/gi,'isopropyl');
 // Common row names for lines that have no "Name:" in the URS
-const NAMES=[[/flow ?rate/,'Flow Rate'],[/temperature|room temp/,'Temperature'],[/humidity/,'Relative Humidity'],[/capacity/,'Capacity'],[/dimension/,'Dimensions'],[/weight/,'Weight'],[/volt/,'Voltage'],[/\bhz\b|frequency of power/,'Frequency'],[/phase\b/,'Phase'],[/batter/,'Battery'],[/display|screen/,'Display'],[/alarm/,'Alarm'],[/emergency/,'Emergency Stop'],[/audit tra/,'Audit Trail'],[/password|user (management|level|access)|access control/,'Access Control'],[/back ?up/,'Data Backup'],[/print/,'Printing'],[/\busb\b|data transfer/,'Data Transfer'],[/21[- ]?cfr/,'21 CFR Part 11'],[/\bgmp\b/,'GMP Compliance'],[/stainless|\bss ?3\d\d|material of/,'Material'],[/calibrat/,'Calibration'],[/\biq\b|\boq\b|\bpq\b|qualification/,'Qualification'],[/manual/,'Manuals'],[/spare/,'Spare Parts'],[/training/,'Training'],[/warranty/,'Warranty'],[/certificate/,'Certificates'],[/install/,'Installation'],[/clean|sanitiz/,'Cleaning'],[/noise/,'Noise Level'],[/pressure/,'Pressure'],[/speed|\brpm\b/,'Speed'],[/accuracy/,'Accuracy']];
+const NAMES=[[/hours per day/,'Daily Operating Duration'],[/days per week/,'Weekly Operating Schedule'],[/this specification/,'Description'],[/^\d+ ?k?g\b.*,/,'Capacities'],[/automatic mode/,'Operating Mode'],[/plc|microprocessor/,'Control Type'],[/manual start/,'Start-up / Shut-down'],[/touch ?screen/,'Operation'],[/overload/,'Overload Protection'],[/earthing/,'Earthing'],[/flow ?rate/,'Flow Rate'],[/temperature|room temp/,'Temperature'],[/humidity/,'Relative Humidity'],[/capacity/,'Capacity'],[/dimension/,'Dimensions'],[/weight/,'Weight'],[/volt/,'Voltage'],[/\bhz\b|frequency of power/,'Frequency'],[/phase\b/,'Phase'],[/batter/,'Battery'],[/display|screen/,'Display'],[/alarm/,'Alarm'],[/emergency/,'Emergency Stop'],[/audit tra/,'Audit Trail'],[/password|user (management|level|access)|access control/,'Access Control'],[/back ?up/,'Data Backup'],[/print/,'Printing'],[/\busb\b|data transfer/,'Data Transfer'],[/21[- ]?cfr/,'21 CFR Part 11'],[/\bgmp\b/,'GMP Compliance'],[/stainless|\bss ?3\d\d|material of/,'Material'],[/calibrat/,'Calibration'],[/\biq\b|\boq\b|\bpq\b|qualification/,'Qualification'],[/manuals/,'Manuals'],[/spare/,'Spare Parts'],[/training/,'Training'],[/warranty/,'Warranty'],[/certificate/,'Certificates'],[/install/,'Installation'],[/clean|sanitiz/,'Cleaning'],[/noise/,'Noise Level'],[/pressure/,'Pressure'],[/speed|\brpm\b/,'Speed'],[/accuracy/,'Accuracy']];
 const guess=t=>(NAMES.find(([r])=>r.test(t.toLowerCase()))||[])[1];
 // Short name from the line itself, so column 1 never just repeats the section label
 const shortName=t=>{const w=t.replace(/\(.*?\)/g,' ').replace(/^(the\s+)?(system|equipment|supplier|it)?\s*/i,'').replace(/^(should|shall|will|must)\s+(be\s+|have\s+)?(an?\s+|the\s+)?/i,'').split(/[\s,.:;]+/).filter(x=>x&&!/^(a|an|the|of|for|to|in|is|are|be)$/i.test(x)).slice(0,3).join(' ');return w.charAt(0).toUpperCase()+w.slice(1);};
@@ -159,7 +173,7 @@ function tidy(rows,equipment){
     const parts=fix(r.spec).replace(/^The equipment[^:]*:\s*/i,'').split(/:\s+|\s+:/);
     const value=parts.pop(),name=parts.filter(t=>t.length<=40).slice(-2).join(' – ');
     // skip any name already used in this group, or one that only repeats the heading
-    const same=x=>x&&(x===label||out.slice(out.map(o=>o.type).lastIndexOf('group')+1).some(o=>o.name===x));
+    const same=x=>x&&(x===label||label===group&&out.slice(out.map(o=>o.type).lastIndexOf('group')+1).some(o=>o.name===x));
     const short=[name,guess(value),shortName(value)].find(x=>x&&!same(x))||shortName(value)||label;
     item(label,short,name?value:fix(r.spec));
   });
@@ -202,6 +216,17 @@ async function docxText(file){
   }
   return out.join('\n');
 }
+// CHECK: what is in the URS descriptions but not in the output
+function findMissing(source,output){
+  const flat=t=>t.toLowerCase().replace(MARK,'').replace(/(\d)\s*0\s*c\b/g,'$1c').replace(/[^a-z0-9]/g,'');
+  const all=flat(output.join(' '));
+  return source.filter(t=>flat(t)&&!all.includes(flat(t)));
+}
+function missingNumbers(source,output){
+  const nums=t=>(t.replace(/(\d)\s*0\s*C\b/g,'$1 C').replace(/(\d),(?=\d{3})/g,'$1').match(/\d+(\.\d+)?/g)||[]).map(Number);
+  const have=new Set(nums(output.join(' ')));
+  return source.filter(t=>nums(t).some(n=>!have.has(n)));
+}
 // PAGE
 let data;
 const $=id=>document.getElementById(id);
@@ -214,7 +239,14 @@ $('file').onchange=async e=>{
     if(key){
       $('msg').textContent='Gemini is reading the URS. This can take a minute…';
       const part=pdfFile?{inline_data:{mime_type:'application/pdf',data:await toBase64(file)}}:{text:await docxText(file)};
+      const source=[];
+      if(!pdfFile){
+        const zip2=await JSZip.loadAsync(file);
+        const xml=async n=>new DOMParser().parseFromString(await zip2.file(n).async('string'),'application/xml');
+        source.push(...(parseURS(await xml('word/document.xml'),[]).info.source||[]));
+      }
       data=await askGemini(part,key,$('model').value);
+      data.missing=missingNumbers(source,data.items.map(i=>i.name+' '+i.text));
     }else{
     if(/\.pdf$/i.test(file.name)){
       pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -231,6 +263,8 @@ $('file').onchange=async e=>{
       data=parseURS(await xml('word/document.xml'),headers);
     }
     data.items=tidy(data.rows,data.info.name);
+    const found=data.rows.map(r=>r.section!==undefined?r.section:r.req+' '+r.spec);
+    data.missing=findMissing(data.info.source||[],found.concat(data.rows.map(r=>r.spec||'')));
     }
     e.target.value='';
     $('out').innerHTML='';
@@ -245,6 +279,8 @@ $('file').onchange=async e=>{
     });
     $('dl').disabled=!data.items.length;
     $('msg').textContent=data.items.length?data.items.filter(i=>i.type==='item').length+' requirements found. Check every one against the URS, especially numbers and symbols.':'No requirement table found in this file.';
+    if(data.missing&&data.missing.length)$('msg').textContent+=' WARNING, please check these URS lines, they may be missing or changed: '+data.missing.slice(0,10).join(' | ');
+    else if(pdfFile)$('msg').textContent+=' The missing-line check works only for Word files.';
   }catch(err){$('dl').disabled=true;e.target.value='';$('msg').textContent=/Gemini/.test(err.message)?err.message:'Could not read this file. Please use a .docx or .pdf URS.';}
 };
 $('dl').onclick=async()=>{
