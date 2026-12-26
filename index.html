@@ -23,6 +23,7 @@
 @media(max-width:850px){.app{grid-template-columns:205px minmax(0,1fr)}.workspace{padding:25px 22px}.tool-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tool{height:130px;min-height:130px;padding:13px 8px}.tool-icon{width:58px;height:58px}.tool-icon svg{width:29px;height:29px}}
 @media(max-width:680px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:62px auto auto}.topbar{grid-row:1;padding:0 15px;gap:11px}.menu-button{display:grid;flex:none}.brand-mark{width:35px;height:35px}.brand-name{font-size:15px}.brand-sub{font-size:8px}.sidebar{display:none;grid-column:1;grid-row:2;min-height:0;border-right:0;border-bottom:1px solid var(--line);padding:12px 15px}.sidebar.open{display:flex}.sidebar-note{display:none}.workspace{grid-column:1;grid-row:3;padding:19px 15px 25px}.tool-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.tool{height:132px;min-height:132px;padding:14px 8px}.tool-icon{width:60px;height:60px}.tool-icon svg{width:30px;height:30px}.tool-title{font-size:12.5px}}
 @media(max-width:360px){.tool-list{gap:8px}.tool{height:124px;min-height:124px;padding:12px 5px}.tool-icon{width:55px;height:55px}.tool-icon svg{width:27px;height:27px}.tool-title{font-size:11.5px}}
+.app.compact .tool-list{gap:9px;max-width:1000px}.app.compact .tool{height:108px;min-height:108px;padding:10px 8px;gap:8px;border-radius:10px}.app.compact .tool-icon{width:46px;height:46px;border-radius:13px}.app.compact .tool-icon svg{width:24px;height:24px}.app.compact .tool-title{font-size:11.5px}
 </style>
 </head>
 <body>
@@ -54,7 +55,9 @@
 const app=document.getElementById('app'),sidebar=document.getElementById('sidebar'),menuButton=document.getElementById('menuButton'),settingsButton=document.getElementById('settingsButton'),settingsPanel=document.getElementById('settingsPanel'),densityButton=document.getElementById('densityButton'),search=document.getElementById('toolSearch'),tools=[...document.querySelectorAll('.tool')],emptyState=document.getElementById('emptyState');
 menuButton.addEventListener('click',()=>{const open=sidebar.classList.toggle('open');menuButton.setAttribute('aria-expanded',String(open));});
 settingsButton.addEventListener('click',()=>{settingsPanel.classList.toggle('visible');settingsButton.classList.toggle('active',settingsPanel.classList.contains('visible'));});
-densityButton.addEventListener('click',()=>{const compact=app.classList.toggle('compact');densityButton.textContent=compact?'Turn off':'Turn on';densityButton.setAttribute('aria-pressed',String(compact));});
+function applyDensity(compact){app.classList.toggle('compact',compact);densityButton.textContent=compact?'Turn off':'Turn on';densityButton.setAttribute('aria-pressed',String(compact));}
+try{applyDensity(localStorage.getItem('docuworks-density')==='compact');}catch(e){}
+densityButton.addEventListener('click',()=>{const compact=!app.classList.contains('compact');applyDensity(compact);try{localStorage.setItem('docuworks-density',compact?'compact':'comfortable');}catch(e){}});
 search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();let shown=0;tools.forEach(tool=>{const match=(tool.dataset.search+' '+tool.innerText).toLowerCase().includes(q);tool.style.display=match?'flex':'none';if(match)shown++;});emptyState.style.display=shown?'none':'block';});
 </script>
 <script type="module" src="./ai-assistant.js"></script>
