@@ -10,7 +10,7 @@ const SOURCES = [
   {url:ROOT+'/offers/300-minutes-30-days',kind:'minute-detail'},
   {url:ROOT+'/offers/425-minutes-tk-319',kind:'minute-detail'},
   {url:ROOT+'/offers/all-one-minute-pack',kind:'minute-table'},
-  {url:ROOT+'/offers/870-min-30-days-547-tk',kind:'minute-detail'},
+  {url:ROOT+'/offers/voice',kind:'voice-catalog'},
   {url:ROOT+'/offers/820-minutes-tk519',kind:'minute-detail'},
   {url:ROOT+'/offers/15-gb-200-minutes',kind:'detail'},
   {url:ROOT+'/offers/30gb-300m',kind:'detail'},
@@ -97,7 +97,7 @@ function parseMinuteDetail(html,url) {
 
 function parseVoiceCatalog(html,url) {
   const text=clean(html);
-  const re=/(\d[\d,]*)\s*(?:min|minutes)\s*30\s*days\s*(?:at\s*)?(\d[\d,]*)\s*TK/gi;
+  const re=/(\d[\d,]*)\s*(?:min|minutes)[\s\S]{0,35}?30\s*days[\s\S]{0,35}?(?:TK|at)\s*([\d,]+)/gi;
   for (const m of text.matchAll(re)) {
     const minutes=Number(m[1].replace(/,/g,''));
     const price=Number(m[2].replace(/,/g,''));
