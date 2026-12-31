@@ -24,7 +24,7 @@
 <div class="field"><label for="validity">Validity (fixed)</label><input id="validity" value="Exactly 30 days" disabled></div>
 </div>
 <div class="actions"><button class="btn primary" id="findBtn">Find my best deal</button><button class="btn" id="resetNeeds">Reset requirements</button><button class="btn light" id="refreshBtn" type="button">↻ Refresh official GP offers</button><a class="btn" href="https://www.grameenphone.com/personal/plans-offers/offers" target="_blank" rel="noopener">Open GP offers ↗</a></div>
-<div class="notice"><strong>How ranking works:</strong> Only exact 30-day packs are included. The lowest total price that meets both your data and minute requirements wins. Bundles, separate packs, and repeated purchases of the same pack are compared. <br><strong>Number-specific offers:</strong> GP may show special offers only after checking your number. The finder cannot access your private MyGP account. <a href="https://www.grameenphone.com/personal/plans-offers/offers/voice" target="_blank" rel="noopener">Check your number on GP official site ↗</a>, then add any eligible offer to this comparison.</div>
+<div class="notice"><strong>How ranking works:</strong> Only exact 30-day packs are included. The lowest total price that meets both your data and minute requirements wins. If prices tie, the option with more total internet and minutes is preferred. Bundles, separate packs, and repeated purchases of the same pack are compared. <br><strong>Number-specific offers:</strong> GP may show special offers only after checking your number. The finder cannot access your private MyGP account. <a href="https://www.grameenphone.com/personal/plans-offers/offers/voice" target="_blank" rel="noopener">Check your number on GP official site ↗</a>, then add any eligible offer to this comparison.</div>
 </section>
 <section class="panel"><div class="results-head"><div><h2>Best matches</h2><p class="sub">Results update using the offers saved below.</p></div><span class="pill" id="resultCount">0 matches</span></div><div class="results" id="results"><div class="empty">Add current GP offers below, then select “Find my best deal”.</div></div></section>
 <section class="panel">
@@ -92,7 +92,7 @@ function runFinder(){
  search(0,[],0,0,0);
  const unique=new Map();
  for(const c of candidates){const key=c.items.map(x=>x.id).sort().join('|');if(!unique.has(key))unique.set(key,c)}
- const sorted=[...unique.values()].sort((a,b)=>a.price-b.price||((a.data-needD)+(a.minutes-needM)/1000)-((b.data-needD)+(b.minutes-needM)/1000));
+ const sorted=[...unique.values()].sort((a,b)=>a.price-b.price||b.data-a.data||b.minutes-a.minutes);
  $('resultCount').textContent=sorted.length+' matches';
  $('results').innerHTML=sorted.length?sorted.slice(0,12).map((c,i)=>{
   const links=c.items.map(x=>x.source?'<a href="'+esc(x.source)+'" target="_blank" rel="noopener">'+esc(x.name)+'</a>':esc(x.name)).join(' + ');
