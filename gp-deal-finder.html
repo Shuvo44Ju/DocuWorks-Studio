@@ -21,7 +21,7 @@
 <div class="field"><label for="needData">Internet needed (GB)</label><input id="needData" type="number" min="0" step=".1" value="20"></div>
 <div class="field"><label for="needMinutes">Minutes needed</label><input id="needMinutes" type="number" min="0" step="1" value="500"></div>
 <div class="field"><label for="budget">Maximum budget (৳, optional)</label><input id="budget" type="number" min="0" step="1" placeholder="No limit"></div>
-<div class="field"><label for="validity">Validity</label><select id="validity"><option value="30" selected>Exactly 30 days</option><option value="any">Any validity (show separately)</option></select></div>
+<div class="field"><label for="validity">Validity</label><select id="validity"><option value="30" selected>Exactly 30 days</option><option value="any">Any validity</option></select></div>
 </div>
 <div class="actions"><button class="btn primary" id="findBtn">Find my best deal</button><button class="btn" id="resetNeeds">Reset requirements</button></div>
 <div class="notice"><strong>How ranking works:</strong> First, only packages that meet both of your minimum requirements are considered. The lowest total price wins; ties are broken by less unused data/minutes. A bundle can win on its own, or the tool can combine separate internet and minute packs. The tool does not assume that a 28-day pack is a 30-day pack.</div>
@@ -69,7 +69,7 @@ const eligible=offers.filter(o=>!valid||o.days===valid),internet=eligible.filter
 const candidates=[];
 for(const b of bundles){if(b.data>=needD&&b.minutes>=needM)candidates.push({items:[b],data:b.data,minutes:b.minutes,price:b.price})}
 const nets=combos(internet,3).slice(1),mins=combos(minute,3).slice(1);
-for(const n of nets){if(n.data<needD)continue;for(const m of mins){if(m.minutes<needM)continue;candidates.push({items:[...n.items,...m.items],data:n.data,minutes:m.minutes,price:n.price+m.price})}}
+if(needM===0){for(const n of nets){if(n.data>=needD)candidates.push({items:n.items,data:n.data,minutes:0,price:n.price})}}else if(needD===0){for(const m of mins){if(m.minutes>=needM)candidates.push({items:m.items,data:0,minutes:m.minutes,price:m.price})}}else{for(const n of nets){if(n.data<needD)continue;for(const m of mins){if(m.minutes<needM)continue;candidates.push({items:[...n.items,...m.items],data:n.data,minutes:m.minutes,price:n.price+m.price})}}}
 const unique=new Map();for(const c of candidates){if(c.price>budget)continue;const key=c.items.map(x=>x.id).sort().join('|');if(!unique.has(key))unique.set(key,c)}
 const sorted=[...unique.values()].sort((a,b)=>a.price-b.price||((a.data-needD)+(a.minutes-needM)/1000)-((b.data-needD)+(b.minutes-needM)/1000));
 $('resultCount').textContent=sorted.length+' matches';
