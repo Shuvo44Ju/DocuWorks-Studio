@@ -1,6 +1,6 @@
 {
   "source": "Grameenphone official public offer pages",
-  "checkedAt": "2026-12-31T04:34:09.180Z",
+  "checkedAt": "2026-12-31T04:38:40.752Z",
   "offers": [
     {
       "id": "gp-feed-250-minutes",
@@ -99,17 +99,6 @@
       "price": 519,
       "days": 30,
       "source": "https://www.grameenphone.com/personal/plans-offers/offers/all-one-minute-pack",
-      "sourceType": "gp-public"
-    },
-    {
-      "id": "gp-feed-870-minutes",
-      "name": "870 Minutes",
-      "type": "minutes",
-      "data": 0,
-      "minutes": 870,
-      "price": 547,
-      "days": 30,
-      "source": "https://www.grameenphone.com/personal/plans-offers/offers/voice",
       "sourceType": "gp-public"
     },
     {
