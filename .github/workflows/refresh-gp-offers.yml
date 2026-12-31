@@ -1,0 +1,33 @@
+name: Refresh GP public offers
+
+on:
+  schedule:
+    - cron: "15 */12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Refresh official GP catalogue
+        run: node scripts/refresh-gp-offers.mjs
+      - name: Commit catalogue when changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- data/gp-offers.json; then
+            echo "No offer changes detected."
+          else
+            git add data/gp-offers.json
+            git commit -m "Refresh official GP public offers"
+            git push
+          fi
