@@ -5,7 +5,7 @@ const ROOT = 'https://www.grameenphone.com/personal/plans-offers';
 const SOURCES = [
   {url:ROOT+'/internet-packages',kind:'catalog'},
   {url:ROOT+'/internet-packages/bundle-packs',kind:'catalog'},
-  {url:ROOT+'/internet-packages/all-rounder-packs',kind:'catalog'},
+  {url:'https://amp.grameenphone.com/personal/plans-offers/internet-packages/all-rounder-packs',kind:'catalog'},
   {url:ROOT+'/offers/bonus-minute-offer',kind:'minute-table'},
   {url:ROOT+'/offers/300-minutes-30-days',kind:'minute-detail'},
   {url:ROOT+'/offers/425-minutes-tk-319',kind:'minute-detail'},
@@ -84,11 +84,12 @@ function parseMinuteTable(html,url) {
 }
 
 function parseMinuteDetail(html,url) {
+  const text=clean(html);
   const h1=(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)||[,''])[1];
-  const heading=clean(h1)||clean(html).slice(0,120);
-  const minuteMatch=heading.match(/(\d[\d,]*)\s*(?:min|minutes)\b/i);
-  const priceMatch=clean(html).match(/(?:TK|MRP)\s*([\d,]+)/i);
-  if (minuteMatch && priceMatch && /30\s*days/i.test(clean(html))) {
+  const heading=clean(h1);
+  const minuteMatch=heading.match(/(\d[\d,]*)\s*(?:min|minutes)\b/i)||text.match(/(\d[\d,]*)\s*(?:min|minutes)\s*(?:30\s*days|at\s*TK)/i);
+  const priceMatch=heading.match(/(?:TK|MRP)\s*([\d,]+)/i)||text.match(/(?:TK|MRP)\s*([\d,]+)/i);
+  if (minuteMatch && priceMatch && /30\s*days/i.test(text)) {
     const minutes=Number(minuteMatch[1].replace(/,/g,''));
     add({name:minutes+' Minutes',data:0,minutes,price:Number(priceMatch[1].replace(/,/g,'')),days:30,source:url});
   }
@@ -107,11 +108,13 @@ function parseVoiceCatalog(html,url) {
 function parseDetail(html,url) {
   const text=clean(html);
   const title=clean((html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)||[,''])[1]);
-  const dataMatch=title.match(/(\d+(?:\.\d+)?)\s*GB/i);
-  const minuteMatch=title.match(/(\d[\d,]*)\s*Minutes?/i);
-  const priceMatch=text.match(/(?:TK|MRP)\s*([\d,]+)/i);
+  const sourceText=title+' '+text;
+  const dataMatch=sourceText.match(/(\d+(?:\.\d+)?)\s*GB/i);
+  const minuteMatch=sourceText.match(/(\d[\d,]*)\s*Minutes?/i);
+  const priceMatch=sourceText.match(/(?:TK|MRP)\s*([\d,]+)/i);
   if (priceMatch && /30\s*days/i.test(text) && (dataMatch||minuteMatch)) {
-    add({name:title,data:dataMatch?Number(dataMatch[1]):0,minutes:minuteMatch?Number(minuteMatch[1].replace(/,/g,'')):0,price:Number(priceMatch[1].replace(/,/g,'')),days:30,source:url});
+    const name=title || ((dataMatch?dataMatch[1]+' GB':'')+(minuteMatch?' + '+minuteMatch[1]+' Minutes':''));
+    add({name,data:dataMatch?Number(dataMatch[1]):0,minutes:minuteMatch?Number(minuteMatch[1].replace(/,/g,'')):0,price:Number(priceMatch[1].replace(/,/g,'')),days:30,source:url});
   }
 }
 
