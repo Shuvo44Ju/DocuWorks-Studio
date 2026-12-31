@@ -42,7 +42,7 @@ function parseCatalog(html,url) {
   $('*').each((_,el)=>{
     const text=$(el).text().replace(/\s+/g,' ').trim();
     if(text.length<12 || text.length>240) return;
-    const dataMatch=text.match(/(\d+(?:\\.\d+)?)\s*GB/i);
+    const dataMatch=text.match(/(\d+(?:\.\d+)?)\s*GB/i);
     const minuteMatch=text.match(/(\d[\d,]*)\s*Minutes?/i);
     const priceMatch=text.match(/(?:TK|Tk|৳)\s*([\d,]+)/i);
     const validityMatch=text.match(/(?:Validity\s*:?\s*)(\d+)\s*Days/i);
