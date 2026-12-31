@@ -14,21 +14,21 @@
 <body>
 <header class="top"><a class="home" href="./index.html">← Studio Home</a><div class="brand">DocuWorks Studio<small>Built by Shuvo</small></div></header>
 <main class="wrap">
-<section class="hero"><div><div class="eyebrow">Mobile package comparison</div><h1>GP Deal Finder</h1><p>Find the lowest-cost Grameenphone package combination that covers your monthly internet and minute needs for 30 days.</p></div><div class="updated" id="dataStatus">Public offers checked 31 Dec 2026<br>Confirm eligibility in MyGP before buying</div></section>
+<section class="hero"><div><div class="eyebrow">Mobile package comparison</div><h1>GP Deal Finder</h1><p>Find the lowest-cost Grameenphone package combination that covers your monthly internet and minute needs for 30 days.</p></div><div class="updated" id="dataStatus">Loading official GP catalogue…</div></section>
 <section class="panel">
 <h2>Your monthly requirements</h2><p class="sub">Set the minimum amount you need. The finder compares combo packs and separate internet + minute packs.</p>
 <div class="grid">
 <div class="field"><label for="needData">Internet needed (GB)</label><input id="needData" type="number" min="0" step=".1" value="20"></div>
 <div class="field"><label for="needMinutes">Minutes needed</label><input id="needMinutes" type="number" min="0" step="1" value="500"></div>
 <div class="field"><label for="budget">Maximum budget (৳, optional)</label><input id="budget" type="number" min="0" step="1" placeholder="No limit"></div>
-<div class="field"><label for="validity">Validity</label><select id="validity"><option value="30" selected>Exactly 30 days</option><option value="any">Any validity</option></select></div>
+<div class="field"><label for="validity">Validity (fixed)</label><input id="validity" value="Exactly 30 days" disabled></div>
 </div>
-<div class="actions"><button class="btn primary" id="findBtn">Find my best deal</button><button class="btn" id="resetNeeds">Reset requirements</button></div>
+<div class="actions"><button class="btn primary" id="findBtn">Find my best deal</button><button class="btn" id="resetNeeds">Reset requirements</button><button class="btn light" id="refreshBtn" type="button">↻ Refresh official GP offers</button><a class="btn" href="https://www.grameenphone.com/personal/plans-offers/offers" target="_blank" rel="noopener">Open GP offers ↗</a></div>
 <div class="notice"><strong>How ranking works:</strong> First, only packages that meet both of your minimum requirements are considered. The lowest total price wins; ties are broken by less unused data/minutes. A bundle can win on its own, or the tool can combine separate internet and minute packs. The tool does not assume that a 28-day pack is a 30-day pack.</div>
 </section>
 <section class="panel"><div class="results-head"><div><h2>Best matches</h2><p class="sub">Results update using the offers saved below.</p></div><span class="pill" id="resultCount">0 matches</span></div><div class="results" id="results"><div class="empty">Add current GP offers below, then select “Find my best deal”.</div></div></section>
 <section class="panel">
-<div class="results-head"><div><h2>Offer library</h2><p class="sub">Enter the current prices and validity shown by MyGP or Grameenphone's official channels. Nothing is presented as a live GP feed.</p></div><span class="pill" id="packCount">0 offers</span></div>
+<div class="results-head"><div><h2>Offer library</h2><p class="sub">Official public GP offers are refreshed automatically. You can also add your own offers here.</p></div><span class="pill" id="packCount">0 offers</span></div>
 <form id="offerForm">
 <div class="formrow">
 <div class="field"><label for="packName">Pack name</label><input id="packName" required maxlength="70" placeholder="e.g. Internet 30 GB"></div>
@@ -42,7 +42,7 @@
 </form>
 <div class="toolbar" style="margin:18px 0 10px"><input id="packSearch" type="search" placeholder="Search offer library" aria-label="Search offer library"><button class="btn light" id="exportBtn" type="button">Export CSV</button><button class="btn light" id="importBtn" type="button">Import CSV</button><input id="csvFile" class="hidden" type="file" accept=".csv,text/csv" aria-label="Choose offer CSV file"></div>
 <div class="tablewrap"><table><thead><tr><th>Offer</th><th>Type</th><th>Internet</th><th>Minutes</th><th>Price</th><th>Validity</th><th>Actions</th></tr></thead><tbody id="offerRows"><tr><td colspan="7">No offers added yet.</td></tr></tbody></table></div>
-<div class="notice">Starter offers were entered from Grameenphone public pages checked 31 Dec 2026. Open the official offer page to verify each pack. Offers may change or differ by mobile number, prepaid/postpaid status or eligibility. Your edits are saved in this browser using local storage; use Export CSV to back them up.</div>
+<div class="notice"><strong>Automatic catalogue:</strong> The app reads the latest public offer catalogue generated from Grameenphone official pages by a scheduled GitHub update and refreshes this list when opened or when you press Refresh. Only exactly 30-day packs are ranked. Public offers may still have eligibility conditions; offers shown only inside your personal MyGP account are not included. Your own additions are saved in this browser. Use Export CSV to back them up.</div>
 </section>
 <footer class="foot">DocuWorks Studio · Built by Shuvo · GP offers are not affiliated with or endorsed by Grameenphone.</footer>
 </main>
@@ -77,22 +77,52 @@ $('offerForm').addEventListener('submit',e=>{e.preventDefault();const o=readForm
 $('cancelEdit').onclick=clearForm;
 $('offerRows').addEventListener('click',e=>{const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(edit){const o=offers.find(x=>x.id===edit.dataset.edit);if(!o)return;editing=o.id;for(const k of ['name','type','data','minutes','price','days'])$('pack'+k[0].toUpperCase()+k.slice(1)).value=o[k];$('savePack').textContent='Save changes';$('cancelEdit').classList.remove('hidden');$('packName').focus()}if(del&&confirm('Delete this offer?')){offers=offers.filter(x=>x.id!==del.dataset.delete);save();runFinder()}});
 function combos(list,maxCount=3){let out=[{items:[],data:0,minutes:0,price:0}];for(const o of list){const prev=out.slice();for(const c of prev){if(c.items.length>=maxCount)continue;out.push({items:[...c.items,o],data:c.data+o.data,minutes:c.minutes+o.minutes,price:c.price+o.price})}}return out}
-function runFinder(){const needD=Math.max(0,Number($('needData').value)||0),needM=Math.max(0,Number($('needMinutes').value)||0),budget=$('budget').value===''?Infinity:Number($('budget').value),valid=$('validity').value==='30'?30:null;
-const eligible=offers.filter(o=>!valid||o.days===valid),internet=eligible.filter(o=>o.data>0&&o.minutes===0),minute=eligible.filter(o=>o.minutes>0&&o.data===0),bundles=eligible.filter(o=>o.data>0&&o.minutes>0);
-const candidates=[];
-for(const b of bundles){if(b.data>=needD&&b.minutes>=needM)candidates.push({items:[b],data:b.data,minutes:b.minutes,price:b.price})}
-const nets=combos(internet,3).slice(1),mins=combos(minute,3).slice(1);
-if(needM===0){for(const n of nets){if(n.data>=needD)candidates.push({items:n.items,data:n.data,minutes:0,price:n.price})}}else if(needD===0){for(const m of mins){if(m.minutes>=needM)candidates.push({items:m.items,data:0,minutes:m.minutes,price:m.price})}}else{for(const n of nets){if(n.data<needD)continue;for(const m of mins){if(m.minutes<needM)continue;candidates.push({items:[...n.items,...m.items],data:n.data,minutes:m.minutes,price:n.price+m.price})}}}
-const unique=new Map();for(const c of candidates){if(c.price>budget)continue;const key=c.items.map(x=>x.id).sort().join('|');if(!unique.has(key))unique.set(key,c)}
-const sorted=[...unique.values()].sort((a,b)=>a.price-b.price||((a.data-needD)+(a.minutes-needM)/1000)-((b.data-needD)+(b.minutes-needM)/1000));
-$('resultCount').textContent=sorted.length+' matches';
-$('results').innerHTML=sorted.length?sorted.slice(0,12).map((c,i)=>'<article class="deal '+(i===0?'best':'')+'"><div><h3>'+(i===0?'Best-value match':'Option '+(i+1))+(i===0?'<span class="tag">LOWEST COST</span>':'')+'</h3><p>'+c.items.map(x=>esc(x.name)+' ('+x.days+' days)').join(' + ')+'</p><div class="stats"><span class="stat">'+c.data.toLocaleString()+' GB internet</span><span class="stat">'+c.minutes.toLocaleString()+' minutes</span><span class="stat">'+(c.data-needD).toLocaleString()+' GB extra</span><span class="stat">'+(c.minutes-needM).toLocaleString()+' extra minutes</span></div></div><div class="price">'+money(c.price)+'<small>total package cost</small></div></article>').join(''):'<div class="empty">'+(offers.length?'No saved offer combination meets both requirements, the validity filter and your budget. Add more offers or adjust your requirements.':'Add current offers in the Offer Library to calculate your best 30-day deal.')+'</div>'}
-$('findBtn').onclick=runFinder;$('resetNeeds').onclick=()=>{$('needData').value=20;$('needMinutes').value=500;$('budget').value='';$('validity').value='30';runFinder()};
+function runFinder(){
+ const needD=Math.max(0,Number($('needData').value)||0),needM=Math.max(0,Number($('needMinutes').value)||0);
+ const budget=$('budget').value===''?Infinity:Number($('budget').value);
+ const eligible=offers.filter(o=>Number(o.days)===30&&validOffer(o));
+ const candidates=[],maxPacks=4;
+ if(needD===0&&needM===0)candidates.push({items:[],data:0,minutes:0,price:0});
+ function search(start,items,data,minutes,price){
+  if(price>budget||items.length>maxPacks)return;
+  if(items.length&&data>=needD&&minutes>=needM){candidates.push({items:items.slice(),data,minutes,price});return}
+  if(items.length===maxPacks)return;
+  for(let i=start;i<eligible.length;i++){const o=eligible[i];search(i+1,[...items,o],data+Number(o.data),minutes+Number(o.minutes),price+Number(o.price))}
+ }
+ search(0,[],0,0,0);
+ const unique=new Map();
+ for(const c of candidates){const key=c.items.map(x=>x.id).sort().join('|');if(!unique.has(key))unique.set(key,c)}
+ const sorted=[...unique.values()].sort((a,b)=>a.price-b.price||((a.data-needD)+(a.minutes-needM)/1000)-((b.data-needD)+(b.minutes-needM)/1000));
+ $('resultCount').textContent=sorted.length+' matches';
+ $('results').innerHTML=sorted.length?sorted.slice(0,12).map((c,i)=>{
+  const links=c.items.map(x=>x.source?'<a href="'+esc(x.source)+'" target="_blank" rel="noopener">'+esc(x.name)+'</a>':esc(x.name)).join(' + ');
+  return '<article class="deal '+(i===0?'best':'')+'"><div><h3>'+(i===0?'Best-value match':'Option '+(i+1))+(i===0?'<span class="tag">LOWEST COST</span>':'')+'</h3><p>'+(links||'No package required')+'</p><div class="stats"><span class="stat">'+c.data.toLocaleString()+' GB internet</span><span class="stat">'+c.minutes.toLocaleString()+' minutes</span><span class="stat">'+(c.data-needD).toLocaleString()+' GB extra</span><span class="stat">'+(c.minutes-needM).toLocaleString()+' extra minutes</span></div></div><div class="price">'+money(c.price)+'<small>total package cost</small></div></article>';
+ }).join(''):'<div class="empty">No combination of up to four saved 30-day offers meets both requirements and your budget. Refresh the GP catalogue, add an eligible offer, or adjust your requirements.</div>';
+}
+$('findBtn').onclick=runFinder;$('resetNeeds').onclick=()=>{$('needData').value=20;$('needMinutes').value=500;$('budget').value='';runFinder()};
 $('packSearch').oninput=renderOffers;
 $('exportBtn').onclick=()=>{const head=['name','type','data','minutes','price','days'];const csv=[head.join(','),...offers.map(o=>head.map(k=>'"'+String(o[k]).replace(/"/g,'""')+'"').join(','))].join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'gp-offers.csv')};
 function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('importBtn').onclick=()=>$('csvFile').click();
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const text=await f.text(),lines=text.split(/\r?\n/).filter(Boolean),head=lines.shift().split(',').map(x=>x.trim().toLowerCase());const ix=k=>head.indexOf(k);const parsed=lines.map((line,i)=>{const vals=line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)||[];const cells=vals.map(x=>x.replace(/,$/,'').replace(/^"/,'').replace(/"$/,'').replace(/""/g,'"'));const o={name:cells[ix('name')]||'',type:cells[ix('type')]||'',data:Number(cells[ix('data')]),minutes:Number(cells[ix('minutes')]),price:Number(cells[ix('price')]),days:Number(cells[ix('days')])};return validOffer(o)?{...o,id:'csv-'+Date.now()+'-'+i}:null}).filter(Boolean);if(!parsed.length)throw Error('No valid rows. CSV headers must be name,type,data,minutes,price,days.');offers.push(...parsed);save();runFinder();alert(parsed.length+' offers imported.')}catch(err){alert(err.message||'Could not import CSV.')}e.target.value=''};
+async function refreshOfficialOffers(){
+ const btn=$('refreshBtn'),status=$('dataStatus');
+ if(btn){btn.disabled=true;btn.textContent='Refreshing…'}
+ status.textContent='Checking the latest published GP catalogue…';
+ try{
+  const response=await fetch('./data/gp-offers.json?refresh='+Date.now(),{cache:'no-store'});
+  if(!response.ok)throw new Error('Catalogue file is not available yet.');
+  const payload=await response.json(),remote=Array.isArray(payload.offers)?payload.offers:[];
+  const fresh=remote.filter(validOffer).map(o=>({...o,sourceType:'gp-public'}));
+  if(!fresh.length)throw new Error('The published catalogue did not contain valid offers.');
+  const personal=offers.filter(o=>!String(o.id||'').startsWith('gp-seed-')&&o.sourceType!=='gp-public');
+  offers=[...fresh,...personal];localStorage.setItem(KEY,JSON.stringify(offers));
+  renderOffers();runFinder();refreshOfficialOffers();$('refreshBtn').addEventListener('click',refreshOfficialOffers);
+  const checked=payload.checkedAt?new Date(payload.checkedAt):null;
+  status.textContent='Official public offers: '+fresh.length+' · Last checked '+(checked&&!isNaN(checked)?checked.toLocaleString():'date unavailable');
+ }catch(err){status.textContent='Could not refresh catalogue · Showing last saved offers';console.warn('GP offer refresh:',err)}
+ finally{if(btn){btn.disabled=false;btn.textContent='↻ Refresh official GP offers'}}
+}
 renderOffers();runFinder();
 </script>
 </body></html>
