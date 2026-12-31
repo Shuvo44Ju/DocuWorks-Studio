@@ -14,7 +14,7 @@
 <body>
 <header class="top"><a class="home" href="./index.html">← Studio Home</a><div class="brand">DocuWorks Studio<small>Built by Shuvo</small></div></header>
 <main class="wrap">
-<section class="hero"><div><div class="eyebrow">Mobile package comparison</div><h1>GP Deal Finder</h1><p>Find the lowest-cost Grameenphone package combination that covers your monthly internet and minute needs for 30 days.</p></div><div class="updated" id="dataStatus">Offer list is user-managed</div></section>
+<section class="hero"><div><div class="eyebrow">Mobile package comparison</div><h1>GP Deal Finder</h1><p>Find the lowest-cost Grameenphone package combination that covers your monthly internet and minute needs for 30 days.</p></div><div class="updated" id="dataStatus">Public offers checked 31 Dec 2026<br>Confirm eligibility in MyGP before buying</div></section>
 <section class="panel">
 <h2>Your monthly requirements</h2><p class="sub">Set the minimum amount you need. The finder compares combo packs and separate internet + minute packs.</p>
 <div class="grid">
@@ -42,7 +42,7 @@
 </form>
 <div class="toolbar" style="margin:18px 0 10px"><input id="packSearch" type="search" placeholder="Search offer library" aria-label="Search offer library"><button class="btn light" id="exportBtn" type="button">Export CSV</button><button class="btn light" id="importBtn" type="button">Import CSV</button><input id="csvFile" class="hidden" type="file" accept=".csv,text/csv" aria-label="Choose offer CSV file"></div>
 <div class="tablewrap"><table><thead><tr><th>Offer</th><th>Type</th><th>Internet</th><th>Minutes</th><th>Price</th><th>Validity</th><th>Actions</th></tr></thead><tbody id="offerRows"><tr><td colspan="7">No offers added yet.</td></tr></tbody></table></div>
-<div class="notice">Data is saved in this browser on this device using local storage. Use Export CSV to back it up or move it to another browser. For accuracy, verify offer price, validity and eligibility before purchasing; personalized offers may differ by number.</div>
+<div class="notice">Starter offers were entered from Grameenphone public pages checked 31 Dec 2026. Open the official offer page to verify each pack. Offers may change or differ by mobile number, prepaid/postpaid status or eligibility. Your edits are saved in this browser using local storage; use Export CSV to back them up.</div>
 </section>
 <footer class="foot">DocuWorks Studio · Built by Shuvo · GP offers are not affiliated with or endorsed by Grameenphone.</footer>
 </main>
@@ -51,7 +51,20 @@
 const KEY='docuworks-gp-deal-finder-v1';
 let offers=load(),editing=null;
 const $=id=>document.getElementById(id);
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}}
+const SEED_OFFERS=[
+{name:'2 GB + 350 Minutes',type:'combo',data:2,minutes:350,price:299,days:30,id:'gp-seed-2gb-350m',source:'https://www.grameenphone.com/personal/plans-offers/offers/2-gb-350-minutes'},
+{name:'8 GB + 150 Minutes',type:'combo',data:8,minutes:150,price:398,days:30,id:'gp-seed-8gb-150m',source:'https://www.grameenphone.com/personal/plans-offers/offers/8-gb-150-minutes'},
+{name:'30 GB + 300 Minutes',type:'combo',data:30,minutes:300,price:598,days:30,id:'gp-seed-30gb-300m',source:'https://www.grameenphone.com/personal/plans-offers/offers/30gb-300m'},
+{name:'30 GB + 500 Minutes',type:'combo',data:30,minutes:500,price:699,days:30,id:'gp-seed-30gb-500m',source:'https://www.grameenphone.com/personal/plans-offers/internet-packages/bundle-packs'},
+{name:'60 GB + 1500 Minutes',type:'combo',data:60,minutes:1500,price:999,days:30,id:'gp-seed-60gb-1500m',source:'https://www.grameenphone.com/personal/plans-offers/internet-packages/bundle-packs'},
+{name:'70 GB Internet',type:'internet',data:70,minutes:0,price:698,days:30,id:'gp-seed-70gb',source:'https://www.grameenphone.com/personal/plans-offers/internet-packages'},
+{name:'40 GB Internet',type:'internet',data:40,minutes:0,price:599,days:30,id:'gp-seed-40gb',source:'https://www.grameenphone.com/personal/plans-offers/internet-packages'},
+{name:'100 GB Internet',type:'internet',data:100,minutes:0,price:798,days:30,id:'gp-seed-100gb',source:'https://www.grameenphone.com/personal/plans-offers/internet-packages'},
+{name:'300 Minutes',type:'minutes',data:0,minutes:300,price:259,days:30,id:'gp-seed-300m',source:'https://www.grameenphone.com/personal/plans-offers/offers/300-minutes-30-days'},
+{name:'425 Minutes',type:'minutes',data:0,minutes:425,price:319,days:30,id:'gp-seed-425m',source:'https://www.grameenphone.com/personal/plans-offers/offers/425-minutes-tk-319'},
+{name:'500 Minutes (bonus offer)',type:'minutes',data:0,minutes:500,price:339,days:30,id:'gp-seed-500m',source:'https://www.grameenphone.com/personal/plans-offers/offers/bonus-minute-offer'}
+];
+function load(){try{const raw=localStorage.getItem(KEY);if(raw===null){localStorage.setItem(KEY,JSON.stringify(SEED_OFFERS));return SEED_OFFERS.slice()}const v=JSON.parse(raw);return Array.isArray(v)?v:[]}catch{return SEED_OFFERS.slice()}}
 function save(){localStorage.setItem(KEY,JSON.stringify(offers));renderOffers()}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(n){return '৳'+Number(n).toLocaleString('en-BD',{maximumFractionDigits:2})}
