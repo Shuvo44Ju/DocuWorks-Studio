@@ -117,12 +117,12 @@ async function refreshOfficialOffers(){
   if(!fresh.length)throw new Error('The published catalogue did not contain valid offers.');
   const personal=offers.filter(o=>!String(o.id||'').startsWith('gp-seed-')&&o.sourceType!=='gp-public');
   offers=[...fresh,...personal];localStorage.setItem(KEY,JSON.stringify(offers));
-  renderOffers();runFinder();refreshOfficialOffers();$('refreshBtn').addEventListener('click',refreshOfficialOffers);
+  renderOffers();runFinder();
   const checked=payload.checkedAt?new Date(payload.checkedAt):null;
   status.textContent='Official public offers: '+fresh.length+' · Last checked '+(checked&&!isNaN(checked)?checked.toLocaleString():'date unavailable');
  }catch(err){status.textContent='Could not refresh catalogue · Showing last saved offers';console.warn('GP offer refresh:',err)}
  finally{if(btn){btn.disabled=false;btn.textContent='↻ Refresh official GP offers'}}
 }
-renderOffers();runFinder();
+renderOffers();runFinder();refreshOfficialOffers();$('refreshBtn').addEventListener('click',refreshOfficialOffers);
 </script>
 </body></html>
