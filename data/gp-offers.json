@@ -131,6 +131,26 @@
       "price": 259,
       "days": 30,
       "source": "https://www.grameenphone.com/personal/plans-offers/offers/300-minutes-30-days"
+    },
+    {
+      "id": "gp-feed-870m",
+      "name": "870 Minutes",
+      "type": "minutes",
+      "data": 0,
+      "minutes": 870,
+      "price": 547,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/voice"
+    },
+    {
+      "id": "gp-feed-1020m",
+      "name": "1020 Minutes",
+      "type": "minutes",
+      "data": 0,
+      "minutes": 1020,
+      "price": 639,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/all-one-minute-pack"
     }
   ]
 }
