@@ -40,12 +40,12 @@ function parseCatalog(html,url) {
   const $=load(html);
   const seen=new Set();
   $('*').each((_,el)=>{
-    const text=$(el).text().replace(/\\s+/g,' ').trim();
+    const text=$(el).text().replace(/\s+/g,' ').trim();
     if(text.length<12 || text.length>240) return;
-    const dataMatch=text.match(/(\\d+(?:\\.\\d+)?)\\s*GB/i);
-    const minuteMatch=text.match(/(\\d[\\d,]*)\\s*Minutes?/i);
-    const priceMatch=text.match(/(?:TK|Tk|৳)\\s*([\\d,]+)/i);
-    const validityMatch=text.match(/(?:Validity\\s*:?\\s*)(\\d+)\\s*Days/i);
+    const dataMatch=text.match(/(\d+(?:\\.\d+)?)\s*GB/i);
+    const minuteMatch=text.match(/(\d[\d,]*)\s*Minutes?/i);
+    const priceMatch=text.match(/(?:TK|Tk|৳)\s*([\d,]+)/i);
+    const validityMatch=text.match(/(?:Validity\s*:?\s*)(\d+)\s*Days/i);
     if(!dataMatch || !priceMatch || !validityMatch || Number(validityMatch[1])!==30) return;
     const data=Number(dataMatch[1]);
     const minutes=minuteMatch?Number(minuteMatch[1].replace(/,/g,'')):0;
