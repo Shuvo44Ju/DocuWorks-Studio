@@ -1,0 +1,136 @@
+{
+  "source": "Grameenphone official public offer pages",
+  "checkedAt": "2026-12-31T08:00:00+06:00",
+  "offers": [
+    {
+      "id": "gp-feed-2gb-350m",
+      "name": "2 GB + 350 Minutes",
+      "type": "combo",
+      "data": 2,
+      "minutes": 350,
+      "price": 299,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/2-gb-350-minutes"
+    },
+    {
+      "id": "gp-feed-8gb-150m",
+      "name": "8 GB + 150 Minutes",
+      "type": "combo",
+      "data": 8,
+      "minutes": 150,
+      "price": 398,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/8-gb-150-minutes"
+    },
+    {
+      "id": "gp-feed-30gb-300m",
+      "name": "30 GB + 300 Minutes",
+      "type": "combo",
+      "data": 30,
+      "minutes": 300,
+      "price": 598,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/30gb-300m"
+    },
+    {
+      "id": "gp-feed-30gb-500m",
+      "name": "30 GB + 500 Minutes",
+      "type": "combo",
+      "data": 30,
+      "minutes": 500,
+      "price": 699,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/30gb-500m"
+    },
+    {
+      "id": "gp-feed-60gb-1500m",
+      "name": "60 GB + 1500 Minutes",
+      "type": "combo",
+      "data": 60,
+      "minutes": 1500,
+      "price": 999,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/60-gb-1500-minutes"
+    },
+    {
+      "id": "gp-feed-20gb",
+      "name": "20 GB Internet",
+      "type": "internet",
+      "data": 20,
+      "minutes": 0,
+      "price": 499,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/internet-packages"
+    },
+    {
+      "id": "gp-feed-70gb",
+      "name": "70 GB Internet",
+      "type": "internet",
+      "data": 70,
+      "minutes": 0,
+      "price": 698,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/internet-packages"
+    },
+    {
+      "id": "gp-feed-40gb",
+      "name": "40 GB Internet",
+      "type": "internet",
+      "data": 40,
+      "minutes": 0,
+      "price": 599,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/internet-packages"
+    },
+    {
+      "id": "gp-feed-100gb",
+      "name": "100 GB Internet",
+      "type": "internet",
+      "data": 100,
+      "minutes": 0,
+      "price": 798,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/internet-packages"
+    },
+    {
+      "id": "gp-feed-250m",
+      "name": "250 Minutes",
+      "type": "minutes",
+      "data": 0,
+      "minutes": 250,
+      "price": 228,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/bonus-minute-offer"
+    },
+    {
+      "id": "gp-feed-330m",
+      "name": "330 Minutes",
+      "type": "minutes",
+      "data": 0,
+      "minutes": 330,
+      "price": 268,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/bonus-minute-offer"
+    },
+    {
+      "id": "gp-feed-500m",
+      "name": "500 Minutes",
+      "type": "minutes",
+      "data": 0,
+      "minutes": 500,
+      "price": 339,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/bonus-minute-offer"
+    },
+    {
+      "id": "gp-feed-300m",
+      "name": "300 Minutes",
+      "type": "minutes",
+      "data": 0,
+      "minutes": 300,
+      "price": 259,
+      "days": 30,
+      "source": "https://www.grameenphone.com/personal/plans-offers/offers/300-minutes-30-days"
+    }
+  ]
+}
