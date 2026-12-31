@@ -14,19 +14,20 @@
 <body>
 <header class="top"><a class="home" href="./index.html">← Studio Home</a><div class="brand">DocuWorks Studio<small>Built by Shuvo</small></div></header>
 <main class="wrap">
-<section class="hero"><div><div class="eyebrow">Mobile package comparison</div><h1>GP Deal Finder</h1><p>Find the lowest-cost Grameenphone package combination that covers your monthly internet and minute needs for 30 days.</p></div><div class="updated" id="dataStatus">Loading official GP catalogue…</div></section>
+<section class="hero"><div><div class="eyebrow">Mobile package comparison</div><h1>GP Deal Finder</h1><p>Check the offers GP makes available to your SIM, then compare every offer with exactly 30 days of validity.</p></div><div class="updated" id="dataStatus">Loading official GP catalogue…</div></section>
 <section class="panel">
-<h2>Your monthly requirements</h2><p class="sub">Set the minimum amount you need. The finder compares combo packs and separate internet + minute packs.</p>
-<div class="grid">
-<div class="field"><label for="needData">Internet needed (GB)</label><input id="needData" type="number" min="0" step=".1" value="20"></div>
-<div class="field"><label for="needMinutes">Minutes needed</label><input id="needMinutes" type="number" min="0" step="1" value="500"></div>
-<div class="field"><label for="budget">Maximum budget (৳, optional)</label><input id="budget" type="number" min="0" step="1" placeholder="No limit"></div>
-<div class="field"><label for="validity">Validity (fixed)</label><input id="validity" value="Exactly 30 days" disabled></div>
+<h2>Check offers for your GP number</h2>
+<p class="sub">Enter your number here, then verify it on Grameenphone's official offer checker. This page does not send or save your number.</p>
+<div class="grid" style="grid-template-columns:minmax(0,1fr) auto;align-items:end">
+<div class="field"><label for="gpNumber">Grameenphone mobile number</label><input id="gpNumber" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="01XXXXXXXXX" aria-describedby="numberHelp"></div>
+<div class="actions" style="margin:0"><button class="btn primary" id="openGpChecker" type="button">Copy number &amp; open GP checker ↗</button></div>
 </div>
-<div class="actions"><button class="btn primary" id="findBtn">Find my best deal</button><button class="btn" id="resetNeeds">Reset requirements</button><button class="btn light" id="refreshBtn" type="button">↻ Refresh official GP offers</button><a class="btn" href="https://www.grameenphone.com/personal/plans-offers/offers" target="_blank" rel="noopener">Open GP offers ↗</a></div>
-<div class="notice"><strong>How ranking works:</strong> Only exact 30-day packs are included. The lowest total price that meets both your data and minute requirements wins. If prices tie, the option with more total internet and minutes is preferred. Bundles, separate packs, and repeated purchases of the same pack are compared. <br><strong>Number-specific offers:</strong> GP may show special offers only after checking your number. The finder cannot access your private MyGP account. <a href="https://www.grameenphone.com/personal/plans-offers/offers/voice" target="_blank" rel="noopener">Check your number on GP official site ↗</a>, then add any eligible offer to this comparison.</div>
+<div class="notice" id="numberHelp"><strong>Privacy:</strong> Your number is only copied to your clipboard to make pasting easier. It is not sent to DocuWorks, stored in this browser, or added to a URL. Enter it on GP's official website and complete any verification GP requires.</div>
+<div style="margin-top:16px"><div class="field"><label for="pasteMyOffers">Paste the offers GP shows for your number</label><textarea id="pasteMyOffers" rows="4" style="width:100%;border:1px solid #dce4ef;border-radius:9px;padding:11px;font:inherit;resize:vertical" placeholder="Example:&#10;15 GB + 350 Minutes at TK 598 - 30 Days&#10;870 Min 30 Days at 547 TK&#10;Only offers with exactly 30 days validity will be imported."></textarea></div>
+<div class="actions"><button class="btn primary" id="importMyOffers" type="button">Import my checked offers</button><button class="btn light" id="refreshBtn" type="button">↻ Refresh public GP offers</button><a class="btn" href="https://www.grameenphone.com/personal/plans-offers/offers" target="_blank" rel="noopener">Open GP offers ↗</a></div></div>
+<div class="notice"><strong>Important:</strong> GP's official page provides a number-specific “Check My Offers” option. This app cannot query GP's private eligibility system directly without an official GP integration. After GP displays your offers, paste the offer text here. The app will import only clearly identifiable offers with exactly 30-day validity and rank your checked offers from lowest price upward.</div>
 </section>
-<section class="panel"><div class="results-head"><div><h2>Best matches</h2><p class="sub">Results update using the offers saved below.</p></div><span class="pill" id="resultCount">0 matches</span></div><div class="results" id="results"><div class="empty">Add current GP offers below, then select “Find my best deal”.</div></div></section>
+<section class="panel"><div class="results-head"><div><h2>Your checked 30-day offers</h2><p class="sub">Only offers you imported from your GP number check appear here. Lowest price is shown first.</p></div><span class="pill" id="resultCount">0 offers</span></div><div class="results" id="results"><div class="empty">Check your number on GP's official website, then paste the offers above.</div></div></section>
 <section class="panel">
 <div class="results-head"><div><h2>Offer library</h2><p class="sub">Official public GP offers are refreshed automatically. You can also add your own offers here.</p></div><span class="pill" id="packCount">0 offers</span></div>
 <form id="offerForm">
@@ -70,36 +71,22 @@ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function money(n){return '৳'+Number(n).toLocaleString('en-BD',{maximumFractionDigits:2})}
 function typeName(t){return t==='internet'?'Internet':t==='minutes'?'Minutes':'Combo'}
 function renderOffers(){const q=$('packSearch').value.trim().toLowerCase();const rows=offers.filter(o=>(o.name+' '+typeName(o.type)).toLowerCase().includes(q));$('packCount').textContent=offers.length+' offers';$('offerRows').innerHTML=rows.length?rows.map(o=>'<tr><td><strong>'+esc(o.name)+'</strong>'+(o.source?'<br><a href="'+esc(o.source)+'" target="_blank" rel="noopener" style="font-size:10px;color:#2458d3">Official GP details ↗</a>':'')+'</td><td><span class="pill">'+typeName(o.type)+'</span></td><td>'+o.data+' GB</td><td>'+o.minutes+'</td><td>'+money(o.price)+'</td><td>'+o.days+' days</td><td><button class="btn" data-edit="'+o.id+'" type="button">Edit</button> <button class="btn danger" data-delete="'+o.id+'" type="button">Delete</button></td></tr>').join(''):'<tr><td colspan="7">No matching offers.</td></tr>'}
-function readForm(){return{name:$('packName').value.trim(),type:$('packType').value,data:Number($('packData').value),minutes:Number($('packMinutes').value),price:Number($('packPrice').value),days:30}}
+function readForm(){return{name:$('packName').value.trim(),type:$('packType').value,data:Number($('packData').value),minutes:Number($('packMinutes').value),price:Number($('packPrice').value),days:30,sourceType:'my-offer'}}
 function validOffer(o){return o.name&&['internet','minutes','combo'].includes(o.type)&&Number.isFinite(o.data)&&o.data>=0&&Number.isFinite(o.minutes)&&o.minutes>=0&&Number.isFinite(o.price)&&o.price>0&&Number(o.days)===30&&((o.type==='internet'&&o.data>0&&o.minutes===0)||(o.type==='minutes'&&o.minutes>0&&o.data===0)||(o.type==='combo'&&(o.data>0||o.minutes>0)))}
 function clearForm(){editing=null;$('offerForm').reset();$('packData').value='0';$('packMinutes').value='0';$('packDays').value='Exactly 30 days';$('savePack').textContent='Add offer';$('cancelEdit').classList.add('hidden')}
-$('offerForm').addEventListener('submit',e=>{e.preventDefault();const o=readForm();if(!validOffer(o)){alert('Check the pack type and quantities. Internet packs need GB only, minute packs need minutes only, and combo packs need at least one allowance.');return}if(editing){offers=offers.map(x=>x.id===editing?{...x,...o,id:editing}:x)}else offers.push({...o,id:crypto.randomUUID?crypto.randomUUID():String(Date.now())});save();clearForm();runFinder()});
+$('offerForm').addEventListener('submit',e=>{e.preventDefault();const o=readForm();if(!validOffer(o)){alert('Check the pack type and quantities. Internet packs need GB only, minute packs need minutes only, and combo packs need at least one allowance.');return}if(editing){offers=offers.map(x=>x.id===editing?{...x,...o,id:editing}:x)}else offers.push({...o,id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),sourceType:'my-offer'});save();clearForm();runFinder()});
 $('cancelEdit').onclick=clearForm;
 $('offerRows').addEventListener('click',e=>{const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(edit){const o=offers.find(x=>x.id===edit.dataset.edit);if(!o)return;editing=o.id;for(const k of ['name','type','data','minutes','price'])$('pack'+k[0].toUpperCase()+k.slice(1)).value=o[k];$('savePack').textContent='Save changes';$('cancelEdit').classList.remove('hidden');$('packName').focus()}if(del&&confirm('Delete this offer?')){offers=offers.filter(x=>x.id!==del.dataset.delete);save();runFinder()}});
 function combos(list,maxCount=3){let out=[{items:[],data:0,minutes:0,price:0}];for(const o of list){const prev=out.slice();for(const c of prev){if(c.items.length>=maxCount)continue;out.push({items:[...c.items,o],data:c.data+o.data,minutes:c.minutes+o.minutes,price:c.price+o.price})}}return out}
+function isPersonalOffer(o){return o.sourceType==='my-offer'||(!o.sourceType&&!String(o.id||'').startsWith('gp-seed-')&&!String(o.id||'').startsWith('gp-feed-'))}
 function runFinder(){
- const needD=Math.max(0,Number($('needData').value)||0),needM=Math.max(0,Number($('needMinutes').value)||0);
- const budget=$('budget').value===''?Infinity:Number($('budget').value);
- const eligible=offers.filter(o=>Number(o.days)===30&&validOffer(o));
- const candidates=[],maxPacks=4;
- if(needD===0&&needM===0)candidates.push({items:[],data:0,minutes:0,price:0});
- function search(start,items,data,minutes,price){
-  if(price>budget||items.length>maxPacks)return;
-  if(items.length&&data>=needD&&minutes>=needM){candidates.push({items:items.slice(),data,minutes,price});return}
-  if(items.length===maxPacks)return;
-  for(let i=start;i<eligible.length;i++){const o=eligible[i];search(i,[...items,o],data+Number(o.data),minutes+Number(o.minutes),price+Number(o.price))}
- }
- search(0,[],0,0,0);
- const unique=new Map();
- for(const c of candidates){const key=c.items.map(x=>x.id).sort().join('|');if(!unique.has(key))unique.set(key,c)}
- const sorted=[...unique.values()].sort((a,b)=>a.price-b.price||b.data-a.data||b.minutes-a.minutes);
- $('resultCount').textContent=sorted.length+' matches';
- $('results').innerHTML=sorted.length?sorted.slice(0,12).map((c,i)=>{
-  const links=c.items.map(x=>x.source?'<a href="'+esc(x.source)+'" target="_blank" rel="noopener">'+esc(x.name)+'</a>':esc(x.name)).join(' + ');
-  return '<article class="deal '+(i===0?'best':'')+'"><div><h3>'+(i===0?'Best-value match':'Option '+(i+1))+(i===0?'<span class="tag">LOWEST COST</span>':'')+'</h3><p>'+(links||'No package required')+'</p><div class="stats"><span class="stat">'+c.data.toLocaleString()+' GB internet</span><span class="stat">'+c.minutes.toLocaleString()+' minutes</span><span class="stat">'+(c.data-needD).toLocaleString()+' GB extra</span><span class="stat">'+(c.minutes-needM).toLocaleString()+' extra minutes</span></div></div><div class="price">'+money(c.price)+'<small>total package cost</small></div></article>';
- }).join(''):'<div class="empty">No combination of up to four saved 30-day offers meets both requirements and your budget. Refresh the GP catalogue, add an eligible offer, or adjust your requirements.</div>';
+ const sorted=offers.filter(o=>isPersonalOffer(o)&&validOffer(o)).sort((a,b)=>a.price-b.price||b.data-a.data||b.minutes-a.minutes);
+ $('resultCount').textContent=sorted.length+' offers';
+ $('results').innerHTML=sorted.length?sorted.map((o,i)=>{
+  const detail=[o.data?o.data.toLocaleString()+' GB internet':null,o.minutes?o.minutes.toLocaleString()+' minutes':null].filter(Boolean).join(' + ');
+  return '<article class="deal '+(i===0?'best':'')+'"><div><h3>'+esc(o.name)+(i===0?'<span class="tag">LOWEST PRICE</span>':'')+'</h3><p>'+esc(detail)+' · Exactly 30 days · Checked by you on GP</p></div><div class="price">'+money(o.price)+'<small>offer price</small></div></article>';
+ }).join(''):'<div class="empty">No checked personal offers yet. Open GP’s official offer checker, verify your number, then paste the offers above.</div>';
 }
-$('findBtn').onclick=runFinder;$('resetNeeds').onclick=()=>{$('needData').value=20;$('needMinutes').value=500;$('budget').value='';runFinder()};
 $('packSearch').oninput=renderOffers;
 $('exportBtn').onclick=()=>{const head=['name','type','data','minutes','price','days'];const csv=[head.join(','),...offers.map(o=>head.map(k=>'"'+String(o[k]).replace(/"/g,'""')+'"').join(','))].join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'gp-offers.csv')};
 function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -115,7 +102,7 @@ async function refreshOfficialOffers(){
   const payload=await response.json(),remote=Array.isArray(payload.offers)?payload.offers:[];
   const fresh=remote.filter(validOffer).map(o=>({...o,sourceType:'gp-public'}));
   if(!fresh.length)throw new Error('The published catalogue did not contain valid offers.');
-  const personal=offers.filter(o=>!String(o.id||'').startsWith('gp-seed-')&&o.sourceType!=='gp-public');
+  const personal=offers.filter(isPersonalOffer);
   offers=[...fresh,...personal];localStorage.setItem(KEY,JSON.stringify(offers));
   renderOffers();runFinder();
   const checked=payload.checkedAt?new Date(payload.checkedAt):null;
@@ -123,6 +110,36 @@ async function refreshOfficialOffers(){
  }catch(err){status.textContent='Could not refresh catalogue · Showing last saved offers';console.warn('GP offer refresh:',err)}
  finally{if(btn){btn.disabled=false;btn.textContent='↻ Refresh official GP offers'}}
 }
+$('openGpChecker').onclick=async()=>{
+ const raw=$('gpNumber').value.trim().replace(/[\s-]/g,'');
+ if(!/^(?:\+?88)?01[3-9]\d{8}$/.test(raw)){alert('Enter a valid Bangladesh mobile number, e.g. 01XXXXXXXXX.');return}
+ let copied=false;
+ try{await navigator.clipboard.writeText(raw);copied=true}catch{}
+ window.open('https://www.grameenphone.com/personal/plans-offers/offers','_blank','noopener');
+ $('numberHelp').innerHTML=copied
+  ?'<strong>Number copied.</strong> Paste it into the mobile-number field on GP’s official page and select Check My Offers. Your number is not stored here.'
+  :'<strong>GP checker opened.</strong> Copy your number and paste it into the mobile-number field on GP’s official page. Your number is not stored here.';
+};
+$('importMyOffers').onclick=()=>{
+ const raw=$('pasteMyOffers').value.trim();
+ if(!raw){alert('Paste the offer details shown by GP first.');return}
+ const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),added=[];
+ for(const line of lines){
+  if(!/\b30\s*days?\b/i.test(line))continue;
+  const dm=line.match(/(\d+(?:\.\d+)?)\s*GB\b/i);
+  const mm=line.match(/(\d[\d,]*)\s*(?:mins?|minutes?)\b/i);
+  const pm=line.match(/(?:TK|Taka|৳)\s*([\d,]+)|([\d,]+)\s*(?:TK|Taka)\b/i);
+  if(!pm||(!dm&&!mm))continue;
+  const data=dm?Number(dm[1]):0,minutes=mm?Number(mm[1].replace(/,/g,'')):0,price=Number((pm[1]||pm[2]).replace(/,/g,''));
+  const type=data&&minutes?'combo':data?'internet':'minutes';
+  const o={id:'mygp-'+Date.now()+'-'+added.length,name:line.slice(0,70),type,data,minutes,price,days:30,sourceType:'my-offer'};
+  if(validOffer(o)&&!offers.some(x=>isPersonalOffer(x)&&x.name===o.name&&x.price===o.price))added.push(o);
+ }
+ if(!added.length){alert('No clear 30-day offers found. Paste one offer per line, including its data/minutes, price and “30 Days”.');return}
+ offers.push(...added);save();runFinder();$('pasteMyOffers').value='';
+ alert(added.length+' checked 30-day offer(s) imported. Your cheapest offer is now shown first.');
+};
+
 renderOffers();runFinder();refreshOfficialOffers();$('refreshBtn').addEventListener('click',refreshOfficialOffers);
 </script>
 </body></html>
