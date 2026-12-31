@@ -29,8 +29,8 @@
 </section>
 <section class="panel"><div class="results-head"><div><h2>Your checked 30-day offers</h2><p class="sub">Only offers you imported from your GP number check appear here. Lowest price is shown first.</p></div><span class="pill" id="resultCount">0 offers</span></div><div class="results" id="results"><div class="empty">Check your number on GP's official website, then paste the offers above.</div></div></section>
 <section class="panel">
-<div class="results-head"><div><h2>Offer library</h2><p class="sub">Official public GP offers are refreshed automatically. You can also add your own offers here.</p></div><span class="pill" id="packCount">0 offers</span></div>
-<form id="offerForm">
+<div class="results-head"><div><h2>Offer library</h2><p class="sub">Your checked offers and the general public catalogue are kept separately by source label. Add a personal offer here if you prefer not to paste it.</p></div><span class="pill" id="packCount">0 offers</span></div>
+<p class="sub" style="margin-top:14px">Add one offer that GP showed for your number (only exact 30-day offers are accepted).</p><form id="offerForm">
 <div class="formrow">
 <div class="field"><label for="packName">Pack name</label><input id="packName" required maxlength="70" placeholder="e.g. Internet 30 GB"></div>
 <div class="field"><label for="packType">Pack type</label><select id="packType"><option value="internet">Internet</option><option value="minutes">Minutes</option><option value="combo">Combo</option></select></div>
@@ -114,8 +114,9 @@ $('openGpChecker').onclick=async()=>{
  const raw=$('gpNumber').value.trim().replace(/[\s-]/g,'');
  if(!/^(?:\+?88)?01[3-9]\d{8}$/.test(raw)){alert('Enter a valid Bangladesh mobile number, e.g. 01XXXXXXXXX.');return}
  let copied=false;
+ const gpTab=window.open('https://www.grameenphone.com/personal/plans-offers/offers','_blank','noopener');
  try{await navigator.clipboard.writeText(raw);copied=true}catch{}
- window.open('https://www.grameenphone.com/personal/plans-offers/offers','_blank','noopener');
+ if(!gpTab)alert('Your browser blocked the new tab. Open the GP offers page using the link below.');
  $('numberHelp').innerHTML=copied
   ?'<strong>Number copied.</strong> Paste it into the mobile-number field on GP’s official page and select Check My Offers. Your number is not stored here.'
   :'<strong>GP checker opened.</strong> Copy your number and paste it into the mobile-number field on GP’s official page. Your number is not stored here.';
