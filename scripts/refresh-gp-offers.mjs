@@ -81,7 +81,7 @@ function parseMinuteDetail(html,url) {
 
 function parseVoiceCatalog(html,url) {
   const text=clean(html);
-  const re=/(\\d[\\d,]*)\\s*(?:min|minutes)\\s*30\\s*days\\s*(?:at\\s*)?(\\d[\\d,]*)\\s*TK/gi;
+  const re=/(\d[\d,]*)\s*(?:min|minutes)\s*30\s*days\s*(?:at\s*)?(\d[\d,]*)\s*TK/gi;
   for (const m of text.matchAll(re)) {
     const minutes=Number(m[1].replace(/,/g,''));
     const price=Number(m[2].replace(/,/g,''));
