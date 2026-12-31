@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/refresh-gp-offers.mjs'
       - '.github/workflows/refresh-gp-offers.yml'
+      - '.github/workflows/refresh-gp-offers.yml'
   schedule:
     - cron: "15 */12 * * *"
   workflow_dispatch:
