@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { load } from 'cheerio';
 
 const ROOT = 'https://www.grameenphone.com/personal/plans-offers';
 const SOURCES = [
@@ -36,14 +37,24 @@ function add(o) {
 }
 
 function parseCatalog(html,url) {
-  const text=clean(html);
-  const re=/(\d+(?:\.\d+)?)\s*GB(?:\s*\+\s*(\d[\d,]*)\s*Minutes)?[\s\S]{0,100}?(?:TK|Tk|৳)\s*([\d,]+)[\s\S]{0,80}?(?:Validity\s*:?\s*)(30)\s*Days/gi;
-  for (const m of text.matchAll(re)) {
-    const data=Number(m[1]);
-    const minutes=Number((m[2]||'0').replace(/,/g,''));
-    const price=Number(m[3].replace(/,/g,''));
+  const $=load(html);
+  const seen=new Set();
+  $('*').each((_,el)=>{
+    const text=$(el).text().replace(/\\s+/g,' ').trim();
+    if(text.length<12 || text.length>240) return;
+    const dataMatch=text.match(/(\\d+(?:\\.\\d+)?)\\s*GB/i);
+    const minuteMatch=text.match(/(\\d[\\d,]*)\\s*Minutes?/i);
+    const priceMatch=text.match(/(?:TK|Tk|৳)\\s*([\\d,]+)/i);
+    const validityMatch=text.match(/(?:Validity\\s*:?\\s*)(\\d+)\\s*Days/i);
+    if(!dataMatch || !priceMatch || !validityMatch || Number(validityMatch[1])!==30) return;
+    const data=Number(dataMatch[1]);
+    const minutes=minuteMatch?Number(minuteMatch[1].replace(/,/g,'')):0;
+    const price=Number(priceMatch[1].replace(/,/g,''));
+    const key=[data,minutes,price].join('|');
+    if(seen.has(key)) return;
+    seen.add(key);
     add({name:minutes?data+' GB + '+minutes+' Minutes':data+' GB Internet',data,minutes,price,days:30,source:url});
-  }
+  });
 }
 
 function parseMinuteTable(html,url) {
