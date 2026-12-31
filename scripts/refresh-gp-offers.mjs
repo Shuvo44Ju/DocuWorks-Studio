@@ -32,8 +32,9 @@ function add(o) {
       !Number.isFinite(o.data) || o.data<0 || !Number.isFinite(o.minutes) ||
       o.minutes<0 || o.days!==30 || (!o.data && !o.minutes)) return;
   const type=o.data>0 && o.minutes>0?'combo':o.data>0?'internet':'minutes';
+  const key=[o.data,o.minutes,o.price].join('|');
   const id='gp-feed-'+o.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  offers.set(id,{id,name:o.name,type,data:o.data,minutes:o.minutes,price:o.price,days:30,source:o.source,sourceType:'gp-public'});
+  offers.set(key,{id,name:o.name,type,data:o.data,minutes:o.minutes,price:o.price,days:30,source:o.source,sourceType:'gp-public'});
 }
 
 function parseCatalog(html,url) {
