@@ -1,6 +1,6 @@
 {
   "source": "Grameenphone official public offer pages",
-  "checkedAt": "2026-12-31T04:33:10.841Z",
+  "checkedAt": "2026-12-31T04:34:09.180Z",
   "offers": [
     {
       "id": "gp-feed-250-minutes",
@@ -110,17 +110,6 @@
       "price": 547,
       "days": 30,
       "source": "https://www.grameenphone.com/personal/plans-offers/offers/voice",
-      "sourceType": "gp-public"
-    },
-    {
-      "id": "gp-feed-30-gb-300-minutes",
-      "name": "30 GB + 300 Minutes",
-      "type": "combo",
-      "data": 30,
-      "minutes": 300,
-      "price": 598,
-      "days": 30,
-      "source": "https://www.grameenphone.com/personal/plans-offers/internet-packages/bundle-packs",
       "sourceType": "gp-public"
     },
     {
