@@ -5,11 +5,14 @@ const ROOT = 'https://www.grameenphone.com/personal/plans-offers';
 const SOURCES = [
   {url:ROOT+'/internet-packages',kind:'catalog'},
   {url:ROOT+'/internet-packages/bundle-packs',kind:'catalog'},
+  {url:ROOT+'/internet-packages/all-rounder-packs',kind:'catalog'},
   {url:ROOT+'/offers/bonus-minute-offer',kind:'minute-table'},
   {url:ROOT+'/offers/300-minutes-30-days',kind:'minute-detail'},
   {url:ROOT+'/offers/425-minutes-tk-319',kind:'minute-detail'},
   {url:ROOT+'/offers/all-one-minute-pack',kind:'minute-table'},
-  {url:ROOT+'/offers/voice',kind:'voice-catalog'},
+  {url:ROOT+'/offers/870-min-30-days-547-tk',kind:'minute-detail'},
+  {url:ROOT+'/offers/820-minutes-tk519',kind:'minute-detail'},
+  {url:ROOT+'/offers/15-gb-200-minutes',kind:'detail'},
   {url:ROOT+'/offers/30gb-300m',kind:'detail'},
   {url:ROOT+'/offers/30gb-500m',kind:'detail'},
   {url:ROOT+'/offers/60-gb-1500-minutes',kind:'detail'}
